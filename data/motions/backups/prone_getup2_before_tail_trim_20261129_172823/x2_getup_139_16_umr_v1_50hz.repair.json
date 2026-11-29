@@ -1,0 +1,54 @@
+{
+  "mode": "joint temporal arms chain optimization",
+  "interval_s": [
+    0.6,
+    4.8
+  ],
+  "sigma_s": 0.16,
+  "joint_names": [
+    "left_shoulder_pitch_joint",
+    "left_shoulder_roll_joint",
+    "left_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "left_wrist_yaw_joint",
+    "left_wrist_pitch_joint",
+    "left_wrist_roll_joint"
+  ],
+  "max_joint_change_rad": 0.14999999999798572,
+  "targets": "smoothed world chain poses",
+  "reference": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget_quality/motion2_left_arm_1to4_20261031/before.npz",
+  "iterations": [
+    {
+      "iteration": 0,
+      "max_update": 0.09999999999646621
+    },
+    {
+      "iteration": 1,
+      "max_update": 0.09999999999944333
+    },
+    {
+      "iteration": 2,
+      "max_update": 0.060614261316601886
+    },
+    {
+      "iteration": 3,
+      "max_update": 0.002918471673907047
+    },
+    {
+      "iteration": 4,
+      "max_update": 8.897643999341773e-05
+    },
+    {
+      "iteration": 5,
+      "max_update": 5.2299018411755636e-05
+    },
+    {
+      "iteration": 6,
+      "max_update": 6.921804278041746e-06
+    }
+  ],
+  "limitation": "kinematic/native geometry only; requires visual review and independent audit",
+  "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget_quality/motion2_left_arm_1to4_20261031/before.npz",
+  "source_sha256": "fa5ce0a496a7bff88540aebb06da8d2b3d8875b8d3e8d41d5ee1e0e36cc9a08b",
+  "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget_quality/motion2_left_arm_1to4_20261031/candidate.npz"
+}

@@ -1,0 +1,63 @@
+{
+  "loader": "Actual source AMPReferenceMotion and MotionDataset, task-registration initialization bypassed; CPU",
+  "motions": [
+    {
+      "file": "x2_bml_standing_1_umr_50hz.npz",
+      "frames": 149,
+      "dt_s": 0.02,
+      "duration_s": 2.96,
+      "amp_states_shape": [
+        149,
+        175
+      ],
+      "joint_count": 31,
+      "policy_joint_count": 29,
+      "body_count": 32,
+      "fk_position_max_error_m": 8.321793765198038e-08,
+      "foot_clearance_left_min_max_m": [
+        0.0019997344775646757,
+        0.002000090097269651
+      ],
+      "foot_clearance_right_min_max_m": [
+        0.004880645032313534,
+        0.00644238059416551
+      ],
+      "root_tilt_max_deg": 0.0031129025035763766,
+      "root_speed_max_mps": 0.006952690426260233,
+      "joint_speed_max_rad_s": 0.5605206489562988,
+      "amp_body_linear_speed_max_mps": 0.04110628738999367,
+      "amp_body_angular_speed_max_rad_s": 0.6057313084602356,
+      "status": "schema_amp_geometry_pass_dynamic_acceptance_pending",
+      "sha256": "f82822ee8567508c7475c957827d9ad643b4463f4304309d81b17482f41df92e"
+    },
+    {
+      "file": "x2_bml_standing_2_umr_50hz.npz",
+      "frames": 149,
+      "dt_s": 0.02,
+      "duration_s": 2.96,
+      "amp_states_shape": [
+        149,
+        175
+      ],
+      "joint_count": 31,
+      "policy_joint_count": 29,
+      "body_count": 32,
+      "fk_position_max_error_m": 8.313901167511517e-08,
+      "foot_clearance_left_min_max_m": [
+        0.001999260438726812,
+        0.0020015838365834886
+      ],
+      "foot_clearance_right_min_max_m": [
+        0.0020046230656228974,
+        0.0026160116134982857
+      ],
+      "root_tilt_max_deg": 0.00515032871799448,
+      "root_speed_max_mps": 0.007771005854010582,
+      "joint_speed_max_rad_s": 0.44371336698532104,
+      "amp_body_linear_speed_max_mps": 0.03443492203950882,
+      "amp_body_angular_speed_max_rad_s": 0.4723239541053772,
+      "status": "schema_amp_geometry_pass_dynamic_acceptance_pending",
+      "sha256": "3f442435dfd58906e7ec29f3099abca92804f952ba6129eebb834b52ffb28a00"
+    }
+  ]
+}

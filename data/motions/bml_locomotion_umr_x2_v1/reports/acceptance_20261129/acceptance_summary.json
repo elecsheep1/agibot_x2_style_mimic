@@ -1,0 +1,86 @@
+[
+  {
+    "motion": "circle_turn_umr_x2_30hz",
+    "status": "review",
+    "hard_events": 0,
+    "warning_events": 277,
+    "metrics": {
+      "sole_proxy_sliding_m_s": 0.7518975130997773,
+      "inferred_unsupported_upright_m": 0.02373651312851741,
+      "joint_high_frequency_rad": 0.12486233317745876
+    },
+    "peak_joint_speed": 6.6738563776016235
+  },
+  {
+    "motion": "jog_forward_umr_x2_30hz",
+    "status": "review",
+    "hard_events": 0,
+    "warning_events": 267,
+    "metrics": {
+      "sole_proxy_sliding_m_s": 0.4411857265626814,
+      "inferred_unsupported_upright_m": 0.06414433879775171,
+      "joint_high_frequency_rad": 0.19979847361152836
+    },
+    "peak_joint_speed": 11.315422654151917
+  },
+  {
+    "motion": "jog_inplace_umr_x2_30hz",
+    "status": "review",
+    "hard_events": 0,
+    "warning_events": 108,
+    "metrics": {
+      "sole_proxy_sliding_m_s": 1.167950104037295,
+      "inferred_unsupported_upright_m": 0.04711581174266998,
+      "joint_high_frequency_rad": 0.10701803696330958
+    },
+    "peak_joint_speed": 6.25009685754776
+  },
+  {
+    "motion": "standing_1_umr_x2_30hz",
+    "status": "pass",
+    "hard_events": 0,
+    "warning_events": 0,
+    "metrics": {
+      "sole_proxy_sliding_m_s": null,
+      "inferred_unsupported_upright_m": null,
+      "joint_high_frequency_rad": null
+    },
+    "peak_joint_speed": 0.5691635794937611
+  },
+  {
+    "motion": "standing_2_umr_x2_30hz",
+    "status": "pass",
+    "hard_events": 0,
+    "warning_events": 0,
+    "metrics": {
+      "sole_proxy_sliding_m_s": null,
+      "inferred_unsupported_upright_m": null,
+      "joint_high_frequency_rad": null
+    },
+    "peak_joint_speed": 0.4559245705604553
+  },
+  {
+    "motion": "walk_forward_umr_x2_30hz",
+    "status": "review",
+    "hard_events": 0,
+    "warning_events": 117,
+    "metrics": {
+      "sole_proxy_sliding_m_s": 0.3846553754723677,
+      "inferred_unsupported_upright_m": 0.024064255994737053,
+      "joint_high_frequency_rad": 0.0979062119878773
+    },
+    "peak_joint_speed": 5.243663191795349
+  },
+  {
+    "motion": "walk_inplace_umr_x2_30hz",
+    "status": "review",
+    "hard_events": 0,
+    "warning_events": 77,
+    "metrics": {
+      "sole_proxy_sliding_m_s": 0.8812269733304892,
+      "inferred_unsupported_upright_m": 0.015815478705585116,
+      "joint_high_frequency_rad": 0.07834343661748078
+    },
+    "peak_joint_speed": 4.9364688992500305
+  }
+]

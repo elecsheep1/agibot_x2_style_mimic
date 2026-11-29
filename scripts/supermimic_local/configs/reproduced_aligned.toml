@@ -88,3 +88,11 @@ min_remaining_steps = 100
 # 首阶段约 7984 次联合更新；不是 20000 次 Actor 更新。
 stop_after_iterations = 20000
 profile_kind = "reproduced_e8_per_gpu_single_device"
+
+# 本机穿地修复：薄箱顶面 z=0，训练和验收共用。
+[ground]
+kind = "box"
+
+# 手掌／手指／足底使用分段解析盒体，绕开原复杂凸包接触异常。
+[collision]
+kind = "proxy"

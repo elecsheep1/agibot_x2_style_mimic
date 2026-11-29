@@ -1,0 +1,72 @@
+[
+  {
+    "id": "walk_forward",
+    "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget/bml_umr_x2_v3_20261129/walk_forward/walk_forward_umr_x2_30hz_grounded.npz",
+    "contact_fraction": [
+      0.45098039215686275,
+      0.37254901960784315
+    ],
+    "max_vertical_adjustment_m": 0.03195114401635512,
+    "no_physics": true
+  },
+  {
+    "id": "walk_inplace",
+    "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget/bml_umr_x2_v3_20261129/walk_inplace/walk_inplace_umr_x2_30hz_grounded.npz",
+    "contact_fraction": [
+      0.016216216216216217,
+      0.0
+    ],
+    "max_vertical_adjustment_m": 0.028816236668672016,
+    "no_physics": true
+  },
+  {
+    "id": "jog_forward",
+    "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget/bml_umr_x2_v3_20261129/jog_forward/jog_forward_umr_x2_30hz_grounded.npz",
+    "contact_fraction": [
+      0.25,
+      0.1111111111111111
+    ],
+    "max_vertical_adjustment_m": 0.034721387368718215,
+    "no_physics": true
+  },
+  {
+    "id": "jog_inplace",
+    "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget/bml_umr_x2_v3_20261129/jog_inplace/jog_inplace_umr_x2_30hz_grounded.npz",
+    "contact_fraction": [
+      0.0,
+      0.0
+    ],
+    "max_vertical_adjustment_m": 0.028007368760107842,
+    "no_physics": true
+  },
+  {
+    "id": "standing_1",
+    "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget/bml_umr_x2_v3_20261129/standing_1/standing_1_umr_x2_30hz_grounded.npz",
+    "contact_fraction": [
+      1.0,
+      1.0
+    ],
+    "max_vertical_adjustment_m": 0.013323994579815984,
+    "no_physics": true
+  },
+  {
+    "id": "standing_2",
+    "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget/bml_umr_x2_v3_20261129/standing_2/standing_2_umr_x2_30hz_grounded.npz",
+    "contact_fraction": [
+      1.0,
+      1.0
+    ],
+    "max_vertical_adjustment_m": 3.895251405532964e-06,
+    "no_physics": true
+  },
+  {
+    "id": "circle_turn",
+    "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget/bml_umr_x2_v3_20261129/circle_turn/circle_turn_umr_x2_30hz_grounded.npz",
+    "contact_fraction": [
+      0.4521452145214521,
+      0.39603960396039606
+    ],
+    "max_vertical_adjustment_m": 0.024737404800899136,
+    "no_physics": true
+  }
+]

@@ -1,0 +1,7 @@
+{
+  "visual_foot_mesh_minimum_height_range_m": [
+    0.00011199922002844837,
+    0.00014914240237470788
+  ],
+  "scope": "visual mesh lowest vertex, collision sole probes separately checked"
+}

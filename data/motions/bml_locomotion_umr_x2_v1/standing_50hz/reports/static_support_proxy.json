@@ -1,0 +1,26 @@
+[
+  {
+    "file": "x2_bml_standing_2_umr_50hz.npz",
+    "reference_root_height_m": 0.6831701993942261,
+    "com_world_m": [
+      0.3798037915384315,
+      0.29499426787349575,
+      0.714441015131828
+    ],
+    "near_ground_probe_count": 17,
+    "com_outside_probe_hull_m": 0.0,
+    "scope": "MuJoCo mass model and sphere-center support proxy, no static contact-force solution"
+  },
+  {
+    "file": "x2_bml_standing_1_umr_50hz.npz",
+    "reference_root_height_m": 0.6830492615699768,
+    "com_world_m": [
+      0.15334515701606777,
+      0.06523545466443031,
+      0.7155219898846645
+    ],
+    "near_ground_probe_count": 17,
+    "com_outside_probe_hull_m": 0.0,
+    "scope": "MuJoCo mass model and sphere-center support proxy, no static contact-force solution"
+  }
+]

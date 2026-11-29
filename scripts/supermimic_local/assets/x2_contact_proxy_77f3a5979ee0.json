@@ -1,0 +1,574 @@
+{
+  "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/assets/robots/x2_ultra/x2_ultra/x2_ultra.usda",
+  "source_sha256": "d10e3b0a7e235b2a302e6c2c1efced3ee5d0290aff61bbb93fa70c126d99fde0",
+  "settings": {
+    "kind": "proxy",
+    "version": 1,
+    "segments": 3,
+    "margin_m": 0.0005
+  },
+  "changes": [
+    {
+      "body": "left_ankle_roll_link",
+      "path": "/x2_ultra/Geometry/base_link/left_hip_pitch_link/left_hip_roll_link/left_hip_yaw_link/left_knee_link/left_ankle_pitch_link/left_ankle_roll_link",
+      "disabled_meshes": [
+        "/x2_ultra/Geometry/base_link/left_hip_pitch_link/left_hip_roll_link/left_hip_yaw_link/left_knee_link/left_ankle_pitch_link/left_ankle_roll_link/left_ankle_roll_link_1/left_ankle_roll_link"
+      ],
+      "boxes": [
+        {
+          "center": [
+            -0.03500455369551977,
+            -3.725290298461914e-08,
+            -0.020627938210964203
+          ],
+          "half_size": [
+            0.037092635015646615,
+            0.06326122480630875,
+            0.05312797325849533
+          ]
+        },
+        {
+          "center": [
+            0.03818071633577346,
+            1.0125339031219482e-05,
+            -0.030933364294469357
+          ],
+          "half_size": [
+            0.037092635015646615,
+            0.06418321925401688,
+            0.04293340436369181
+          ]
+        },
+        {
+          "center": [
+            0.1113659863670667,
+            1.3373792171478271e-05,
+            -0.04468413628637791
+          ],
+          "half_size": [
+            0.03709263501564662,
+            0.06502133506536484,
+            0.02918597023189068
+          ]
+        }
+      ],
+      "source_points_sha256": "0b0460491155b0633c5063f73df458c7333446751bdc4935810c3c6f6f310dae"
+    },
+    {
+      "body": "right_ankle_roll_link",
+      "path": "/x2_ultra/Geometry/base_link/right_hip_pitch_link/right_hip_roll_link/right_hip_yaw_link/right_knee_link/right_ankle_pitch_link/right_ankle_roll_link",
+      "disabled_meshes": [
+        "/x2_ultra/Geometry/base_link/right_hip_pitch_link/right_hip_roll_link/right_hip_yaw_link/right_knee_link/right_ankle_pitch_link/right_ankle_roll_link/right_ankle_roll_link_1/right_ankle_roll_link"
+      ],
+      "boxes": [
+        {
+          "center": [
+            -0.03500455369551977,
+            -5.960464477539063e-08,
+            -0.020627975463867188
+          ],
+          "half_size": [
+            0.037092635015646615,
+            0.06326122480630875,
+            0.05312797325849533
+          ]
+        },
+        {
+          "center": [
+            0.03818071633577346,
+            1.0110437870025635e-05,
+            -0.03093340201303363
+          ],
+          "half_size": [
+            0.037092635015646615,
+            0.06418321925401688,
+            0.04293340389803052
+          ]
+        },
+        {
+          "center": [
+            0.1113659863670667,
+            1.3355165719985962e-05,
+            -0.04468417353928089
+          ],
+          "half_size": [
+            0.03709263501564662,
+            0.06502133134007454,
+            0.02918597023189068
+          ]
+        }
+      ],
+      "source_points_sha256": "49e299dfff52a4806478079115a891ec68c4664b958bf001d597f48b0a8bb272"
+    },
+    {
+      "body": "left_wrist_roll_link",
+      "path": "/x2_ultra/Geometry/base_link/waist_yaw_link/waist_pitch_link/torso_link/left_shoulder_pitch_link/left_shoulder_roll_link/left_shoulder_yaw_link/left_elbow_link/left_wrist_yaw_link/left_wrist_pitch_link/left_wrist_roll_link",
+      "disabled_meshes": [
+        "/x2_ultra/Geometry/base_link/waist_yaw_link/waist_pitch_link/torso_link/left_shoulder_pitch_link/left_shoulder_roll_link/left_shoulder_yaw_link/left_elbow_link/left_wrist_yaw_link/left_wrist_pitch_link/left_wrist_roll_link/left_wrist_roll_link_1/left_wrist_roll_link"
+      ],
+      "boxes": [
+        {
+          "center": [
+            0.009954240173101425,
+            -0.013845462352037428,
+            -0.1486680004745722
+          ],
+          "half_size": [
+            0.04572010311484337,
+            0.03152559968829155,
+            0.03353360007703304
+          ]
+        },
+        {
+          "center": [
+            0.01054704375565052,
+            -0.009586802683770657,
+            -0.08260080032050612
+          ],
+          "half_size": [
+            0.04505800913274288,
+            0.03575011707097292,
+            0.03353360007703304
+          ]
+        },
+        {
+          "center": [
+            -0.00224999338388443,
+            0.00014758668839931488,
+            -0.016533600166440034
+          ],
+          "half_size": [
+            0.040250009775161744,
+            0.026498692959547043,
+            0.03353360007703304
+          ]
+        }
+      ],
+      "source_points_sha256": "e2f3778e81174073fbfba799d31fee8853bc00ce0c6840adc873768fa7fd1588"
+    },
+    {
+      "body": "right_wrist_roll_link",
+      "path": "/x2_ultra/Geometry/base_link/waist_yaw_link/waist_pitch_link/torso_link/right_shoulder_pitch_link/right_shoulder_roll_link/right_shoulder_yaw_link/right_elbow_link/right_wrist_yaw_link/right_wrist_pitch_link/right_wrist_roll_link",
+      "disabled_meshes": [
+        "/x2_ultra/Geometry/base_link/waist_yaw_link/waist_pitch_link/torso_link/right_shoulder_pitch_link/right_shoulder_roll_link/right_shoulder_yaw_link/right_elbow_link/right_wrist_yaw_link/right_wrist_pitch_link/right_wrist_roll_link/right_wrist_roll_link_1/right_wrist_roll_link"
+      ],
+      "boxes": [
+        {
+          "center": [
+            0.010213326662778854,
+            0.013701755553483963,
+            -0.14868508713940778
+          ],
+          "half_size": [
+            0.04571971940994263,
+            0.03153305771946907,
+            0.03353701741000017
+          ]
+        },
+        {
+          "center": [
+            0.010816093534231186,
+            0.009396582841873169,
+            -0.08261105231940746
+          ],
+          "half_size": [
+            0.04504861581325531,
+            0.03570539775490761,
+            0.03353701741000017
+          ]
+        },
+        {
+          "center": [
+            -0.002250000834465027,
+            -0.00029776617884635925,
+            -0.016537017499407128
+          ],
+          "half_size": [
+            0.04025000232458115,
+            0.026498879224061966,
+            0.03353701741000016
+          ]
+        }
+      ],
+      "source_points_sha256": "b8804f0ccfd7561d2146cf65212872d24cff9e8846ed81f891a14d8c293edcf4"
+    }
+  ],
+  "asset": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/scripts/supermimic_local/assets/x2_contact_proxy_77f3a5979ee0.usda",
+  "asset_definition_sha256": "77f3a5979ee0bb47eb8f3bede365697108ee34b3d8df23753ebee668f95d2ff0",
+  "audit": [
+    {
+      "body": "base_link",
+      "collision_count": 1,
+      "source_vertices": 28684,
+      "original_mass_kg": 3.523487091064453,
+      "extent_m": [
+        0.14050047099590302,
+        0.171762153506279,
+        0.13311298936605453
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_hip_pitch_link",
+      "collision_count": 1,
+      "source_vertices": 21550,
+      "original_mass_kg": 1.3996820449829102,
+      "extent_m": [
+        0.075849998742342,
+        0.12750512562990202,
+        0.12364181503653526
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_hip_roll_link",
+      "collision_count": 1,
+      "source_vertices": 41635,
+      "original_mass_kg": 1.5848040580749512,
+      "extent_m": [
+        0.12800054252147675,
+        0.10799578030920876,
+        0.1964999884366989
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_hip_yaw_link",
+      "collision_count": 1,
+      "source_vertices": 42699,
+      "original_mass_kg": 2.0105509757995605,
+      "extent_m": [
+        0.13531949743628502,
+        0.11599291861057281,
+        0.24731948890257627
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_knee_link",
+      "collision_count": 1,
+      "source_vertices": 47801,
+      "original_mass_kg": 1.568215012550354,
+      "extent_m": [
+        0.12032241374254227,
+        0.1069156751036644,
+        0.35480980947613716
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_ankle_pitch_link",
+      "collision_count": 1,
+      "source_vertices": 9631,
+      "original_mass_kg": 0.7478020191192627,
+      "extent_m": [
+        0.07990000396966934,
+        0.06859999895095825,
+        0.06401574239134789
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_ankle_roll_link",
+      "collision_count": 1,
+      "source_vertices": 35809,
+      "original_mass_kg": 1.0161659717559814,
+      "extent_m": [
+        0.2195558100938797,
+        0.12904267013072968,
+        0.10537014156579971
+      ],
+      "optimization": "分段解析盒体，原网格顶点覆盖率100%"
+    },
+    {
+      "body": "right_hip_pitch_link",
+      "collision_count": 1,
+      "source_vertices": 21472,
+      "original_mass_kg": 1.4002269506454468,
+      "extent_m": [
+        0.07506005838513374,
+        0.12750514003944402,
+        0.12364181503653526
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "right_hip_roll_link",
+      "collision_count": 1,
+      "source_vertices": 41819,
+      "original_mass_kg": 1.5850839614868164,
+      "extent_m": [
+        0.12800053507089615,
+        0.10799578030920876,
+        0.19650007784366608
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "right_hip_yaw_link",
+      "collision_count": 1,
+      "source_vertices": 42600,
+      "original_mass_kg": 2.00262188911438,
+      "extent_m": [
+        0.13531949743628502,
+        0.11599291861057281,
+        0.24731949379201978
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "right_knee_link",
+      "collision_count": 1,
+      "source_vertices": 47711,
+      "original_mass_kg": 1.5658810138702393,
+      "extent_m": [
+        0.12032241374254227,
+        0.1069156676530838,
+        0.35480980947613716
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "right_ankle_pitch_link",
+      "collision_count": 1,
+      "source_vertices": 9630,
+      "original_mass_kg": 0.7495660185813904,
+      "extent_m": [
+        0.07990000396966934,
+        0.06859999895095825,
+        0.06401574239134789
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "right_ankle_roll_link",
+      "collision_count": 1,
+      "source_vertices": 35809,
+      "original_mass_kg": 1.0161659717559814,
+      "extent_m": [
+        0.2195558100938797,
+        0.12904266268014908,
+        0.10537014156579971
+      ],
+      "optimization": "分段解析盒体，原网格顶点覆盖率100%"
+    },
+    {
+      "body": "waist_yaw_link",
+      "collision_count": 0,
+      "source_vertices": 0,
+      "original_mass_kg": 1.6685420274734497,
+      "optimization": "保留原设计；URDF中的腰部中间关节同样无碰撞体"
+    },
+    {
+      "body": "waist_pitch_link",
+      "collision_count": 0,
+      "source_vertices": 0,
+      "original_mass_kg": 0.3924129903316498,
+      "optimization": "保留原设计；URDF中的腰部中间关节同样无碰撞体"
+    },
+    {
+      "body": "torso_link",
+      "collision_count": 1,
+      "source_vertices": 85036,
+      "original_mass_kg": 10.14413833618164,
+      "extent_m": [
+        0.28848887979984283,
+        0.30242395401000977,
+        0.39116732217371464
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_shoulder_pitch_link",
+      "collision_count": 1,
+      "source_vertices": 8964,
+      "original_mass_kg": 0.8858960270881653,
+      "extent_m": [
+        0.06978423520922661,
+        0.09459985020756723,
+        0.09035572782158852
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_shoulder_roll_link",
+      "collision_count": 1,
+      "source_vertices": 24071,
+      "original_mass_kg": 0.7065560221672058,
+      "extent_m": [
+        0.10488886013627052,
+        0.08500465750694275,
+        0.1723259836435318
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_shoulder_yaw_link",
+      "collision_count": 1,
+      "source_vertices": 18909,
+      "original_mass_kg": 0.704662024974823,
+      "extent_m": [
+        0.09031100198626518,
+        0.08399967849254608,
+        0.14036087691783905
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_elbow_link",
+      "collision_count": 1,
+      "source_vertices": 13640,
+      "original_mass_kg": 0.6880080103874207,
+      "extent_m": [
+        0.08092326484620571,
+        0.08466646075248718,
+        0.15315250866115093
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_wrist_yaw_link",
+      "collision_count": 1,
+      "source_vertices": 18298,
+      "original_mass_kg": 0.36070799827575684,
+      "extent_m": [
+        0.0802760198712349,
+        0.08704707771539688,
+        0.102286929031834
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_wrist_pitch_link",
+      "collision_count": 1,
+      "source_vertices": 22374,
+      "original_mass_kg": 0.29206201434135437,
+      "extent_m": [
+        0.07050001993775368,
+        0.05800001509487629,
+        0.04849161580204964
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "left_wrist_roll_link",
+      "collision_count": 1,
+      "source_vertices": 19065,
+      "original_mass_kg": 0.3030399978160858,
+      "extent_m": [
+        0.09717434644699097,
+        0.07101734168827534,
+        0.19820160046219826
+      ],
+      "optimization": "分段解析盒体，原网格顶点覆盖率100%"
+    },
+    {
+      "body": "right_shoulder_pitch_link",
+      "collision_count": 1,
+      "source_vertices": 9000,
+      "original_mass_kg": 0.8855440020561218,
+      "extent_m": [
+        0.06948864459991455,
+        0.09459979805352225,
+        0.09000211581587791
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "right_shoulder_roll_link",
+      "collision_count": 1,
+      "source_vertices": 24288,
+      "original_mass_kg": 0.6969630122184753,
+      "extent_m": [
+        0.10488876327872276,
+        0.08500484377145767,
+        0.17226992174983025
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "right_shoulder_yaw_link",
+      "collision_count": 1,
+      "source_vertices": 14116,
+      "original_mass_kg": 0.7046610116958618,
+      "extent_m": [
+        0.08964395523071289,
+        0.08400005102157593,
+        0.13854244351387024
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "right_elbow_link",
+      "collision_count": 1,
+      "source_vertices": 13996,
+      "original_mass_kg": 0.687932014465332,
+      "extent_m": [
+        0.08092729933559895,
+        0.08466687798500061,
+        0.1531044840812683
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "right_wrist_yaw_link",
+      "collision_count": 1,
+      "source_vertices": 18403,
+      "original_mass_kg": 0.3727869987487793,
+      "extent_m": [
+        0.080283273011446,
+        0.08704756200313568,
+        0.10229993425309658
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "right_wrist_pitch_link",
+      "collision_count": 1,
+      "source_vertices": 22416,
+      "original_mass_kg": 0.2791750133037567,
+      "extent_m": [
+        0.07050003856420517,
+        0.058000026270747185,
+        0.04849161580204964
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "right_wrist_roll_link",
+      "collision_count": 1,
+      "source_vertices": 17932,
+      "original_mass_kg": 0.30384698510169983,
+      "extent_m": [
+        0.09743304923176765,
+        0.07103145867586136,
+        0.198222104460001
+      ],
+      "optimization": "分段解析盒体，原网格顶点覆盖率100%"
+    },
+    {
+      "body": "head_yaw_link",
+      "collision_count": 1,
+      "source_vertices": 4756,
+      "original_mass_kg": 0.7200469970703125,
+      "extent_m": [
+        0.10824945569038391,
+        0.11259474977850914,
+        0.03630132880061865
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    },
+    {
+      "body": "head_pitch_link",
+      "collision_count": 1,
+      "source_vertices": 33940,
+      "original_mass_kg": 0.9992870092391968,
+      "extent_m": [
+        0.1640031337738037,
+        0.14219927787780762,
+        0.1699000522494316
+      ],
+      "optimization": "保留；本轮轨迹未发现手部同等级异常"
+    }
+  ]
+}

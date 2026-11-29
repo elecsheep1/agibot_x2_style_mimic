@@ -53,3 +53,9 @@
 动作2左腕追加修复：1.8–4.2秒左臂带几何约束的时序平滑，2–4秒左腕角加速度峰值86.5→14.3rad/s²。右臂、根轨迹和腿部不变。追加修复前备份：`logs/retarget_quality/motion2_left_wrist_20261031/before.npz`。
 
 动作2左臂1–4秒复核：发现1.10秒左肘残余急变，扩展至0.6–4.8秒渐入渐出，整条左臂时序平滑。1–4秒左肘角加速度峰40.15→11.75rad/s²，左腕14.25→9.86rad/s²。修复前备份：`logs/retarget_quality/motion2_left_arm_1to4_20261031/before.npz`。
+
+## 正式 AMP 参考（2026-11-29 用户确认）
+
+当前 `motions.json` 的16条动作已确认为正式AMP参考：包含开头等待段和末端站立尾段裁剪，第3条 subject2_prone_getup 保留完整动作与站立尾段。正式清单与逐文件SHA256记录在 `official_amp_reference.json`。
+
+`motions_birth.json`、出生姿态、RSI帧范围保持原样。备份和原始NPZ保留。仅影响之后重新加载此清单的训练；运行中训练不会自动更新。此次确认不额外代表动力学验收通过。

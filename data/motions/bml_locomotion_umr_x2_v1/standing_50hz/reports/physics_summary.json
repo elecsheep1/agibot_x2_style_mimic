@@ -1,0 +1,22 @@
+[
+  {
+    "file": "x2_bml_standing_1_umr_50hz.npz",
+    "test": "3 s fixed terminal-pose PD, free root, zero initial velocity, local cuboid ground",
+    "final_root_height_m": 0.08510401099920273,
+    "final_upright_cos": 0.09065908193588257,
+    "held_upright": false,
+    "contact_data_valid_for_acceptance": false,
+    "reason": "Local-ground GPU contact-filter warnings; do not interpret zero foot forces as absence of contact. No active balance controller.",
+    "interpretation": "Fixed-PD hold failed; this neither certifies nor disproves feasibility with a balance policy."
+  },
+  {
+    "file": "x2_bml_standing_2_umr_50hz.npz",
+    "test": "3 s fixed terminal-pose PD, free root, zero initial velocity, local cuboid ground",
+    "final_root_height_m": 0.09367533773183823,
+    "final_upright_cos": 0.06446266174316406,
+    "held_upright": false,
+    "contact_data_valid_for_acceptance": false,
+    "reason": "Local-ground GPU contact-filter warnings; do not interpret zero foot forces as absence of contact. No active balance controller.",
+    "interpretation": "Fixed-PD hold failed; this neither certifies nor disproves feasibility with a balance policy."
+  }
+]

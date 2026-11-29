@@ -15,9 +15,11 @@ def motions(root, raw=False):
     playlist=json.loads((root/'source_playlist.json').read_text());items=[]
     for source in playlist:
         path=root/source['id']/(source['id']+'_umr_x2_30hz.npz')
-        if not path.exists():continue
         repaired=path.with_name(path.stem+'_repaired.npz')
         if not raw and repaired.exists():path=repaired
+        if not path.exists():
+            path=root/(source['id']+'_umr_x2_30hz.npz')
+        if not path.exists():continue
         with np.load(path,allow_pickle=True) as z:payload={k:z[k].copy() for k in z.files}
         items.append((source['id'],payload,path))
     return items

@@ -25,7 +25,7 @@ def main():
     p.add_argument('--initial-velocity', choices=['zero', 'reference'], default='zero')
     p.add_argument('--spawn-lift', type=float, default=.002, help='Additional spawn height in meters.')
     p.add_argument('--local-ground', action='store_true',
-                   help='Use an offline collision cuboid; contact-sensor force fields are not acceptance-grade in this mode.')
+                   help='Use an offline kinematic cuboid supporting GPU ground-contact filtering.')
     p.add_argument('--report',type=Path,required=True)
     # AppLauncher inspects the parser before the final CLI parse.
     # Defer required custom arguments only during launcher registration.
@@ -54,7 +54,7 @@ def main():
     if a.local_ground:
         import isaaclab.sim as local_sim_utils
         from isaaclab.assets import AssetBaseCfg
-        # The task sensors filter this exact prim path. A static 10 cm cuboid
+        # The task sensors filter this exact prim path. A kinematic 10 cm cuboid
         # with its top at z=0 reproduces the flat-plane contact geometry while
         # avoiding the online default_environment.usd dependency.
         cfg.scene.ground = AssetBaseCfg(
@@ -62,11 +62,18 @@ def main():
             spawn=local_sim_utils.CuboidCfg(
                 size=(100.0, 100.0, 0.1),
                 collision_props=local_sim_utils.CollisionPropertiesCfg(),
+                rigid_props=local_sim_utils.RigidBodyPropertiesCfg(kinematic_enabled=True),
                 physics_material=cfg.scene.ground.spawn.physics_material,
             ),
             init_state=AssetBaseCfg.InitialStateCfg(pos=(0.0, 0.0, -0.05)),
         )
-        print('[LOCAL GROUND] 仅用于离线碰撞/轨迹对照；脚力与接触成功条件不作验收结论。', flush=True)
+        print('[LOCAL GROUND] 固定运动学地面；通过精确刚体路径读取接触。', flush=True)
+    # Standalone diagnostics bypass the generic nested-link sensor resolver.
+    # USD rigid-body paths below are exact; training configuration is untouched.
+    from isaaclab.sensors import ContactSensorCfg
+    for name, value in list(vars(cfg.scene).items()):
+        if isinstance(value, ContactSensorCfg) or name == 'self_contact':
+            setattr(cfg.scene, name, None)
     standing = cfg.terminations.progress.params
     if not np.isclose(cfg.sim.dt*cfg.decimation,motion['metadata']['dt_s']):
         raise ValueError('Physics control dt and motion dt must match.')
@@ -77,13 +84,21 @@ def main():
         sim = sim_utils.SimulationContext(cfg.sim)
         try:
             scene = InteractiveScene(cfg.scene); sim.reset()
-            robot = scene['robot']; sensor = scene.sensors['contact_forces']
+            robot = scene['robot']
+            from pxr import Usd, UsdPhysics
+            import omni.usd
+            from isaaclab_physx.physics import PhysxManager
             names = list(robot.body_names)
-            paths_by_name = {s.rsplit('/',1)[-1]:s for s in sensor.body_physx_view.prim_paths}
+            stage = omni.usd.get_context().get_stage()
+            paths_by_name = {p.GetName(): str(p.GetPath()) for p in Usd.PrimRange(stage.GetPrimAtPath('/World/envs/env_0/Robot')) if p.HasAPI(UsdPhysics.RigidBodyAPI)}
             paths = [paths_by_name[n] for n in names]
-            contact = sensor._physics_sim_view.create_rigid_contact_view(paths,filter_patterns=[paths]*len(paths))
+            contact = PhysxManager.get_physics_sim_view().create_rigid_contact_view(paths,filter_patterns=[paths]*len(paths))
             if contact.sensor_count != len(names) or contact.filter_count != len(names):
                 raise RuntimeError('Unexpected exact-body contact matrix layout.')
+            ground_view = PhysxManager.get_physics_sim_view().create_rigid_contact_view(
+                paths, filter_patterns=[['/World/ground/GroundPlane/CollisionPlane']] * len(paths))
+            if ground_view.sensor_count != len(names) or ground_view.filter_count != 1:
+                raise RuntimeError('Unexpected ground contact layout')
             order = [motion['joint_names'].tolist().index(n) for n in robot.joint_names]
             targets = torch.as_tensor(motion['joint_pos'][:,order],dtype=torch.float32,device=sim.device)
             start = len(targets)-1 if a.mode=='hold' else 0
@@ -133,10 +148,9 @@ def main():
                     velocity = robot.data.root_link_vel_w.torch[0]
                     speed = float(velocity[:3].norm()); spin = float(velocity[3:].norm())
                     knee = float(robot.data.joint_pos.torch[0,knees].abs().max())
-                    foot = [float(scene.sensors[s+'_foot_ground_contact'].data.force_matrix_w_history.torch.norm(dim=-1).max())
-                            for s in ('left','right')]
-                    head = max(float(scene.sensors[s].data.force_matrix_w_history.torch.norm(dim=-1).max())
-                               for s in ('head_yaw_ground_contact','head_pitch_ground_contact'))
+                    ground_force = wp.to_torch(ground_view.get_contact_force_matrix(dt=cfg.sim.dt)).norm(dim=-1).reshape(len(names), -1).sum(-1)
+                    foot = [float(ground_force[names.index(s + '_ankle_roll_link')]) for s in ('left', 'right')]
+                    head = max(float(ground_force[names.index(s)]) for s in ('head_yaw_link', 'head_pitch_link'))
                     torso_id = names.index("torso_link")
                     torso_q = robot.data.body_link_pose_w.torch[0, torso_id, 3:7]
                     torso_q = torso_q / torso_q.norm().clamp_min(1e-8)
@@ -163,6 +177,8 @@ def main():
             tail = records[-max(1,round(1/dt)):]
             report = dict(mode=a.mode,motion=str(a.motion.resolve()),physics_dt=cfg.sim.dt,control_dt=dt,
                 initial_frame=start, initial_velocity=a.initial_velocity, spawn_lift_m=a.spawn_lift,
+                ground_mode="kinematic_cuboid" if a.local_ground else "task_ground",
+                contact_source="exact USD rigid-body PhysX views; instantaneous final substep",
                 solver_type=cfg.sim.physics.solver_type,gravity=list(cfg.sim.gravity),
                 root_written_only_at_initialization=True,duration_s=count*dt,
                 standing_thresholds={key: value for key, value in standing.items()

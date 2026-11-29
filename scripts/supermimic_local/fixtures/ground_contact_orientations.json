@@ -1,0 +1,46 @@
+[
+  {
+    "body": "left_ankle_roll_link",
+    "quaternion_xyzw": [
+      -0.13476239144802094,
+      0.34946662187576294,
+      0.855917751789093,
+      0.35653427243232727
+    ],
+    "source_step": 377,
+    "source_env": 1
+  },
+  {
+    "body": "right_ankle_roll_link",
+    "quaternion_xyzw": [
+      0.7301709651947021,
+      0.42621877789497375,
+      -0.3473964333534241,
+      0.4055904150009155
+    ],
+    "source_step": 159,
+    "source_env": 7
+  },
+  {
+    "body": "left_wrist_roll_link",
+    "quaternion_xyzw": [
+      -0.143379345536232,
+      -0.5538649559020996,
+      -0.6135076880455017,
+      0.5443198680877686
+    ],
+    "source_step": 233,
+    "source_env": 5
+  },
+  {
+    "body": "right_wrist_roll_link",
+    "quaternion_xyzw": [
+      0.35827600955963135,
+      -0.41802969574928284,
+      0.7885518670082092,
+      0.2739986777305603
+    ],
+    "source_step": 270,
+    "source_env": 0
+  }
+]

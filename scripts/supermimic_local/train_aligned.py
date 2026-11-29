@@ -11,6 +11,8 @@ from aligned_settings import (EnvironmentSettings,ExecutionSettings,BudgetEnviro
                               StageBudgetReached,read_profile,strict_options)
 import importlib.util
 from types import SimpleNamespace
+from ground import GroundSettings, apply_ground, validate_resume_ground
+from collision_proxy import CollisionSettings, apply_collision_proxy, validate_resume_collision
 PROJECT = Path(__file__).resolve().parents[2]
 
 def load_file(name, path):
@@ -62,18 +64,23 @@ HERE=Path(__file__).resolve().parent
 def parse_settings(path):
     from x2_style_mimic.algorithms.supermimic_tracking.config import TrackingTrainCfg
     values=read_profile(path)
+    collision=strict_options(CollisionSettings,values.pop('collision',{}))
+    collision.validate()
+    ground=strict_options(GroundSettings,values.pop('ground',{}))
+    ground.validate()
     environment=strict_options(EnvironmentSettings,values.pop('environment',{}))
     execution=strict_options(ExecutionSettings,values.pop('execution',{}))
     reader=load_file('_aligned_config_reader',PROJECT/'scripts/supermimic_tracking/train.py')
     cfg=TrackingTrainCfg();reader.update_config(cfg,values)
     cfg.policy_trainer.obs_noise=cfg.obs_noise
     cfg.validate();environment.validate();execution.validate(cfg.iterations)
-    return cfg,environment,execution
+    return cfg,environment,execution,ground,collision
 
 
-def alignment_record(cfg,environment,execution):
+def alignment_record(cfg,environment,execution,ground,collision):
     return dict(target='SuperMimic-Reproduced e8 每卡配置，单 GPU 运行',
         training=asdict(cfg),environment=asdict(environment),execution=asdict(execution),
+        ground=ground.contract(),collision=collision.contract(),
         differences=[
             '机器人为 X2，仿真为 IsaacLab 3 PhysX，保留 ManagerBased。',
             '当前数据为 X2 起身参考库，不是 BONES-SEED 全量。',
@@ -91,6 +98,10 @@ def main():
     parser.add_argument('--config',type=Path,default=HERE/'configs/reproduced_aligned.toml')
     parser.add_argument('--resume',type=Path)
     parser.add_argument('--run-name')
+    parser.add_argument('--collision',choices=('proxy','original'),help='默认使用修复后的手脚碰撞代理')
+    parser.add_argument('--allow-collision-change',action='store_true',help='显式允许适配新的碰撞几何')
+    parser.add_argument('--ground',choices=('box','plane'),help='本机默认薄箱；plane仅用于复现旧基线')
+    parser.add_argument('--allow-ground-change',action='store_true',help='显式允许从旧平面检查点适配到薄箱地面')
     parser.add_argument('--stop-after-iterations',type=int)
     parser.add_argument('--urdf',type=Path,default=Path.home()/'robotics_ws/agibot_model/agibot_x2_urdf/X2_URDF-v1.3.0/x2_ultra.urdf')
     parser.add_argument('--motion-manifest',type=Path)
@@ -102,13 +113,21 @@ def main():
         launcher=launcher_api()
         launcher.add_launcher_args(parser)
     args=parser.parse_args() if launcher is None else launcher.parse_args(parser)
-    cfg,environment,execution=parse_settings(args.config)
+    cfg,environment,execution,ground,collision=parse_settings(args.config)
+    if args.collision: collision=CollisionSettings(args.collision)
+    collision_transition=None
+    if args.resume:
+        collision_transition=validate_resume_collision(args.resume,collision,args.allow_collision_change)
+    if args.ground: ground=GroundSettings(args.ground)
+    ground_transition = None
+    if args.resume:
+        ground_transition=validate_resume_ground(args.resume,ground,args.allow_ground_change)
     if args.run_name:cfg.run_name=args.run_name
     if args.device:cfg.device=args.device
     if args.stop_after_iterations is not None:execution.stop_after_iterations=args.stop_after_iterations
     execution.validate(cfg.iterations)
     if args.resume:cfg.resume=str(args.resume.expanduser().resolve())
-    metadata=alignment_record(cfg,environment,execution)
+    metadata=alignment_record(cfg,environment,execution,ground,collision)
     if args.print_config:
         print(json.dumps(metadata,ensure_ascii=False,indent=2));return
     if args.resume:
@@ -120,6 +139,9 @@ def main():
             raise ValueError('续训的回合时长或参考采样配置发生变化')
     from x2_style_mimic.tasks.manager_based.x2_supermimic_tracking.env_cfg import X2SuperMimicTrackingEnvCfg
     env_cfg=X2SuperMimicTrackingEnvCfg()
+    apply_ground(env_cfg,ground)
+    collision_contract=apply_collision_proxy(env_cfg,collision)
+    print(f'[地面] {ground.contract()}',flush=True)
     # 本机 Manager 延迟解析要求无条目配置也提供 __dict__。
     from isaaclab.utils import configclass
     @configclass
@@ -161,9 +183,12 @@ def main():
                 raise ValueError('阶段预算不高于已恢复的环境步数，请提高 stop_after_iterations')
             if not all(p.requires_grad for p in training.world.term_head.parameters()):
                 raise RuntimeError('对齐配置不应冻结失败头')
-            metadata=alignment_record(cfg,environment,execution)
+            metadata=alignment_record(cfg,environment,execution,ground,collision)
             metadata['motion_manifest']=str(Path(env_cfg.motion_manifest).resolve())
             metadata['motion_count']=len(training.lib.paths)
+            metadata['ground_transition']=ground_transition
+            metadata['collision']=collision_contract
+            metadata['collision_transition']=collision_transition
             metadata['validation']='已创建环境；此记录不代表训练成功'
             (output/'alignment.json').write_text(json.dumps(metadata,ensure_ascii=False,indent=2))
             print(f'[输出目录] {output}',flush=True)

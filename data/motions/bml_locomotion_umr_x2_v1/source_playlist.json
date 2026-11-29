@@ -1,0 +1,62 @@
+[
+  {
+    "id": "walk_forward",
+    "file": "/home/panda/robotics_ws/retarget/motion_data/BML/BMLrub/rub058/0008_normal_walk4_stageii.npz",
+    "start": 0,
+    "cache": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/bml_preview_20261129/walk_forward.npz",
+    "source_fps": 120.0,
+    "frames": 102
+  },
+  {
+    "id": "walk_inplace",
+    "file": "/home/panda/robotics_ws/retarget/motion_data/BML/BMLrub/rub007/0005_normal_walk1_stageii.npz",
+    "start": 0,
+    "cache": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/bml_preview_20261129/walk_inplace.npz",
+    "source_fps": 120.0,
+    "frames": 185
+  },
+  {
+    "id": "jog_forward",
+    "file": "/home/panda/robotics_ws/retarget/motion_data/BML/BMLrub/rub059/0011_normal_jog3_stageii.npz",
+    "start": 0,
+    "cache": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/bml_preview_20261129/jog_forward.npz",
+    "source_fps": 120.0,
+    "frames": 36
+  },
+  {
+    "id": "jog_inplace",
+    "file": "/home/panda/robotics_ws/retarget/motion_data/BML/BMLrub/rub098/0009_normal_jog1_stageii.npz",
+    "start": 0,
+    "cache": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/bml_preview_20261129/jog_inplace.npz",
+    "source_fps": 120.0,
+    "frames": 104
+  },
+  {
+    "id": "standing_1",
+    "file": "/home/panda/robotics_ws/retarget/motion_data/BML/BMLrub/rub008/0021_catching_and_throwing_stageii.npz",
+    "start": 0.0,
+    "end": 3.0,
+    "selection": "Original quiet standing interval, before catching/throwing; no synthesized pose.",
+    "cache": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/bml_preview_20261129/standing_1.npz",
+    "source_fps": 120.0,
+    "frames": 90
+  },
+  {
+    "id": "standing_2",
+    "file": "/home/panda/robotics_ws/retarget/motion_data/BML/BMLrub/rub015/0022_catching_and_throwing_stageii.npz",
+    "start": 0.5,
+    "end": 3.5,
+    "selection": "Original quiet standing interval, before catching/throwing; no synthesized pose.",
+    "cache": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/bml_preview_20261129/standing_2.npz",
+    "source_fps": 120.0,
+    "frames": 90
+  },
+  {
+    "id": "circle_turn",
+    "file": "/home/panda/robotics_ws/retarget/motion_data/BML/BMLrub/rub046/0027_circle_walk_stageii.npz",
+    "start": 0,
+    "cache": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/bml_preview_20261129/circle_turn.npz",
+    "source_fps": 120.0,
+    "frames": 303
+  }
+]

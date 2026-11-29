@@ -1,0 +1,15 @@
+{
+  "mode": "localized velocity-jump repair with constrained arm refinement",
+  "date": "2026-10-31",
+  "backup": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget_quality/reference_velocity_repair_20261031/before/x2_getup_139_17_umr_v1_50hz.npz",
+  "source_sha256": "496612543fcd1a24ab8343f04b9f83a4306234bad85a8e062e20ebb3f6e4bd0a",
+  "candidate_pipeline_output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget_quality/reference_velocity_repair_20261031/3_constrained_1.npz",
+  "work_directory": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget_quality/reference_velocity_repair_20261031",
+  "root_and_leg_trajectories_unchanged": true,
+  "endpoint_joint_poses_unchanged": true,
+  "max_joint_change_rad": 0.10000002384185791,
+  "max_wrist_position_change_m": 0.019735364243388176,
+  "constrained_refinement": true,
+  "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget_quality/reference_velocity_repair_20261031/before/x2_getup_139_17_umr_v1_50hz.npz",
+  "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/retarget_quality/reference_velocity_repair_20261031/final/x2_getup_139_17_umr_v1_50hz.npz"
+}

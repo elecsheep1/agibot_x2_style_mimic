@@ -1,0 +1,7 @@
+{
+  "original_path": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/assets/robots/x2_ultra/x2_ultra/x2_ultra.usda",
+  "backup_path": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/assets/robots/x2_ultra/x2_ultra/x2_ultra_before_contact_proxy.usda",
+  "before_sha256": "d10e3b0a7e235b2a302e6c2c1efced3ee5d0290aff61bbb93fa70c126d99fde0",
+  "after_sha256": "1719b39f897e27431da0c2be49b72dff84ad37e48b9562412b2dc442d6e91587",
+  "proxy_version": 1
+}

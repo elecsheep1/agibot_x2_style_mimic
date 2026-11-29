@@ -1,0 +1,192 @@
+{
+  "backup": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/backups/prone_getup2_before_tail_trim_20261129_172823",
+  "preserve_full": "x2_lafan_subject2_prone_getup_umr_50hz.npz",
+  "minimum_tail_retained_s": 0.7,
+  "birth_files_unchanged": true,
+  "motions": [
+    {
+      "file": "amp_idle_trim_20261129_154829/x2_getup_139_16_umr_v1_50hz.npz",
+      "original_frames": 479,
+      "high_tail_start_frame": 276,
+      "high_tail_start_s": 5.5200000000000005,
+      "height_threshold_m": 0.6131193995475769,
+      "end_exclusive": 312,
+      "removed_frames": 167,
+      "removed_s": 3.3399999999999994,
+      "reason": "terminal high-height suffix only; retain >=0.70s after ascent",
+      "output": "amp_tail_trim_20261129_172823/x2_getup_139_16_umr_v1_50hz.npz"
+    },
+    {
+      "file": "amp_idle_trim_20261129_154829/x2_getup_139_17_umr_v1_50hz.npz",
+      "original_frames": 544,
+      "high_tail_start_frame": 442,
+      "high_tail_start_s": 8.84,
+      "height_threshold_m": 0.6019535422325134,
+      "end_exclusive": 478,
+      "removed_frames": 66,
+      "removed_s": 1.3200000000000003,
+      "reason": "terminal high-height suffix only; retain >=0.70s after ascent",
+      "output": "amp_tail_trim_20261129_172823/x2_getup_139_17_umr_v1_50hz.npz"
+    },
+    {
+      "file": "x2_lafan_subject2_prone_getup_umr_50hz.npz",
+      "original_frames": 340,
+      "high_tail_start_frame": 268,
+      "high_tail_start_s": 5.36,
+      "height_threshold_m": 0.6463707447052002,
+      "end_exclusive": 340,
+      "removed_frames": 0,
+      "removed_s": 0.0,
+      "reason": "explicit full-clip preservation"
+    },
+    {
+      "file": "x2_lafan_subject2_supine_roll_getup_umr_50hz.npz",
+      "original_frames": 284,
+      "high_tail_start_frame": 214,
+      "high_tail_start_s": 4.28,
+      "height_threshold_m": 0.6405726432800293,
+      "end_exclusive": 250,
+      "removed_frames": 34,
+      "removed_s": 0.68,
+      "reason": "terminal high-height suffix only; retain >=0.70s after ascent",
+      "output": "amp_tail_trim_20261129_172823/x2_lafan_subject2_supine_roll_getup_umr_50hz.npz"
+    },
+    {
+      "file": "amp_idle_trim_20261129_154829/x2_getup_139_16_umr_v1_50hz_mirror.npz",
+      "original_frames": 479,
+      "high_tail_start_frame": 276,
+      "high_tail_start_s": 5.5200000000000005,
+      "height_threshold_m": 0.6131193995475769,
+      "end_exclusive": 312,
+      "removed_frames": 167,
+      "removed_s": 3.3399999999999994,
+      "reason": "terminal high-height suffix only; retain >=0.70s after ascent",
+      "output": "amp_tail_trim_20261129_172823/x2_getup_139_16_umr_v1_50hz_mirror.npz"
+    },
+    {
+      "file": "amp_idle_trim_20261129_154829/x2_getup_139_17_umr_v1_50hz_mirror.npz",
+      "original_frames": 544,
+      "high_tail_start_frame": 442,
+      "high_tail_start_s": 8.84,
+      "height_threshold_m": 0.6019535422325134,
+      "end_exclusive": 478,
+      "removed_frames": 66,
+      "removed_s": 1.3200000000000003,
+      "reason": "terminal high-height suffix only; retain >=0.70s after ascent",
+      "output": "amp_tail_trim_20261129_172823/x2_getup_139_17_umr_v1_50hz_mirror.npz"
+    },
+    {
+      "file": "x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz",
+      "original_frames": 340,
+      "high_tail_start_frame": 268,
+      "high_tail_start_s": 5.36,
+      "height_threshold_m": 0.6463707447052002,
+      "end_exclusive": 304,
+      "removed_frames": 36,
+      "removed_s": 0.72,
+      "reason": "terminal high-height suffix only; retain >=0.70s after ascent",
+      "output": "amp_tail_trim_20261129_172823/x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz"
+    },
+    {
+      "file": "x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz",
+      "original_frames": 284,
+      "high_tail_start_frame": 214,
+      "high_tail_start_s": 4.28,
+      "height_threshold_m": 0.6405726432800293,
+      "end_exclusive": 250,
+      "removed_frames": 34,
+      "removed_s": 0.68,
+      "reason": "terminal high-height suffix only; retain >=0.70s after ascent",
+      "output": "amp_tail_trim_20261129_172823/x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz"
+    },
+    {
+      "file": "x2_lafan_subject4_getup_742_776_umr_50hz.npz",
+      "original_frames": 85,
+      "high_tail_start_frame": 82,
+      "high_tail_start_s": 1.6400000000000001,
+      "height_threshold_m": 0.5771450161933899,
+      "end_exclusive": 85,
+      "removed_frames": 0,
+      "removed_s": 0.0,
+      "reason": "terminal high-height suffix only; retain >=0.70s after ascent"
+    },
+    {
+      "file": "x2_lafan_subject4_getup_1506_1554_umr_50hz.npz",
+      "original_frames": 121,
+      "high_tail_start_frame": 83,
+      "high_tail_start_s": 1.6600000000000001,
+      "height_threshold_m": 0.5888812899589538,
+      "end_exclusive": 121,
+      "removed_frames": 0,
+      "removed_s": 0,
+      "reason": "already short: proposed trim <0.20s skipped"
+    },
+    {
+      "file": "x2_lafan_subject4_getup_2050_2086_umr_50hz.npz",
+      "original_frames": 91,
+      "high_tail_start_frame": 46,
+      "high_tail_start_s": 0.92,
+      "height_threshold_m": 0.577839708328247,
+      "end_exclusive": 91,
+      "removed_frames": 0,
+      "removed_s": 0,
+      "reason": "already short: proposed trim <0.20s skipped"
+    },
+    {
+      "file": "x2_lafan_subject3_getup_3287_3392_umr_50hz.npz",
+      "original_frames": 176,
+      "high_tail_start_frame": 156,
+      "high_tail_start_s": 3.12,
+      "height_threshold_m": 0.6549483895301819,
+      "end_exclusive": 176,
+      "removed_frames": 0,
+      "removed_s": 0.0,
+      "reason": "terminal high-height suffix only; retain >=0.70s after ascent"
+    },
+    {
+      "file": "x2_lafan_subject4_getup_742_776_umr_50hz_mirror.npz",
+      "original_frames": 85,
+      "high_tail_start_frame": 82,
+      "high_tail_start_s": 1.6400000000000001,
+      "height_threshold_m": 0.5771450161933899,
+      "end_exclusive": 85,
+      "removed_frames": 0,
+      "removed_s": 0.0,
+      "reason": "terminal high-height suffix only; retain >=0.70s after ascent"
+    },
+    {
+      "file": "x2_lafan_subject4_getup_1506_1554_umr_50hz_mirror.npz",
+      "original_frames": 121,
+      "high_tail_start_frame": 83,
+      "high_tail_start_s": 1.6600000000000001,
+      "height_threshold_m": 0.5888812899589538,
+      "end_exclusive": 121,
+      "removed_frames": 0,
+      "removed_s": 0,
+      "reason": "already short: proposed trim <0.20s skipped"
+    },
+    {
+      "file": "x2_lafan_subject4_getup_2050_2086_umr_50hz_mirror.npz",
+      "original_frames": 91,
+      "high_tail_start_frame": 46,
+      "high_tail_start_s": 0.92,
+      "height_threshold_m": 0.577839708328247,
+      "end_exclusive": 91,
+      "removed_frames": 0,
+      "removed_s": 0,
+      "reason": "already short: proposed trim <0.20s skipped"
+    },
+    {
+      "file": "x2_lafan_subject3_getup_3287_3392_umr_50hz_mirror_repaired.npz",
+      "original_frames": 176,
+      "high_tail_start_frame": 156,
+      "high_tail_start_s": 3.12,
+      "height_threshold_m": 0.6549483895301819,
+      "end_exclusive": 176,
+      "removed_frames": 0,
+      "removed_s": 0.0,
+      "reason": "terminal high-height suffix only; retain >=0.70s after ascent"
+    }
+  ],
+  "validation": "Actual AMPReferenceMotion and MotionDataset all16 passed; 4096 sampled windows [4096,5,175] finite; unchanged interior features"
+}

@@ -1,0 +1,145 @@
+{
+  "id": "walk_inplace",
+  "before": {
+    "id": "walk_inplace",
+    "path": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/bml_locomotion_umr_x2_v1/walk_inplace_umr_x2_30hz.npz",
+    "frames": 185,
+    "fps": 30.0,
+    "finite": true,
+    "quaternion_norm_error": 2.963026601854324e-08,
+    "joint_speed_rad_s": {
+      "p95": 1.5228473916649814,
+      "max": 4.9364688992500305,
+      "rms": 0.7700854964442405
+    },
+    "joint_acc_rad_s2": {
+      "p95": 14.963829517364495,
+      "max": 46.97331190109253,
+      "rms": 7.251310591196023
+    },
+    "joint_jerk_rad_s3": {
+      "p95": 232.44066238403272,
+      "max": 964.4435483098732,
+      "rms": 108.8833797981897
+    },
+    "root_vertical_acc_m_s2": {
+      "p95": 1.7900419235229497,
+      "max": 2.42423415184021,
+      "rms": 0.8120943614468528
+    },
+    "root_angular_speed_rad_s": {
+      "p95": 0.596489468742118,
+      "max": 1.2199510621008998,
+      "rms": 0.25601379248200745
+    },
+    "joint_limit_violation_rad": 0.0,
+    "estimated_contact_fraction": [
+      0.5459459459459459,
+      0.4864864864864865
+    ],
+    "treadmill_belt_xy_mps": [
+      -0.8405787944793701,
+      -0.006834715139120817
+    ],
+    "support_foot_speed_mps": {
+      "p95": 0.27109781952878004,
+      "max": 0.43213424446760845,
+      "rms": 0.15397015646473716
+    },
+    "support_foot_velocity_error_vs_scaled_source_mps": {
+      "p95": 0.24850331718321358,
+      "max": 0.2982981476843864,
+      "rms": 0.14476323450587064
+    },
+    "support_foot_clearance_m": {
+      "p95": 0.020750883137284144,
+      "max": 0.024163778606108317,
+      "rms": 0.010611658284280557
+    },
+    "lowest_foot_clearance_m": {
+      "p95": 0.011484372674141798,
+      "max": 0.015815478705585116,
+      "rms": 0.0071753433824140725
+    },
+    "endpoint_joint_step_rad": {
+      "p95": 0.035356443375349045,
+      "max": 0.12049725651741028,
+      "rms": 0.02524958830886795
+    },
+    "loop_seam_joint_step_rad": 0.6782011687755585,
+    "loopable": false,
+    "contact_scope": "Heuristic source labels; in-place uses estimated belt velocity. Not ground-truth contact or dynamics."
+  },
+  "after": {
+    "id": "walk_inplace",
+    "path": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/bml_locomotion_umr_x2_v1/locomotion_contact_v2/walk_inplace_contact_30hz.npz",
+    "frames": 185,
+    "fps": 30.0,
+    "finite": true,
+    "quaternion_norm_error": 2.963026601854324e-08,
+    "joint_speed_rad_s": {
+      "p95": 1.6038134470581948,
+      "max": 7.330291215330362,
+      "rms": 0.8769703169618449
+    },
+    "joint_acc_rad_s2": {
+      "p95": 21.085439510643464,
+      "max": 226.37291382998228,
+      "rms": 15.924835721333604
+    },
+    "joint_jerk_rad_s3": {
+      "p95": 507.63349682092615,
+      "max": 12892.091559246182,
+      "rms": 697.7409957162517
+    },
+    "root_vertical_acc_m_s2": {
+      "p95": 8.752911686897287,
+      "max": 41.34056568145752,
+      "rms": 4.580282966865127
+    },
+    "root_angular_speed_rad_s": {
+      "p95": 0.596489468742118,
+      "max": 1.2199510621008998,
+      "rms": 0.25601379248200745
+    },
+    "joint_limit_violation_rad": 0.0,
+    "estimated_contact_fraction": [
+      0.5459459459459459,
+      0.4864864864864865
+    ],
+    "treadmill_belt_xy_mps": [
+      -0.8405787944793701,
+      -0.006834715139120817
+    ],
+    "support_foot_speed_mps": {
+      "p95": 0.5394492344986809,
+      "max": 1.495208976341324,
+      "rms": 0.24721878773371633
+    },
+    "support_foot_velocity_error_vs_scaled_source_mps": {
+      "p95": 0.4301484677492853,
+      "max": 1.2128068848333182,
+      "rms": 0.20903279042588324
+    },
+    "support_foot_clearance_m": {
+      "p95": 0.0004666289704285788,
+      "max": 0.0005240959296509739,
+      "rms": 0.00034505378049131237
+    },
+    "lowest_foot_clearance_m": {
+      "p95": 0.012066513691547561,
+      "max": 0.015636483288972217,
+      "rms": 0.0048252932131352495
+    },
+    "endpoint_joint_step_rad": {
+      "p95": 0.03875393420457838,
+      "max": 0.09008187055587769,
+      "rms": 0.021008921654488182
+    },
+    "loop_seam_joint_step_rad": 0.6383907198905945,
+    "loopable": false,
+    "contact_scope": "Heuristic source labels; in-place uses estimated belt velocity. Not ground-truth contact or dynamics."
+  },
+  "contact_method": "source height/velocity heuristic; belt compensated for inplace",
+  "flight_frames": 1
+}
