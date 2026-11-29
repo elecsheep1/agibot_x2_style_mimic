@@ -1,0 +1,18 @@
+# 仅检查完整网络与随机化接口；此缩小批量配置不能用于宣称训练可行性已验证。
+extends = "reproduced_aligned.toml"
+run_name = "x2_reproduced_resource_smoke"
+num_envs = 32
+log_interval = 1
+
+[wm_trainer]
+batches_per_update = 2
+batch_size = 64
+compile = "none"
+
+[policy_trainer]
+batch_size = 16
+compile = "none"
+
+[execution]
+stop_after_iterations = 43
+profile_kind = "resource_smoke"

@@ -328,7 +328,7 @@ class GetUpRewardsCfg:
 
     success_bonus = RewTerm(
         func=getup_mdp.GetUpSuccessBonus,
-        weight=12.0,
+        weight=30.0,
     )
 
     head_contact = RewTerm(
