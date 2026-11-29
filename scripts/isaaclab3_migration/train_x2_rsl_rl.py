@@ -95,13 +95,16 @@ def main() -> None:
         from isaaclab.envs import DirectMARLEnvCfg, multi_agent_to_single_agent
         from isaaclab.utils.io import dump_yaml
         from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
-        from isaaclab_tasks.utils import resolve_task_config
+        # 不用 resolve_task_config：Isaac Lab 3 会用 OmegaConf 序列化 env cfg，
+        # 而 SceneEntityCfg.joint_ids 的默认值是 slice(None)，OmegaConf 不支持。
+        from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
         torch.backends.cudnn.benchmark = False
 
-        env_cfg, agent_cfg = resolve_task_config(args_cli.task, args_cli.agent)
+        env_cfg = load_cfg_from_registry(args_cli.task, "env_cfg_entry_point")
+        agent_cfg = load_cfg_from_registry(args_cli.task, args_cli.agent)
         if args_cli.num_envs is not None:
             env_cfg.scene.num_envs = args_cli.num_envs
         if args_cli.seed is not None:
