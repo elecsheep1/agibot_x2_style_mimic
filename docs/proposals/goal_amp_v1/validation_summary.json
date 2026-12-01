@@ -1,0 +1,94 @@
+{
+  "reference_windows": [
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_16_umr_v1_50hz.npz",
+      "recovery_windows": 308,
+      "standing_windows": 0
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_17_umr_v1_50hz.npz",
+      "recovery_windows": 474,
+      "standing_windows": 0
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/x2_lafan_subject2_prone_getup_umr_50hz.npz",
+      "recovery_windows": 278,
+      "standing_windows": 54
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_lafan_subject2_supine_roll_getup_umr_50hz.npz",
+      "recovery_windows": 241,
+      "standing_windows": 1
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_16_umr_v1_50hz_mirror.npz",
+      "recovery_windows": 308,
+      "standing_windows": 0
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_17_umr_v1_50hz_mirror.npz",
+      "recovery_windows": 474,
+      "standing_windows": 0
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz",
+      "recovery_windows": 278,
+      "standing_windows": 18
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz",
+      "recovery_windows": 241,
+      "standing_windows": 1
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/x2_lafan_subject4_getup_742_776_umr_50hz.npz",
+      "recovery_windows": 81,
+      "standing_windows": 0
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/x2_lafan_subject4_getup_1506_1554_umr_50hz.npz",
+      "recovery_windows": 117,
+      "standing_windows": 0
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/x2_lafan_subject4_getup_2050_2086_umr_50hz.npz",
+      "recovery_windows": 87,
+      "standing_windows": 0
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/x2_lafan_subject3_getup_3287_3392_umr_50hz.npz",
+      "recovery_windows": 172,
+      "standing_windows": 0
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/x2_lafan_subject4_getup_742_776_umr_50hz_mirror.npz",
+      "recovery_windows": 81,
+      "standing_windows": 0
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/x2_lafan_subject4_getup_1506_1554_umr_50hz_mirror.npz",
+      "recovery_windows": 117,
+      "standing_windows": 0
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/x2_lafan_subject4_getup_2050_2086_umr_50hz_mirror.npz",
+      "recovery_windows": 87,
+      "standing_windows": 0
+    },
+    {
+      "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/prone_getup2/x2_lafan_subject3_getup_3287_3392_umr_50hz_mirror_repaired.npz",
+      "recovery_windows": 172,
+      "standing_windows": 0
+    }
+  ],
+  "conditional_discriminator_update": {
+    "loss": 2.1548497676849365,
+    "classification_loss": 2.025439500808716,
+    "gradient_penalty": 0.025882044807076454,
+    "reference_score": -0.04790426790714264,
+    "policy_score": -0.05281447619199753
+  },
+  "state_machine": "pass",
+  "cross_mode_windows": "pass",
+  "simulation": "NOT RUN: proposals not installed"
+}

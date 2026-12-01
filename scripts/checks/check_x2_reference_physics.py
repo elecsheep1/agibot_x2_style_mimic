@@ -161,7 +161,7 @@ def main():
                         and torso_cos > np.cos(standing["maximum_torso_tilt"])
                         and speed < standing["maximum_linear_speed"]
                         and spin < standing["maximum_angular_speed"]
-                        and knee < standing["maximum_knee_angle"]
+                        and (standing["maximum_knee_angle"] is None or knee < standing["maximum_knee_angle"])
                         and min(foot) > standing["force_threshold"]
                     )
                     streak = streak+1 if valid else 0;longest = max(longest,streak)

@@ -13,7 +13,7 @@ from .replay_buffer import AMPWindowReplayBuffer
 from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.motion_dataset import (
     MotionDataset,
 )
-from ...tasks.manager_based.x2_style_mimic.mdp.amp import (
+from ...tasks.manager_based.x2_style_mimic.mdp.amp.amp_process import (
     AMP_FEATURE_VERSION,
 )
 from .style_rewards import style_reward_from_score

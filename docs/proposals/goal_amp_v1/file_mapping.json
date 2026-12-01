@@ -1,0 +1,50 @@
+[
+  {
+    "proposal": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/docs/proposals/goal_amp_v1/goal_mode.py",
+    "target": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/mdp/goal_mode.py",
+    "operation": "add",
+    "original_sha256": null
+  },
+  {
+    "proposal": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/docs/proposals/goal_amp_v1/conditional_discriminator.py",
+    "target": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/algorithms/amp/conditional_discriminator.py",
+    "operation": "add",
+    "original_sha256": null
+  },
+  {
+    "proposal": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/docs/proposals/goal_amp_v1/phase_reference.py",
+    "target": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/algorithms/amp/phase_reference.py",
+    "operation": "add",
+    "original_sha256": null
+  },
+  {
+    "proposal": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/docs/proposals/goal_amp_v1/ppo_goal_window.py",
+    "target": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/algorithms/amp/ppo_goal_window.py",
+    "operation": "add",
+    "original_sha256": null
+  },
+  {
+    "proposal": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/docs/proposals/goal_amp_v1/getup.py",
+    "target": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/mdp/getup.py",
+    "operation": "replace",
+    "original_sha256": "4a1c39d71840a5ea018a69a87c92e1ba58f05c9d41d69dea52ac5e14fb468626"
+  },
+  {
+    "proposal": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/docs/proposals/goal_amp_v1/x2_getup_env.py",
+    "target": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/x2_getup_env.py",
+    "operation": "replace",
+    "original_sha256": "1204c0ce059d1a2379aba510371312a97c425887c8c0f9e320f06d79372d52ad"
+  },
+  {
+    "proposal": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/docs/proposals/goal_amp_v1/x2_getup_env_cfg.py",
+    "target": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/x2_getup_env_cfg.py",
+    "operation": "replace",
+    "original_sha256": "a81298c10ad2cd60ae8a6c7adc902f3e4b6066789665d883361584d9cd60f969"
+  },
+  {
+    "proposal": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/docs/proposals/goal_amp_v1/x2_amp_cfg.py",
+    "target": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/agents/x2_amp_cfg.py",
+    "operation": "replace",
+    "original_sha256": "abf93f0912b50601964738d503af1e8638b1ccbe1d0c50d0bff786dc71806371"
+  }
+]

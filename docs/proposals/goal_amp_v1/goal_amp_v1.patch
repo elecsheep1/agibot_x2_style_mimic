@@ -1,0 +1,1268 @@
+--- /dev/null
++++ b/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/mdp/goal_mode.py
+@@ -0,0 +1,125 @@
++"""Recovery/standing modes. Stage update is a first termination term, not a reward."""
++import math
++import torch
++from isaaclab.managers import ManagerTermBase, SceneEntityCfg
++from .getup import ground_contact_force
++
++RECOVERY, STANDING = 0, 1
++
++class GoalModeState:
++    def __init__(self, n, device):
++        with torch.inference_mode(False):
++            self.mode = torch.zeros(n, dtype=torch.long, device=device)
++            self.enter_s = torch.zeros(n, device=device)
++            self.exit_s = torch.zeros(n, device=device)
++            # Snapshots survive automatic reset; used by this transition's rewards/AMP.
++            self.reward_mode = self.mode.clone()
++            self.next_mode = self.mode.clone()
++            self.recovery_reward = torch.zeros(n, device=device)
++            self.standing_reward = torch.zeros(n, device=device)
++            self.recovery_age = torch.zeros(n, device=device)
++            self.best_height = torch.full((n,), -torch.inf, device=device)
++            self.idle_s = torch.zeros(n, device=device)
++
++    @torch.no_grad()
++    def update(self, height, root_up, torso_up, supported, speed, spin, dt, cfg):
++        old = self.mode.clone()
++        enter = ((height >= cfg['enter_height'])
++                 & (root_up >= math.cos(math.radians(cfg['enter_tilt_deg'])))
++                 & (torso_up >= math.cos(math.radians(cfg['enter_tilt_deg'])))
++                 & supported & (speed <= cfg['enter_speed']) & (spin <= cfg['enter_spin']))
++        leave = ((height < cfg['exit_height'])
++                 | (root_up < math.cos(math.radians(cfg['exit_tilt_deg'])))
++                 | (torso_up < math.cos(math.radians(cfg['exit_tilt_deg']))))
++        self.enter_s.copy_(torch.where((old == RECOVERY) & enter, self.enter_s + dt, 0.))
++        self.exit_s.copy_(torch.where((old == STANDING) & leave, self.exit_s + dt, 0.))
++        new = torch.where((old == RECOVERY) & (self.enter_s + 1e-6 >= cfg['enter_duration_s']), STANDING, old)
++        new = torch.where((old == STANDING) & (self.exit_s + 1e-6 >= cfg['exit_duration_s']), RECOVERY, new)
++        changed = new != old
++        self.mode.copy_(new)
++        self.enter_s[changed] = 0.
++        self.exit_s[changed] = 0.
++        self.reward_mode.copy_(old)  # The action was selected with this goal.
++        self.next_mode.copy_(new)
++        self.recovery_reward.zero_()
++        self.standing_reward.zero_()
++        rec = old == RECOVERY
++        self.recovery_age.copy_(torch.where(rec, self.recovery_age + dt, 0.))
++        improved = rec & (height >= self.best_height + cfg['min_progress'])
++        self.best_height.copy_(torch.where(improved, height, self.best_height))
++        self.idle_s.copy_(torch.where(rec & ~improved, self.idle_s + dt, 0.))
++        # Begin a fresh recovery budget on STANDING -> RECOVERY.
++        fresh = changed & (new == RECOVERY)
++        self.recovery_age[fresh] = 0.
++        self.best_height[fresh] = height[fresh]
++        self.idle_s[fresh] = 0.
++
++    def reset(self, ids, height, standing):
++        self.mode[ids] = standing.long()
++        self.enter_s[ids] = 0.
++        self.exit_s[ids] = 0.
++        self.recovery_age[ids] = 0.
++        self.best_height[ids] = height
++        self.idle_s[ids] = 0.
++        # Do NOT clear reward_mode/next_mode/reward snapshots here.
++
++
++def read_goal_geometry(env):
++    robot = env.scene['robot']
++    h = robot.data.root_pos_w.torch[:, 2] - env.scene.env_origins[:, 2]
++    root_up = -robot.data.projected_gravity_b.torch[:, 2]
++    torso = robot.data.body_link_pose_w.torch[:, robot.body_names.index('torso_link'), 3:7]
++    torso = torso / torso.norm(dim=-1, keepdim=True).clamp_min(1e-8)
++    torso_up = 1. - 2. * torso[:, :2].square().sum(-1)
++    return h, root_up, torso_up
++
++
++def goal_state(env):
++    if not hasattr(env, '_goal_state'):
++        env._goal_state = GoalModeState(env.num_envs, env.device)
++    return env._goal_state
++
++
++def goal_observation(env):
++    s = goal_state(env)
++    c = env.cfg.goal_mode_cfg
++    # Goal + switch timers. Both actor and critic see the automaton state.
++    return torch.cat((torch.nn.functional.one_hot(s.mode, 2).float(),
++                      (s.enter_s / c['enter_duration_s']).clamp(0, 1)[:, None],
++                      (s.exit_s / c['exit_duration_s']).clamp(0, 1)[:, None]), -1)
++
++
++def recovery_clock_observation(env):
++    s = goal_state(env); c = env.cfg.goal_mode_cfg
++    h, _, _ = read_goal_geometry(env)
++    return torch.stack(((s.recovery_age / c['grace_time']).clamp(0, 2),
++                        (s.idle_s / c['patience']).clamp(0, 2),
++                        (s.best_height - h).nan_to_num().clamp(-1, 1)), -1)
++
++
++def update_goal_mode(env):
++    s = goal_state(env); c = env.cfg.goal_mode_cfg
++    h, ru, tu = read_goal_geometry(env)
++    feet = torch.stack([ground_contact_force(env, SceneEntityCfg(side + '_foot_ground_contact')) > 5.
++                        for side in ('left', 'right')], -1).all(-1)
++    vel = env.scene['robot'].data.root_link_vel_w.torch
++    s.update(h, ru, tu, feet, vel[:, :3].norm(dim=-1), vel[:, 3:].norm(dim=-1), env.step_dt, c)
++    return torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
++
++
++def reset_goal_mode(env, ids):
++    s = goal_state(env); c = env.cfg.goal_mode_cfg
++    h, ru, tu = read_goal_geometry(env)
++    # Initialize standing RSI states immediately, avoiding forced recovery dwell.
++    upright = ((h[ids] >= c['enter_height'])
++               & (ru[ids] >= math.cos(math.radians(c['enter_tilt_deg'])))
++               & (tu[ids] >= math.cos(math.radians(c['enter_tilt_deg']))))
++    s.reset(ids, h[ids], upright)
++
++
++def no_height_progress_in_recovery(env):
++    s = goal_state(env); c = env.cfg.goal_mode_cfg
++    # Once a hold towards STANDING is progressing, don't terminate one step early.
++    return ((s.mode == RECOVERY) & (s.recovery_age >= c['grace_time'])
++            & (s.idle_s >= c['patience']) & (s.enter_s <= 0.))
++
+--- /dev/null
++++ b/source/x2_style_mimic/x2_style_mimic/algorithms/amp/conditional_discriminator.py
+@@ -0,0 +1,40 @@
++"""Single discriminator, discrete goal conditioning. Gradient penalty excludes goal bits."""
++import torch
++from torch import nn
++from .discriminator import AMPWindowDiscriminator
++
++class GoalAMPDiscriminator(AMPWindowDiscriminator):
++    def __init__(self, *args, **kwargs):
++        super().__init__(*args, **kwargs)
++        self.network[0] = nn.Linear(self.num_steps * self.state_dim + 2, 1024).to(self.state_mean.device)
++        self.configure_optimizer(kwargs.get('learning_rate', 1e-4),
++                                 kwargs.get('trunk_weight_decay', 1e-3),
++                                 kwargs.get('head_weight_decay', 1e-1))
++
++    def _labels(self, mode, n):
++        if mode.shape != (n,) or mode.dtype != torch.long or bool(((mode < 0) | (mode > 1)).any()):
++            raise ValueError('mode must be int64 [batch] in {0,1}')
++        return torch.nn.functional.one_hot(mode, 2).to(self.state_mean.dtype)
++
++    def forward(self, windows, mode):
++        x = self.normalize(windows)
++        return self.network(torch.cat((x, self._labels(mode, len(x))), -1)).squeeze(-1)
++
++    def update(self, reference_windows, policy_windows, modes):
++        if reference_windows.shape != policy_windows.shape:
++            raise ValueError('Positive/negative batches must match')
++        labels = self._labels(modes, len(reference_windows)).detach()
++        ref = self.normalize(reference_windows.detach()).detach().clone().requires_grad_(True)
++        pol = self.normalize(policy_windows.detach()).detach()
++        rs = self.network(torch.cat((ref, labels), -1)).squeeze(-1)
++        ps = self.network(torch.cat((pol, labels), -1)).squeeze(-1)
++        classification = (rs - 1).square().mean() + (ps + 1).square().mean()
++        grad = torch.autograd.grad(rs.sum(), ref, create_graph=True)[0]
++        gp = grad.square().sum(-1).mean()
++        loss = classification + .5 * self.gradient_penalty * gp
++        if not torch.isfinite(loss):raise ValueError('Nonfinite conditional discriminator loss')
++        self.optimizer.zero_grad(set_to_none=True);loss.backward()
++        nn.utils.clip_grad_norm_(self.network.parameters(), 1.);self.optimizer.step()
++        self.update_normalization(reference_windows, policy_windows)
++        return dict(loss=loss.item(), classification_loss=classification.item(), gradient_penalty=gp.item(),
++                    reference_score=rs.detach().mean().item(), policy_score=ps.detach().mean().item())
+--- /dev/null
++++ b/source/x2_style_mimic/x2_style_mimic/algorithms/amp/phase_reference.py
+@@ -0,0 +1,50 @@
++"""Two positive-sample pools of complete same-phase windows; no motion edits."""
++import hashlib,json,math
++from pathlib import Path
++import numpy as np
++import torch
++from ...tasks.manager_based.x2_style_mimic.mdp.motion_dataset import MotionDataset
++
++class PhaseReference:
++    def __init__(self, cfg, device):
++        self.cfg=cfg;self.device=device;self.steps=int(cfg['num_steps'])
++        self.dataset=MotionDataset(cfg['manifest_file'],cfg['robot_joint_names'],cfg['joint_names'],device,cfg['step_dt'])
++        entries=json.loads(Path(cfg['manifest_file']).read_text())['motions']
++        self.pools=[[],[]];self.report=[];weights=[[],[]];digest=hashlib.sha256()
++        for path in [Path(cfg['manifest_file']),*self.dataset.paths]:
++            blob=path.read_bytes();digest.update(len(blob).to_bytes(8,'little'));digest.update(blob)
++        self.sha256=digest.hexdigest()
++        for index,path in enumerate(self.dataset.paths):
++            with np.load(path,allow_pickle=False) as z:
++                h=z['root_pos_w'][:,2]-float(json.loads(z['metadata_json'].item())['ground_z'])
++                ru=-z['projected_gravity_b'][:,2]
++                q=z['body_quat_xyzw'][:,z['body_names'].tolist().index('torso_link')]
++                q=q/np.linalg.norm(q,axis=-1,keepdims=True).clip(1e-8)
++                tu=1-2*np.sum(q[:,:2]**2,axis=-1)
++            c=cfg['reference_phase']
++            standing=(h>=c['height'])&(ru>=math.cos(math.radians(c['root_tilt_deg'])))&(tu>=math.cos(math.radians(c['torso_tilt_deg'])))
++            # These are reference labels, not force-based online goal transitions.
++            labels=torch.as_tensor(standing,device=device,dtype=torch.long)
++            window_labels=labels.unfold(0,self.steps,1)
++            counts=[]
++            for mode in (0,1):
++                starts=torch.where((window_labels==mode).all(-1))[0]
++                counts.append(len(starts))
++                if len(starts) and entries[index].get('weight',1.)>0:
++                    self.pools[mode].append((index,starts));weights[mode].append(entries[index].get('weight',1.))
++            self.report.append(dict(file=str(path),recovery_windows=counts[0],standing_windows=counts[1]))
++        self.weights=[]
++        for mode in (0,1):
++            if not self.pools[mode]:raise ValueError(f'No reference windows for mode {mode}; review phase labels before training')
++            w=torch.tensor(weights[mode],device=device,dtype=torch.float);self.weights.append(w/w.sum())
++
++    def sample(self, mode, batch):
++        chosen=torch.multinomial(self.weights[mode],batch,replacement=True)
++        output=torch.empty(batch,self.steps,self.dataset.amp_states[0].shape[-1],device=self.device)
++        offsets=torch.arange(self.steps,device=self.device)
++        for bucket,(clip,starts) in enumerate(self.pools[mode]):
++            rows=torch.where(chosen==bucket)[0]
++            if not len(rows):continue
++            ids=starts[torch.randint(len(starts),(len(rows),),device=self.device)]
++            output[rows]=self.dataset.amp_states[clip][ids[:,None]+offsets[None,:]]
++        return output
+--- /dev/null
++++ b/source/x2_style_mimic/x2_style_mimic/algorithms/amp/ppo_goal_window.py
+@@ -0,0 +1,149 @@
++"""PPO with one goal-conditioned AMP discriminator and two negative replay pools."""
++from copy import deepcopy
++import torch
++import torch.nn.functional as F
++from rsl_rl.algorithms import PPO
++from .conditional_discriminator import GoalAMPDiscriminator
++from .phase_reference import PhaseReference
++from .history import AMPHistory
++from .replay_buffer import AMPWindowReplayBuffer
++
++class GoalAMPWindowPPO(PPO):
++    @staticmethod
++    def construct_algorithm(obs, env, cfg, device):
++        c=cfg['algorithm']['amp_cfg']
++        if abs(env.unwrapped.step_dt-c['step_dt'])>1e-8:raise ValueError('AMP dt mismatch')
++        algorithm=PPO.construct_algorithm(obs,env,cfg,device)
++        algorithm._getup_env=env.unwrapped
++        return algorithm
++
++    def __init__(self,*args,amp_cfg,**kwargs):
++        if kwargs.get('multi_gpu_cfg') is not None:raise ValueError('Single GPU only')
++        super().__init__(*args,**kwargs)
++        if self.rnd is not None:raise ValueError('RND not supported by this reward mixer')
++        self.amp_cfg=deepcopy(amp_cfg);c=self.amp_cfg
++        self.reference=PhaseReference(c,self.device)
++        initial=torch.cat([self.reference.sample(i,2048) for i in (0,1)],0).flatten(0,1)
++        self.discriminator=GoalAMPDiscriminator(reference_states=initial,num_steps=c['num_steps'],
++            learning_rate=c['learning_rate'],gradient_penalty=c['gradient_penalty'],
++            trunk_weight_decay=c['trunk_weight_decay'],head_weight_decay=c['head_weight_decay'],
++            normalization_clip=c['normalization_clip'])
++        self.buffers=[AMPWindowReplayBuffer(capacity=c['buffer_capacity_per_mode'],state_dim=initial.shape[-1],
++                      num_steps=c['num_steps'],device=self.device) for _ in (0,1)]
++        self.history=None;self.mode_history=None;self.waiting=False;self.update_credit=0.
++        self._clear_metrics()
++        for alpha in c['style_mix']:
++            if not 0<=alpha<=1:raise ValueError('style_mix must be within [0,1]')
++        print('[Goal AMP reference pools]',self.reference.report)
++
++    def _clear_metrics(self):
++        self.metrics={};self.metric_count=0;self.new_windows=[0,0];self.opportunities=0
++
++    def act(self,obs):
++        if self.waiting:raise RuntimeError('act called twice')
++        current=obs['amp'].to(self.device)
++        # Goal group: one-hot(2), enter timer, exit timer. Keep separate from history.
++        mode=obs['goal'][:,:2].argmax(-1).long().to(self.device)
++        if self.history is None:
++            with torch.inference_mode(False):
++                self.history=AMPHistory(len(current),current.shape[-1],self.amp_cfg['num_steps'],self.device)
++                self.mode_history=torch.full((len(current),self.amp_cfg['num_steps']),-1,dtype=torch.long,device=self.device)
++        fresh=self.history.counts==0
++        self.history.begin(current)
++        self.mode_history[fresh]=-1;self.mode_history[fresh,-1]=mode[fresh]
++        self.action_mode=mode.clone();action=super().act(obs);self.waiting=True
++        return action
++
++    def process_env_step(self,obs,rewards,dones,extras):
++        if not self.waiting:raise RuntimeError('process_env_step without act')
++        done=dones.to(self.device).bool()
++        if not torch.equal(done,extras['amp_terminal_mask'].to(self.device).bool()):raise RuntimeError('Terminal capture mismatch')
++        # next_mode is the transition snapshot BEFORE autoreset, not obs['goal'].
++        following_mode=extras['goal_next_mode'].to(self.device).long()
++        windows,valid=self.history.advance(extras['amp_next_state'].to(self.device),done)
++        self.mode_history[:,:-1]=self.mode_history[:,1:].clone();self.mode_history[:,-1]=following_mode
++        valid &= (self.mode_history==following_mode[:,None]).all(-1)
++        modes=following_mode.clone()
++        raw=torch.zeros(len(done),device=self.device)
++        if bool(valid.any()):
++            with torch.no_grad():
++                scores=self.discriminator(windows[valid],modes[valid])
++                # Explicit bounded softplus calibration; not the old unbounded softplus.
++                raw[valid]=(F.softplus(scores)/F.softplus(scores.new_tensor(1.))).clamp(0,1)
++        for mode in (0,1):
++            selected=valid&(modes==mode);self.buffers[mode].add(windows,selected)
++            self.new_windows[mode]+=int(selected.sum())
++        self.opportunities+=len(done)
++        self.mode_history[done]=-1
++        task=extras['goal_task_reward'].to(rewards.device)
++        if task.shape!=rewards.shape:raise ValueError('Task snapshot shape mismatch')
++        # RewardManager already integrated task and penalties by dt.
++        # Remove only the two weight=1 task terms, keep physical regularizers untouched.
++        regularization=rewards-task
++        c=self.amp_cfg;alpha=rewards.new_tensor(c['style_mix'])[self.action_mode.to(rewards.device)]
++        task_part=c['reward_scale']*(1-alpha)*task
++        style_part=c['reward_scale']*alpha*raw.to(rewards.device)*c['step_dt']
++        mixed=task_part+style_part+regularization
++        if not torch.isfinite(mixed).all():raise ValueError('Nonfinite mixed reward')
++        for key,value in dict(task=task,task_scaled=task_part,style_raw=raw,style_scaled=style_part,regularization=regularization,valid_window=valid.float()).items():
++            self.metrics[key]=self.metrics.get(key,0.)+value.float().mean().item()
++        self.metric_count+=1
++        super().process_env_step(obs,mixed,dones,extras);self.waiting=False
++
++    def update(self):
++        if self.waiting:raise RuntimeError('Unfinished transition')
++        result=super().update();c=self.amp_cfg;totals={};completed=0
++        # Sample equal modes, and matching positive/negative mode counts.
++        available=[i for i in (0,1) if self.buffers[i].size and self.new_windows[i]>0]
++        target_updates=int(c['updates_per_iteration'])*sum(self.new_windows)/max(self.opportunities,1)
++        updates=0
++        if available:
++            budget=self.update_credit+target_updates
++            updates=min(int(c['updates_per_iteration']),int(budget+1e-9))
++            self.update_credit=max(0.,budget-updates)
++            for _ in range(updates):
++                per_mode=max(1,int(c['batch_size'])//len(available))
++                positive=torch.cat([self.reference.sample(i,per_mode) for i in available])
++                negative=torch.cat([self.buffers[i].sample(per_mode) for i in available])
++                modes=torch.cat([torch.full((per_mode,),i,dtype=torch.long,device=self.device) for i in available])
++                values=self.discriminator.update(positive,negative,modes)
++                for k,v in values.items():totals[k]=totals.get(k,0.)+v
++                completed+=1
++        for k,v in totals.items():result['amp/'+k]=v/completed
++        for k,v in self.metrics.items():result['amp/'+k]=v/max(self.metric_count,1)
++        for mode,name in enumerate(('recovery','standing')):
++            result[f'amp/{name}/buffer_size']=self.buffers[mode].size
++            result[f'amp/{name}/new_windows']=self.new_windows[mode]
++        result['amp/discriminator_updates']=completed
++        result['amp/discriminator_target_updates']=target_updates
++        self._clear_metrics()
++        return result
++
++    def save(self):
++        saved=super().save()
++        saved['goal_amp_v1']=dict(settings=deepcopy(self.amp_cfg),reference_sha256=self.reference.sha256,
++            goal_settings=deepcopy(self._getup_env.cfg.goal_mode_cfg),
++            tracking_settings=deepcopy(self._getup_env.cfg.goal_tracking_cfg),
++            discriminator=self.discriminator.state_dict(),optimizer=self.discriminator.optimizer.state_dict())
++        saved['assist_curriculum']=self._getup_env._getup_assist.state_dict()
++        return saved
++
++    def load(self,loaded_dict,load_cfg=None,strict=True):
++        state=loaded_dict.get('goal_amp_v1')
++        if state is None:raise ValueError('Old AMP checkpoints cannot be resumed as goal AMP; start a fresh run')
++        if (state['settings']!=self.amp_cfg or state['reference_sha256']!=self.reference.sha256
++            or state['goal_settings']!=self._getup_env.cfg.goal_mode_cfg
++            or state['tracking_settings']!=self._getup_env.cfg.goal_tracking_cfg):raise ValueError('Goal AMP settings/reference mismatch')
++        restore=load_cfg is None or load_cfg.get('optimizer',False)
++        controller=self._getup_env._getup_assist
++        if controller.curriculum_enabled and 'assist_curriculum' not in loaded_dict:raise ValueError('Missing assist curriculum')
++        iteration=super().load(loaded_dict,load_cfg,strict)
++        self.discriminator.load_state_dict(state['discriminator'],strict=True)
++        if restore:
++            self.discriminator.optimizer.load_state_dict(state['optimizer'])
++            self.learning_rate=float(self.optimizer.param_groups[0]['lr'])
++        if controller.curriculum_enabled:controller.load_state_dict(loaded_dict['assist_curriculum'])
++        for buffer in self.buffers:buffer.clear()
++        if self.history is not None:self.history.clear();self.mode_history.fill_(-1)
++        self.waiting=False;self.update_credit=0.;self._clear_metrics()
++        return iteration
+--- a/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/mdp/getup.py
++++ b/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/mdp/getup.py
+@@ -717,68 +717,9 @@
+     )
+     return standing
+ 
+-class GetUpSuccessBonus(ManagerTermBase):
+-    """首次 success 时一次性发放的里程碑奖励。"""
+-
+-    def __init__(self, cfg, env):
+-        super().__init__(cfg, env)
+-        self._previous = torch.zeros(
+-            env.num_envs,
+-            dtype=torch.bool,
+-            device=env.device,
+-        )
+-
+-    def reset(self, env_ids=None):
+-        ids = slice(None) if env_ids is None else env_ids
+-        self._previous[ids] = False
+-
+-    def __call__(self, env):
+-        succeeded = env._getup_progress_snapshot["succeeded"]
+-        new_success = succeeded & ~self._previous
+-        self._previous.copy_(succeeded)
+-
+-        # 抵消 RewardManager 的 weight * dt，让配置 weight 直接是奖励值。
+-        return new_success.float() / env.step_dt
+-
+-def out_of_bounds_failure(env):
+-    """越界时触发一次；补偿奖励管理器的控制步长缩放。"""
+-    # ==================== 越界失败惩罚 ====================
+-    return (
+-        env.termination_manager.get_term("out_of_bounds").float()
+-        / env.step_dt
+-    )
+-
+-def stable_hold_reward(env, required_hold: float):
+-    if not math.isfinite(required_hold) or required_hold <= 0.0:
+-        raise ValueError("required_hold 必须为正有限数")
+-
+-    snapshot = getattr(env, "_getup_progress_snapshot", None)
+-    if snapshot is None:
+-        return torch.zeros(env.num_envs, device=env.device)
+-
+-    progress = (
+-        snapshot["hold_seconds"] / required_hold
+-    ).clamp(0.0, 1.0)
+-
+-    return snapshot["succeeded"].float() * progress
+-
+-def stable_end_bonus(env, required_hold: float):
+-    if not math.isfinite(required_hold) or required_hold <= 0.0:
+-        raise ValueError("required_hold 必须为正有限数")
+-
+-    snapshot = getattr(env, "_getup_progress_snapshot", None)
+-    if snapshot is None:
+-        return torch.zeros(env.num_envs, device=env.device)
+-
+-    completed = (
+-        env.termination_manager.time_outs
+-        & ~env.termination_manager.terminated
+-    )
+-    stable = (
+-        snapshot["hold_seconds"] + 1e-6 >= required_hold
+-    )
+-
+-    return (completed & stable).float() / env.step_dt
++
++
++
+ 
+ 
+ # 扰动
+@@ -860,34 +801,6 @@
+     )
+ 
+ # ET
+-class NoHeightProgress(ManagerTermBase):
+-    """首次成功之前，骨盆高度长期无新进展则终止。"""
+-
+-    def __init__(self, cfg, env):
+-        super().__init__(cfg, env)
+-        for name, default in (("min_progress", 0.02), ("grace_time", 8.0), ("patience", 4.0)):
+-            value = float(cfg.params.get(name, default))
+-            if not math.isfinite(value) or value <= 0:
+-                raise ValueError(f"{name} 必须为正的有限数")
+-        self._best_height = torch.full((env.num_envs,), -torch.inf, device=env.device)
+-        self._last_improvement = torch.zeros(env.num_envs, device=env.device)
+-
+-    def reset(self, env_ids=None):
+-        ids = slice(None) if env_ids is None else env_ids
+-        self._best_height[ids] = -torch.inf
+-        self._last_improvement[ids] = 0.0
+-
+-    def __call__(self, env, min_progress=0.02, grace_time=8.0, patience=4.0):
+-        height = env.scene["robot"].data.root_pos_w.torch[:, 2] - env.scene.env_origins[:, 2]
+-        elapsed = env.episode_length_buf * env.step_dt
+-        improved = height >= self._best_height + min_progress
+-        self._best_height[improved] = height[improved]
+-        self._last_improvement[improved] = elapsed[improved]
+-        return (
+-            ~env._getup_progress_snapshot["succeeded"]
+-            & (elapsed >= grace_time)
+-            & (elapsed - self._last_improvement >= patience)
+-        )
+ 
+ 
+ class GetUpSuccess(ManagerTermBase):
+@@ -1053,82 +966,39 @@
+         # 每个环境独立返回是否已经连续站稳足够长时间。
+         return self._hold_steps >= required_steps
+ 
+-def getup_phase_observation(env):
+-    """Critic 阶段信息，读取管理器当前状态，避免使用旧回合快照。"""
+-    result = torch.zeros(
+-        env.num_envs,
+-        6,
+-        device=env.device,
+-    )
+-
+-    # ObservationManager 初始化可能早于 TerminationManager。
+-    manager = getattr(env, "termination_manager", None)
+-    if manager is None:
+-        return result
+-
+-    elapsed = env.episode_length_buf * env.step_dt
+-
+-    result[:, 5] = elapsed / max(
+-        float(env.max_episode_length_s),
+-        1e-6,
+-    )
+-
+-    if "progress" in manager.active_terms:
+-        cfg = manager.get_term_cfg("progress")
+-        progress = cfg.func
+-
+-        succeeded = getattr(progress, "succeeded", None)
+-        hold_steps = getattr(progress, "_hold_steps", None)
+-
+-        if succeeded is not None:
+-            result[:, 0] = succeeded.float()
+-
+-        if hold_steps is not None:
+-            hold_seconds = hold_steps * env.step_dt
+-            required_hold = max(
+-                float(cfg.params["hold_time"]),
+-                1e-6,
+-            )
+-
+-            result[:, 1] = (
+-                hold_seconds / required_hold
+-            ).clamp(0.0, 1.0)
+-
+-    robot = env.scene["robot"]
+-    height = (
+-        robot.data.root_pos_w.torch[:, 2]
+-        - env.scene.env_origins[:, 2]
+-    )
+-
+-    # 重置后、首次早停检查之前，使用当前高度作为有效初值。
+-    result[:, 2] = height
+-
+-    if "no_height_progress" in manager.active_terms:
+-        cfg = manager.get_term_cfg("no_height_progress")
+-        stall = cfg.func
+-
+-        best_height = stall._best_height
+-
+-        result[:, 2] = torch.where(
+-            torch.isfinite(best_height),
+-            best_height,
+-            height,
+-        )
+-
+-        no_progress_time = (
+-            elapsed - stall._last_improvement
+-        ).clamp_min(0.0)
+-
+-        patience = max(
+-            float(cfg.params.get("patience", 4.0)),
+-            1e-6,
+-        )
+-        grace_time = max(
+-            float(cfg.params.get("grace_time", 8.0)),
+-            1e-6,
+-        )
+-
+-        result[:, 3] = no_progress_time / patience
+-        result[:, 4] = elapsed / grace_time
+-
+-    return result
++
++
++# Goal-conditioned task tracking rewards.
++def goal_pose_score(env):
++    from .goal_mode import read_goal_geometry
++    h, ru, tu = read_goal_geometry(env)
++    cfg = env.cfg.goal_tracking_cfg
++    # Bidirectional height error, yaw-free tilt. Long-tail is deliberate and must be audited.
++    e = ((h - cfg['target_root_height']) / cfg['height_sigma']).square()
++    er = (ru.clamp(-1, 1).acos() / cfg['root_tilt_sigma']).square()
++    et = (tu.clamp(-1, 1).acos() / cfg['torso_tilt_sigma']).square()
++    return 1. / (1. + .50 * e + .25 * er + .25 * et)
++
++
++def goal_recovery_tracking_reward(env):
++    from .goal_mode import goal_state, RECOVERY, STANDING
++    s = goal_state(env)
++    value = goal_pose_score(env) * (s.reward_mode == RECOVERY)
++    s.recovery_reward.copy_(value)
++    return value
++
++
++def goal_standing_tracking_reward(env):
++    from .goal_mode import goal_state, RECOVERY, STANDING
++    s = goal_state(env); cfg = env.cfg.goal_tracking_cfg
++    vel = env.scene['robot'].data.root_link_vel_w.torch
++    stable = torch.exp(-vel[:, :3].square().sum(-1) / cfg['linear_sigma']**2
++                       - vel[:, 3:].square().sum(-1) / cfg['angular_sigma']**2)
++    feet = torch.stack([ground_contact_force(env, SceneEntityCfg(side + '_foot_ground_contact')) > 5.
++                        for side in ('left', 'right')], -1).all(-1).float()
++    # Still one [0,1] task score, not a second old-style standing bonus.
++    quality = goal_pose_score(env) * (.25 + .75 * stable) * (.25 + .75 * feet)
++    value = quality * (s.reward_mode == STANDING)
++    s.standing_reward.copy_(value)
++    return value
++
+--- a/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/x2_getup_env.py
++++ b/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/x2_getup_env.py
+@@ -17,6 +17,7 @@
+     reset_ground_contact_sensors,
+ )
+ from .mdp.getup import ground_contact_force
++from .mdp.goal_mode import goal_state, reset_goal_mode
+ 
+ class X2AMPGetUpEnv(ManagerBasedRLEnv):
+     """保留普通环境返回值，额外返回 AMP 的真实步后状态。"""
+@@ -112,173 +113,9 @@
+         )
+ 
+ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
+-    def _ensure_amp_stage(self):
+-        """延迟初始化，兼容构造环境时调用 reset。"""
+-        if hasattr(self, "_amp_standing_stage"):
+-            return
+-
+-        cfg = self.cfg
+-
+-        values = (
+-            cfg.amp_stage_enter_height,
+-            cfg.amp_stage_exit_height,
+-            cfg.amp_stage_enter_tilt_deg,
+-            cfg.amp_stage_enter_duration_s,
+-            cfg.amp_stage_exit_duration_s,
+-            cfg.amp_stage_fade_s,
+-        )
+-        if not all(math.isfinite(float(x)) for x in values):
+-            raise ValueError("AMP 阶段参数必须为有限数")
+-        if not (
+-            0.0 < cfg.amp_stage_exit_height
+-            < cfg.amp_stage_enter_height
+-        ):
+-            raise ValueError("AMP 退出高度必须低于进入高度")
+-        if not 0.0 < cfg.amp_stage_enter_tilt_deg < 90.0:
+-            raise ValueError("AMP 进入倾角必须在 (0, 90) 度")
+-        if min(
+-            cfg.amp_stage_enter_duration_s,
+-            cfg.amp_stage_exit_duration_s,
+-            cfg.amp_stage_fade_s,
+-        ) <= 0.0:
+-            raise ValueError("AMP 阶段持续时间必须大于零")
+-
+-        self._amp_stage_torso_cfg = SceneEntityCfg(
+-            "robot",
+-            body_names=["torso_link"],
+-            preserve_order=True,
+-        )
+-        self._amp_stage_torso_cfg.resolve(self.scene)
+-
+-        self._amp_stage_foot_cfgs = (
+-            SceneEntityCfg("left_foot_ground_contact"),
+-            SceneEntityCfg("right_foot_ground_contact"),
+-        )
+-
+-        with torch.inference_mode(False):
+-            self._amp_standing_stage = torch.zeros(
+-                self.num_envs,
+-                dtype=torch.bool,
+-                device=self.device,
+-            )
+-            self._amp_stage_enter_s = torch.zeros(
+-                self.num_envs, device=self.device
+-            )
+-            self._amp_stage_exit_s = torch.zeros(
+-                self.num_envs, device=self.device
+-            )
+-            self._amp_stage_blend = torch.zeros(
+-                self.num_envs, device=self.device
+-            )
+-
+-    @torch.no_grad()
+-    def _update_amp_stage(self, env_ids):
+-        """每个环境每个控制步调用一次，返回当前奖励门控。"""
+-        self._ensure_amp_stage()
+-
+-        if len(env_ids) == 0:
+-            return self._amp_stage_blend[env_ids]
+-
+-        robot = self.scene["robot"]
+-        cfg = self.cfg
+-        dt = float(self.step_dt)
+-
+-        height = (
+-            robot.data.root_pos_w.torch[env_ids, 2]
+-            - self.scene.env_origins[env_ids, 2]
+-        )
+-
+-        root_up = (
+-            -robot.data.projected_gravity_b.torch[env_ids, 2]
+-        )
+-
+-        torso_q = robot.data.body_link_pose_w.torch[
+-            :, self._amp_stage_torso_cfg.body_ids, 3:7
+-        ][env_ids]
+-        torso_q = torso_q / torso_q.norm(
+-            dim=-1, keepdim=True
+-        ).clamp_min(1e-8)
+-
+-        # 当前项目四元数为 xyzw。
+-        torso_up = (
+-            1.0 - 2.0 * torso_q[..., :2].square().sum(dim=-1)
+-        ).amin(dim=-1)
+-
+-        both_feet = torch.stack(
+-            [
+-                ground_contact_force(self, foot_cfg)[env_ids] > 5.0
+-                for foot_cfg in self._amp_stage_foot_cfgs
+-            ],
+-            dim=-1,
+-        ).all(dim=-1)
+-
+-        up_threshold = math.cos(
+-            math.radians(cfg.amp_stage_enter_tilt_deg)
+-        )
+-
+-        enter_condition = (
+-            (height >= cfg.amp_stage_enter_height)
+-            & (root_up >= up_threshold)
+-            & (torso_up >= up_threshold)
+-            & both_feet
+-        )
+-
+-        # 退出不依赖速度或短暂接触变化。
+-        exit_condition = height < cfg.amp_stage_exit_height
+-
+-        was_standing = self._amp_standing_stage[env_ids]
+-
+-        enter_s = torch.where(
+-            (~was_standing) & enter_condition,
+-            self._amp_stage_enter_s[env_ids] + dt,
+-            0.0,
+-        )
+-        exit_s = torch.where(
+-            was_standing & exit_condition,
+-            self._amp_stage_exit_s[env_ids] + dt,
+-            0.0,
+-        )
+-
+-        standing = (
+-            was_standing
+-            | (enter_s + 1e-6 >= cfg.amp_stage_enter_duration_s)
+-        )
+-        standing &= ~(
+-            exit_s + 1e-6 >= cfg.amp_stage_exit_duration_s
+-        )
+-
+-        self._amp_standing_stage[env_ids] = standing
+-        self._amp_stage_enter_s[env_ids] = torch.where(
+-            standing, 0.0, enter_s
+-        )
+-        self._amp_stage_exit_s[env_ids] = torch.where(
+-            standing, exit_s, 0.0
+-        )
+-
+-        # blend=0 对应起身阶段，blend=1 对应站立阶段。
+-        direction = torch.where(standing, 1.0, -1.0)
+-        blend = (
+-            self._amp_stage_blend[env_ids]
+-            + direction * dt / cfg.amp_stage_fade_s
+-        ).clamp(0.0, 1.0)
+-
+-        self._amp_stage_blend[env_ids] = blend
+-        smooth_blend = blend.square() * (3.0 - 2.0 * blend)
+-
+-        return 1.0 - smooth_blend
+-
+     def step(self, action):
+-        self._ensure_amp_stage()
+-
+-        # 自动重置前保存终止步结果，避免使用下一回合的姿态。
+-        self._amp_stage_terminal_gate = torch.ones(
+-            self.num_envs, device=self.device
+-        )
+-        self._amp_stage_terminal_standing = torch.zeros(
+-            self.num_envs,
+-            dtype=torch.bool,
+-            device=self.device,
+-        )
++        goal_state(self)
++
+         # 必须在 step 前保存：自动重置会换成下一回合的动作编号。
+         motion_ids = (
+             self._getup_reference_motion_ids.clone()
+@@ -354,39 +191,15 @@
+             snapshot["hold_seconds"] + 1e-6 >= required_hold
+         )
+ 
+-        # 已结束环境的姿态已经重置，使用重置前保存的门控。
+-        done = terminated | truncated
+-        live_ids = (~done).nonzero(as_tuple=False).flatten()
+-
+-        gate = self._amp_stage_terminal_gate.clone()
+-        standing_stage = self._amp_stage_terminal_standing.clone()
+-
+-        gate[live_ids] = self._update_amp_stage(live_ids)
+-        standing_stage[live_ids] = (
+-            self._amp_standing_stage[live_ids]
+-        )
+-
+-        extras["amp_reward_gate"] = gate
+-
+-        # 本轮仅改奖励门控，判别器样本门控保持原样。
+-        sample_max_hold = float(
+-            self.cfg.amp_policy_sample_max_hold_s
+-        )
+-        if not (
+-            math.isfinite(sample_max_hold)
+-            and sample_max_hold >= 0.0
+-        ):
+-            raise ValueError("AMP 样本门控时长必须为非负有限数")
+-
+-        hold = snapshot["hold_seconds"]
+-        extras["amp_policy_sample_mask"] = (
+-            hold <= sample_max_hold
+-        )
+-
+-        log["AMPStage/standing_fraction"] = (
+-            standing_stage.float().mean().item()
+-        )
+-        log["AMPStage/reward_gate_mean"] = gate.mean().item()
++        # State machine ran before rewards; snapshots survive auto-reset.
++        state = goal_state(self)
++        extras["goal_next_mode"] = state.next_mode.clone()
++        extras["goal_task_reward"] = self.step_dt * (
++            state.recovery_reward + state.standing_reward
++        )
++        log["Goal/standing_fraction"] = (
++            state.next_mode == 1
++        ).float().mean().item()
+ 
+         return (
+             observations,
+@@ -397,19 +210,6 @@
+         )
+ 
+     def _reset_idx(self, env_ids):
+-        self._ensure_amp_stage()
+-
+-        if (
+-            getattr(self, "_amp_capture_active", False)
+-            and len(env_ids) > 0
+-        ):
+-            self._amp_stage_terminal_gate[env_ids] = (
+-                self._update_amp_stage(env_ids)
+-            )
+-            self._amp_stage_terminal_standing[env_ids] = (
+-                self._amp_standing_stage[env_ids]
+-            )
+-
+         episode_stats = None
+ 
+         if (
+@@ -462,11 +262,7 @@
+         # 父类先捕获 AMP 终止状态，再执行实际重置。
+         super()._reset_idx(env_ids)
+ 
+-        # 新回合不能继承上一回合的阶段和淡出进度。
+-        self._amp_standing_stage[env_ids] = False
+-        self._amp_stage_enter_s[env_ids] = 0.0
+-        self._amp_stage_exit_s[env_ids] = 0.0
+-        self._amp_stage_blend[env_ids] = 0.0
++        reset_goal_mode(self, env_ids)
+ 
+         # 初始化时也会执行 reset，因此在这里延迟创建。
+         if not hasattr(self, "_getup_assist"):
+--- a/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/x2_getup_env_cfg.py
++++ b/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/x2_getup_env_cfg.py
+@@ -1,4 +1,10 @@
+ from pathlib import Path
++import isaaclab.sim as sim_utils
++from isaaclab.envs import ManagerBasedRLEnvCfg
++from isaaclab.scene import InteractiveSceneCfg
++from isaaclab.assets import AssetBaseCfg, ArticulationCfg
++from x2_style_mimic.assets import X2_ULTRA_CFG
++from .mdp import goal_mode as goal_mdp
+ 
+ from isaaclab.utils.configclass import configclass
+ from isaaclab_physx.physics.physx_manager_cfg import PhysxCfg
+@@ -27,9 +33,6 @@
+ from .mdp.getup_progress import GetUpProgress
+ from .x2_style_mimic_env_cfg import (
+     POLICY_JOINT_NAMES,
+-    ObservationsCfg,
+-    X2StyleMimicEnvCfg,
+-    X2StyleMimicSceneCfg,
+ )
+ from .mdp.self_contact_cfg import SelfContactSensorCfg
+ 
+@@ -56,7 +59,34 @@
+     )
+ 
+ @configclass
+-class GetUpSceneCfg(X2StyleMimicSceneCfg):
++class GetUpSceneCfg(InteractiveSceneCfg):
++    ground = AssetBaseCfg(
++        prim_path="/World/ground",
++        spawn=sim_utils.GroundPlaneCfg(
++            size=(100.0, 100.0),
++        ),
++    )
++
++    robot: ArticulationCfg = X2_ULTRA_CFG.replace(
++        prim_path="{ENV_REGEX_NS}/Robot",
++    )
++
++    contact_forces = ContactSensorCfg(
++        prim_path="{ENV_REGEX_NS}/Robot/.*",
++        update_period=0.0,
++        history_length=3,
++        track_air_time=True,
++        debug_vis=False,
++    )
++
++    dome_light = AssetBaseCfg(
++        prim_path="/World/DomeLight",
++        spawn=sim_utils.DomeLightCfg(
++            intensity=1000.0,
++            color=(0.9, 0.9, 0.9),
++        ),
++    )
++
+     head_yaw_ground_contact = _ground_sensor(
+         _TORSO_PATH + "/head_yaw_link"
+     )
+@@ -94,28 +124,51 @@
+     )
+ 
+ @configclass
+-class GetUpObservationsCfg(ObservationsCfg):
++class GetUpObservationsCfg:
+ 
+     @configclass
+-    class PolicyCfg(ObservationsCfg.PolicyCfg):
++    class PolicyCfg(ObsGroup):
++        base_ang_vel = ObsTerm(func=mdp.base_ang_vel)
++        projected_gravity = ObsTerm(func=mdp.projected_gravity)
++        joint_pos_rel = ObsTerm(
++            func=mdp.joint_pos_rel,
++            params={
++                "asset_cfg": SceneEntityCfg(
++                    "robot",
++                    joint_names=POLICY_JOINT_NAMES,
++                    preserve_order=True,
++                ),
++            },
++        )
++        joint_vel_rel = ObsTerm(
++            func=mdp.joint_vel_rel,
++            params={
++                "asset_cfg": SceneEntityCfg(
++                    "robot",
++                    joint_names=POLICY_JOINT_NAMES,
++                    preserve_order=True,
++                ),
++            },
++        )
++        last_action = ObsTerm(func=mdp.last_action)
+ 
+         def __post_init__(self):
+-            super().__post_init__()
+-            self.velocity_command = None
++            self.concatenate_terms = True
+             self.history_length = 5
+             self.flatten_history_dim = True
+-
+             self.enable_corruption = True
+-            self.base_ang_vel.noise = UniformNoiseCfg(n_min=-0.05, n_max=0.05,)
+-            self.projected_gravity.noise = UniformNoiseCfg(n_min=-0.01, n_max=0.01,)
+-            self.joint_pos_rel.noise = UniformNoiseCfg(n_min=-0.01, n_max=0.01,)
+-            self.joint_vel_rel.noise = UniformNoiseCfg(n_min=-0.10, n_max=0.10,)
++            self.base_ang_vel.noise = UniformNoiseCfg(n_min=-0.05, n_max=0.05)
++            self.projected_gravity.noise = UniformNoiseCfg(n_min=-0.01, n_max=0.01)
++            self.joint_pos_rel.noise = UniformNoiseCfg(n_min=-0.01, n_max=0.01)
++            self.joint_vel_rel.noise = UniformNoiseCfg(n_min=-0.10, n_max=0.10)
+             self.last_action.noise = None
+ 
+     policy: PolicyCfg = PolicyCfg()
+ 
+     @configclass
+-    class PrivilegedCfg(ObservationsCfg.PrivilegedCfg):
++    class PrivilegedCfg(ObsGroup):
++
++        base_lin_vel = ObsTerm(func=mdp.base_lin_vel)
+ 
+         root_height = ObsTerm(
+             func=critic_root_height,
+@@ -132,16 +185,25 @@
+             },
+         )
+ 
+-        getup_phase = ObsTerm(
+-            func=getup_mdp.getup_phase_observation,
+-        )
++        recovery_clock = ObsTerm(func=goal_mdp.recovery_clock_observation)
+ 
+         def __post_init__(self):
+-            super().__post_init__()
++            self.concatenate_terms = True
++            self.enable_corruption = False
+             self.history_length = 5
+             self.flatten_history_dim = True
+ 
+     privileged: PrivilegedCfg = PrivilegedCfg()
++
++    @configclass
++    class GoalCfg(ObsGroup):
++        mode = ObsTerm(func=goal_mdp.goal_observation)
++        def __post_init__(self):
++            self.concatenate_terms = True
++            self.enable_corruption = False
++            self.history_length = 0
++
++    goal: GoalCfg = GoalCfg()
+ 
+     @configclass
+     class AmpCfg(ObsGroup):
+@@ -258,78 +320,9 @@
+ 
+ @configclass
+ class GetUpRewardsCfg:
+-    standing = RewTerm(
+-        func=getup_mdp.standing_quality_reward,
+-        weight=10.0,
+-        params={
+-            "torso_cfg": SceneEntityCfg(
+-                "robot",
+-                body_names=["torso_link"],
+-                preserve_order=True,
+-            ),
+-            "ground_sensor_cfgs": (
+-                SceneEntityCfg("left_foot_ground_contact"),
+-                SceneEntityCfg("right_foot_ground_contact"),
+-            ),
+-            "wrist_sensor_cfgs": (
+-                SceneEntityCfg("left_hand_ground_contact"),
+-                SceneEntityCfg("right_hand_ground_contact"),
+-            ),
+-            "limb_joint_cfg": SceneEntityCfg(
+-                "robot",
+-                joint_names=[
+-                    "left_shoulder_pitch_joint",
+-                    "left_shoulder_roll_joint",
+-                    "left_shoulder_yaw_joint",
+-                    "left_elbow_joint",
+-                    "left_wrist_yaw_joint",
+-                    "left_wrist_pitch_joint",
+-                    "left_wrist_roll_joint",
+-                    "right_shoulder_pitch_joint",
+-                    "right_shoulder_roll_joint",
+-                    "right_shoulder_yaw_joint",
+-                    "right_elbow_joint",
+-                    "right_wrist_yaw_joint",
+-                    "right_wrist_pitch_joint",
+-                    "right_wrist_roll_joint",
+-                ],
+-                preserve_order=True,
+-            ),
+-            # 顺序必须与上面的 joint_names 完全一致。
+-            "limb_joint_targets": (
+-                0.20,  0.15, 0.0, -0.30, 0.0, 0.0, 0.0,
+-                0.20, -0.15, 0.0, -0.30, 0.0, 0.0, 0.0,
+-            ),
+-            "feet_cfg": SceneEntityCfg(
+-                "robot",
+-                body_names=[
+-                    "left_ankle_roll_link",
+-                    "right_ankle_roll_link",
+-                ],
+-                preserve_order=True,
+-            ),
+-            "stance_width": 0.34,
+-            "toe_out_rad": 0.08726646,
+-            "limb_fraction": 0.20,
+-        },
+-    )
+-
+-    stable_hold = RewTerm(
+-        func=getup_mdp.stable_hold_reward,
+-        weight=0.0,
+-        params={"required_hold": 3.0},
+-    )
+-
+-    stable_end = RewTerm(
+-        func=getup_mdp.stable_end_bonus,
+-        weight=15.0,
+-        params={"required_hold": 3.0},
+-    )
+-
+-    success_bonus = RewTerm(
+-        func=getup_mdp.GetUpSuccessBonus,
+-        weight=30.0,
+-    )
++    # Unit densities; PPO mixer owns positive task/style scale. Do not use weight=10 here.
++    recovery_tracking = RewTerm(func=getup_mdp.goal_recovery_tracking_reward, weight=1.0)
++    standing_tracking = RewTerm(func=getup_mdp.goal_standing_tracking_reward, weight=1.0)
+ 
+     head_contact = RewTerm(
+         func=getup_mdp.head_contact_penalty,
+@@ -383,13 +376,11 @@
+         params={"sensor_cfg": SceneEntityCfg("self_contact")},
+     )
+ 
+-    out_of_bounds_failure = RewTerm(
+-        func=getup_mdp.out_of_bounds_failure,
+-        weight=-5.0,
+-    )
+-
+ @configclass
+ class GetUpTerminationsCfg:
++    # Must run before every other termination/reward; always returns False.
++    goal_mode_update = DoneTerm(func=goal_mdp.update_goal_mode)
++
+     time_out = DoneTerm(
+         func=mdp.time_out,
+         time_out=True,
+@@ -434,15 +425,7 @@
+     )
+ 
+     # 一段时间内高度没有明显进展的早停
+-    no_height_progress = DoneTerm(
+-        func=getup_mdp.NoHeightProgress,
+-        time_out=False,
+-        params={
+-            "min_progress": 0.02,
+-            "grace_time": 8.0,
+-            "patience": 4.0,
+-        },
+-    )
++    no_height_progress = DoneTerm(func=goal_mdp.no_height_progress_in_recovery)
+ 
+ @configclass
+ class GetUpActionsCfg:
+@@ -457,7 +440,7 @@
+ 
+ 
+ @configclass
+-class X2MultiMotionGetUpEnvCfg(X2StyleMimicEnvCfg):
++class X2MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
+     scene: GetUpSceneCfg = GetUpSceneCfg(
+         num_envs=1,
+         env_spacing=3.0,
+@@ -479,22 +462,20 @@
+     assist_curriculum_threshold: float = 0.80
+     assist_curriculum_final_threshold: float = 0.70
+ 
+-    # AMP 奖励门控：独立于成功判定的站立阶段。
+-    amp_stage_enter_height: float = 0.58
+-    amp_stage_enter_tilt_deg: float = 25.0
+-    amp_stage_enter_duration_s: float = 0.20
+-    # 明显倒下后才重新进入恢复阶段。
+-    amp_stage_exit_height: float = 0.45
+-    amp_stage_exit_duration_s: float = 0.50
+-    # 站立阶段切换时，门控平滑变化。
+-    amp_stage_fade_s: float = 0.50
+-
+-    # 超过该连续稳定时长的状态，不进入 AMP 策略样本窗口。
+-    amp_policy_sample_max_hold_s: float = 0.10
++    goal_mode_cfg: dict = {
++        "enter_height": 0.58, "exit_height": 0.45,
++        "enter_tilt_deg": 25.0, "exit_tilt_deg": 55.0,
++        "enter_duration_s": 0.20, "exit_duration_s": 0.30,
++        "enter_speed": 0.50, "enter_spin": 0.80,
++        "min_progress": 0.02, "grace_time": 8.0, "patience": 6.0,
++    }
++    goal_tracking_cfg: dict = {
++        "target_root_height": 0.64, "height_sigma": 0.20,
++        "root_tilt_sigma": 0.60, "torso_tilt_sigma": 0.70,
++        "linear_sigma": 0.25, "angular_sigma": 0.60,
++    }
+ 
+     def __post_init__(self):
+-        super().__post_init__()
+-
+         if not MOTION_MANIFEST.is_file():
+             raise FileNotFoundError(MOTION_MANIFEST)
+ 
+@@ -504,7 +485,6 @@
+             self.sim.physics.solver_type = 0
+ 
+         self.commands = None
+-        self.observations.policy.velocity_command = None
+ 
+         self.sim.dt = 0.002
+         self.decimation = 10
+@@ -512,3 +492,5 @@
+         self.episode_length_s = 20.0
+ 
+         self.scene.robot.spawn.rigid_props.disable_gravity = False
++        self.viewer.eye = (3.0, 3.0, 2.0)
++        self.viewer.lookat = (0.0, 0.0, 0.7)
+--- a/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/agents/x2_amp_cfg.py
++++ b/source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/agents/x2_amp_cfg.py
+@@ -11,7 +11,7 @@
+ class MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
+     class_name = (
+         "x2_style_mimic.algorithms.amp."
+-        "ppo_window:AMPWindowPPO"
++        "ppo_goal_window:GoalAMPWindowPPO"
+     )
+ 
+     amp_cfg: dict = {
+@@ -27,27 +27,14 @@
+ 
+         "step_dt": 0.02,
+         "num_steps": 5,
+-        "style_reward_mapping": "softplus",
+-        # 动态课程关闭时使用；启用后实际权重由课程维护。
+-        "style_reward_weight": 10.0,
+-
+-        "weight_curriculum": {
+-            "enabled": True,
+-            "min_weight": 10.0,
+-            "max_weight": 20.0,
+-            "increment": 0.5,
+-            "check_interval": 100,
+-            "window_size": 2000,
+-            "min_episodes": 500,
+-            "raise_success_rate": 0.80,
+-            "raise_stable_rate": 0.75,
+-            "lower_success_rate": 0.60,
+-            "lower_stable_rate": 0.55,
++        # Convex task/style mixing after explicit [0,1] style calibration.
++        "style_mix": (0.20, 0.20),
++        "reward_scale": 10.0,
++        "reference_phase": {
++            "height": 0.58,
++            "root_tilt_deg": 25.0,
++            "torso_tilt_deg": 25.0,
+         },
+-
+-        # 环境通过 extras 提供门控；默认关闭，保持原版 AMP 行为。
+-        "reward_gate_enabled": True,
+-        "policy_sample_gate_enabled": True,
+ 
+         "learning_rate": 5e-5,
+         "gradient_penalty": 10.0,
+@@ -55,18 +42,20 @@
+         "head_weight_decay": 1.0e-1,
+         "normalization_clip": 10.0,
+ 
+-        "buffer_capacity": 100_000,
++        "buffer_capacity_per_mode": 50_000,
+         "updates_per_iteration": 20,
+         "batch_size": 4096,
+-        # 按本轮实际入池比例缩减判别器更新次数。
+-        "dynamic_updates_enabled": True,
+     }
+ 
+ 
+ @configclass
+ class X2MultiMotionAMPRunnerCfg(PPORunnerCfg):
+     experiment_name = "x2_prone_multimotion"
+-    run_name = "multimotion_v1"
++    run_name = "goal_amp_v1"
++    obs_groups = {
++        "actor": ["policy", "goal"],
++        "critic": ["policy", "privileged", "goal"],
++    }
+     resume = False
+ 
+     algorithm: MultiMotionAMPAlgorithmCfg = (

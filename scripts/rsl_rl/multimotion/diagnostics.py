@@ -32,7 +32,11 @@ def standing_conditions(env, params):
         "torso_tilt": torso_ok,
         "linear_speed": torch.linalg.vector_norm(data.root_lin_vel_w.torch, dim=-1) < params["maximum_linear_speed"],
         "angular_speed": torch.linalg.vector_norm(data.root_ang_vel_w.torch, dim=-1) < params["maximum_angular_speed"],
-        "knees": data.joint_pos.torch[:, params["asset_cfg"].joint_ids].abs().amax(dim=-1) < params["maximum_knee_angle"],
+        "knees": (
+            torch.ones_like(upright)
+            if params["maximum_knee_angle"] is None
+            else data.joint_pos.torch[:, params["asset_cfg"].joint_ids].abs().amax(dim=-1) < params["maximum_knee_angle"]
+        ),
         "feet_contact": torch.stack([
             ground_contact_force(env, cfg) > params["force_threshold"]
             for cfg in params["ground_sensor_cfgs"]
@@ -103,7 +107,11 @@ def tail_pose_summary(trace):
     tail = [row for row in trace if row["time_s"] >= end - 5.0 - 1e-6]
     result = dict(start_s=tail[0]["time_s"], end_s=end, samples=len(tail))
     for name in ("roll_deg", "pitch_deg", "tilt_deg", "standing_raw", "root_up1_raw", "root_up1_gain_raw"):
-        values = torch.tensor([row[name] for row in tail], dtype=torch.float64)
+        raw = [row[name] for row in tail if row[name] is not None]
+        if not raw:
+            result[name] = dict(mean=None, min=None, max=None, median=None)
+            continue
+        values = torch.tensor(raw, dtype=torch.float64)
         result[name] = dict(mean=values.mean().item(), min=values.min().item(),
                             max=values.max().item(), median=values.median().item())
     return result
@@ -159,8 +167,14 @@ class MultiMotionDiagnostics:
         self._pose_traces = [[] for _ in self.counts]
         self._step_pose = None
         self._step_rewards = None
-        reward_cfg = env.reward_manager.get_term_cfg("standing")
-        self.standing_reward_weight = float(reward_cfg.weight)
+        # Goal tasks no longer register the legacy standing term. Do not fabricate
+        # a root-up reward comparison for a different task objective.
+        active = getattr(env.reward_manager, "active_terms", None)
+        reward_cfg = (
+            env.reward_manager.get_term_cfg("standing")
+            if active is None or "standing" in active else None
+        )
+        self.standing_reward_weight = float(reward_cfg.weight) if reward_cfg is not None else None
         self._pose_stride = max(1, round(.1 / env.step_dt))
         self._episode_steps = [0 for _ in self.counts]
         # Only this play process is instrumented. Training source and criteria are unchanged.
@@ -172,7 +186,10 @@ class MultiMotionDiagnostics:
                 key: mask.clone() for key, mask in standing_conditions(env, progress_cfg.params).items()
             }
             self._step_pose = pelvis_pose(env, progress_cfg.params).clone()
-            self._step_rewards = standing_reward_comparison(env, reward_cfg.params).clone()
+            self._step_rewards = (
+                standing_reward_comparison(env, reward_cfg.params).clone()
+                if reward_cfg is not None else None
+            )
             return result
 
         env.termination_manager.compute = compute_with_diagnostics
@@ -198,7 +215,10 @@ class MultiMotionDiagnostics:
         measurements = masks.cpu().tolist()
         holds = progress["hold_seconds"].cpu().tolist()
         poses = self._step_pose.cpu().tolist()
-        reward_comparisons = self._step_rewards.cpu().tolist()
+        reward_comparisons = (
+            self._step_rewards.cpu().tolist() if self._step_rewards is not None
+            else [[None, None, None] for _ in self.counts]
+        )
         done_list = dones.cpu().tolist()
         for env_id, values in enumerate(measurements):
             if self.quota and self.counts[env_id] >= self.quota:
@@ -284,7 +304,8 @@ class MultiMotionDiagnostics:
             start_phase=params.get('start_phase'), end_phase=params.get('end_phase'),
             condition_thresholds=self.condition_thresholds,
             standing_reward_weight=self.standing_reward_weight,
-            standing_reward_step_scale=self.standing_reward_weight * self.env.step_dt,
+            standing_reward_step_scale=(self.standing_reward_weight * self.env.step_dt
+                                        if self.standing_reward_weight is not None else None),
             required_hold_seconds=self.required_hold,
             overall=stats(self.rows), per_motion=per_motion,
             latest_env0=self.latest,
@@ -342,16 +363,19 @@ class MultiMotionDiagnostics:
                       f" | 滚转均值 {tail['roll_deg']['mean']:+.1f}"
                       f" | 俯仰均值 {tail['pitch_deg']['mean']:+.1f}"
                       f" | 总倾角均值/最大 {tail['tilt_deg']['mean']:.1f}/{tail['tilt_deg']['max']:.1f}", flush=True)
-            print("[骨盆回正奖励对照] 最后5秒的原始站立奖励；只修改root_up输入，其他输入固定：", flush=True)
-            for row in self.rows:
-                tail = row['pelvis_last_5s']
-                actual = tail['standing_raw']['mean']
-                corrected = tail['root_up1_raw']['mean']
-                gain = tail['root_up1_gain_raw']['mean']
-                print(f"  环境 {row['env_id']} | 动作 {row['motion_id']}"
-                      f" | 当前 {actual:.6f} → root_up=1 {corrected:.6f}"
-                      f" | 增益 {gain:.6f} | 加权每步增益 {gain * self.standing_reward_weight * self.env.step_dt:.6f}", flush=True)
-            print("这是公式输入对照，不代表机器人实际回正后的动力学收益。", flush=True)
+            if self.standing_reward_weight is not None:
+                print("[骨盆回正奖励对照] 最后5秒的原始站立奖励；只修改root_up输入，其他输入固定：", flush=True)
+                for row in self.rows:
+                    tail = row['pelvis_last_5s']
+                    actual = tail['standing_raw']['mean']
+                    corrected = tail['root_up1_raw']['mean']
+                    gain = tail['root_up1_gain_raw']['mean']
+                    print(f"  环境 {row['env_id']} | 动作 {row['motion_id']}"
+                          f" | 当前 {actual:.6f} → root_up=1 {corrected:.6f}"
+                          f" | 增益 {gain:.6f} | 加权每步增益 {gain * self.standing_reward_weight * self.env.step_dt:.6f}", flush=True)
+                print("这是公式输入对照，不代表机器人实际回正后的动力学收益。", flush=True)
+            else:
+                print("当前为分阶段追踪任务，不适用旧站立奖励的 root_up 输入对照。", flush=True)
             print("完整0.1秒采样见JSON的episodes/pelvis_trace；总倾角用于大倾斜姿态判断。", flush=True)
         print('“曾成功”之后仍可能倒下，请结合末态稳定比例和画面判断。', flush=True)
         print(f'完整报告：{self.output_path}\n{line}', flush=True)

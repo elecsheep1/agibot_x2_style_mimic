@@ -5,13 +5,13 @@ from isaaclab_rl.rsl_rl import RslRlPpoAlgorithmCfg
 
 from .rsl_rl_ppo_cfg import PPORunnerCfg
 from ..x2_getup_env_cfg import AMP_MOTION_MANIFEST
-from ..x2_style_mimic_env_cfg import POLICY_JOINT_NAMES
+from ..joint_names import POLICY_JOINT_NAMES
 
 @configclass
 class MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
     class_name = (
         "x2_style_mimic.algorithms.amp."
-        "ppo_window:AMPWindowPPO"
+        "ppo_goal_window:GoalAMPWindowPPO"
     )
 
     amp_cfg: dict = {
@@ -27,14 +27,19 @@ class MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
 
         "step_dt": 0.02,
         "num_steps": 5,
+        # 顺序：Recovery、Standing。
+        "task_reward_weights": (5.0, 10.0),
+
+        # 在风格课程权重基础上，分别调整两阶段强度。
+        "style_reward_mode_scales": (1.0, 1.0),
         "style_reward_mapping": "softplus",
         # 动态课程关闭时使用；启用后实际权重由课程维护。
-        "style_reward_weight": 10.0,
+        "style_reward_weight": 30.0,
 
         "weight_curriculum": {
-            "enabled": True,
-            "min_weight": 10.0,
-            "max_weight": 20.0,
+            "enabled": False,
+            "min_weight": 5.0,
+            "max_weight": 30.0,
             "increment": 0.5,
             "check_interval": 100,
             "window_size": 2000,
@@ -45,9 +50,11 @@ class MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
             "lower_stable_rate": 0.55,
         },
 
-        # 环境通过 extras 提供门控；默认关闭，保持原版 AMP 行为。
-        "reward_gate_enabled": True,
-        "policy_sample_gate_enabled": True,
+        "reference_phase": {
+            "height": 0.58,
+            "root_tilt_deg": 25.0,
+            "torso_tilt_deg": 25.0,
+        },
 
         "learning_rate": 5e-5,
         "gradient_penalty": 10.0,
@@ -55,18 +62,20 @@ class MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "head_weight_decay": 1.0e-1,
         "normalization_clip": 10.0,
 
-        "buffer_capacity": 100_000,
+        "buffer_capacity_per_mode": 250_000,
         "updates_per_iteration": 20,
         "batch_size": 4096,
-        # 按本轮实际入池比例缩减判别器更新次数。
-        "dynamic_updates_enabled": True,
     }
 
 
 @configclass
 class X2MultiMotionAMPRunnerCfg(PPORunnerCfg):
     experiment_name = "x2_prone_multimotion"
-    run_name = "multimotion_v1"
+    run_name = "goal_amp_v1"
+    obs_groups = {
+        "actor": ["policy", "goal"],
+        "critic": ["policy", "privileged", "goal"],
+    }
     resume = False
 
     algorithm: MultiMotionAMPAlgorithmCfg = (

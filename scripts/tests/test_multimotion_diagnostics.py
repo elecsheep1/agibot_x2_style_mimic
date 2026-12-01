@@ -39,6 +39,22 @@ class DiagnosticsTests(unittest.TestCase):
                         max_hold_seconds=torch.tensor([.04]),hold_seconds=torch.tensor([hold]))
         self.diag.update(torch.tensor([done]), dict(getup_progress=progress))
 
+    def test_goal_task_does_not_require_legacy_standing_reward(self):
+        def no_legacy_term(name):
+            raise AssertionError("No legacy standing term should be requested")
+        self.env.reward_manager = SimpleNamespace(
+            active_terms=["recovery_tracking", "standing_tracking"],
+            get_term_cfg=no_legacy_term,
+        )
+        # Restore the original compute before adding a fresh diagnostic wrapper.
+        self.env.termination_manager.compute = lambda: None
+        self.diag = d.MultiMotionDiagnostics(self.env, 1, Path(self.temp.name)/'goal.json')
+        self.step(hold=.02, done=True)
+        report = self.diag.summarize()
+        self.assertIsNone(report['standing_reward_weight'])
+        self.assertIsNone(self.diag.rows[0]['pelvis_last_5s']['standing_raw']['mean'])
+        self.diag.report()
+
     def test_terminal_failures_are_counted_and_multiple_causes_preserved(self):
         self.step(hold=.02)
         self.step(hold=.04)

@@ -183,7 +183,7 @@ def main():
     if not 0 <= args.drop_fraction <= 1 or not 0 <= args.drop_joint_noise <= 1 or not 0 <= args.min_side_count <= args.fall_count:
         parser.error('Invalid drop coverage settings')
     import x2_style_mimic.tasks
-    from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_style_mimic_env_cfg import POLICY_JOINT_NAMES
+    from x2_style_mimic.tasks.manager_based.x2_style_mimic.joint_names import POLICY_JOINT_NAMES
     from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.motion_dataset import MotionDataset
     from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup import _write_reference_state
     from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env_cfg import MOTION_MANIFEST

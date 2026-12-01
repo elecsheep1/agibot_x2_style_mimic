@@ -1,4 +1,11 @@
 from pathlib import Path
+import isaaclab.sim as sim_utils
+from isaaclab.envs import ManagerBasedRLEnvCfg
+from isaaclab.scene import InteractiveSceneCfg
+from isaaclab.assets import AssetBaseCfg, ArticulationCfg
+from x2_style_mimic.assets import X2_ULTRA_CFG
+from .mdp.getup import goal_mode as goal_mdp
+from .mdp.getup.getup_progress import GetUpProgress
 
 from isaaclab.utils.configclass import configclass
 from isaaclab_physx.physics.physx_manager_cfg import PhysxCfg
@@ -24,13 +31,7 @@ from .mdp.amp import (
     critic_root_height,
 )
 from .mdp.actions_cfg import LimitedJointPositionActionCfg
-from .mdp.getup_progress import GetUpProgress
-from .x2_style_mimic_env_cfg import (
-    POLICY_JOINT_NAMES,
-    ObservationsCfg,
-    X2StyleMimicEnvCfg,
-    X2StyleMimicSceneCfg,
-)
+from .joint_names import POLICY_JOINT_NAMES
 from .mdp.self_contact_cfg import SelfContactSensorCfg
 
 PROJECT_DIR = Path(__file__).resolve().parents[6]
@@ -55,8 +56,36 @@ def _ground_sensor(body_path):
         filter_prim_paths_expr=[_GROUND_PATH],
     )
 
+
 @configclass
-class GetUpSceneCfg(X2StyleMimicSceneCfg):
+class GetUpSceneCfg(InteractiveSceneCfg):
+    ground = AssetBaseCfg(
+        prim_path="/World/ground",
+        spawn=sim_utils.GroundPlaneCfg(
+            size=(100.0, 100.0),
+        ),
+    )
+
+    robot: ArticulationCfg = X2_ULTRA_CFG.replace(
+        prim_path="{ENV_REGEX_NS}/Robot",
+    )
+
+    contact_forces = ContactSensorCfg(
+        prim_path="{ENV_REGEX_NS}/Robot/.*",
+        update_period=0.0,
+        history_length=3,
+        track_air_time=True,
+        debug_vis=False,
+    )
+
+    dome_light = AssetBaseCfg(
+        prim_path="/World/DomeLight",
+        spawn=sim_utils.DomeLightCfg(
+            intensity=1000.0,
+            color=(0.9, 0.9, 0.9),
+        ),
+    )
+
     head_yaw_ground_contact = _ground_sensor(
         _TORSO_PATH + "/head_yaw_link"
     )
@@ -94,28 +123,51 @@ class GetUpSceneCfg(X2StyleMimicSceneCfg):
     )
 
 @configclass
-class GetUpObservationsCfg(ObservationsCfg):
+class GetUpObservationsCfg:
 
     @configclass
-    class PolicyCfg(ObservationsCfg.PolicyCfg):
+    class PolicyCfg(ObsGroup):
+        base_ang_vel = ObsTerm(func=mdp.base_ang_vel)
+        projected_gravity = ObsTerm(func=mdp.projected_gravity)
+        joint_pos_rel = ObsTerm(
+            func=mdp.joint_pos_rel,
+            params={
+                "asset_cfg": SceneEntityCfg(
+                    "robot",
+                    joint_names=POLICY_JOINT_NAMES,
+                    preserve_order=True,
+                ),
+            },
+        )
+        joint_vel_rel = ObsTerm(
+            func=mdp.joint_vel_rel,
+            params={
+                "asset_cfg": SceneEntityCfg(
+                    "robot",
+                    joint_names=POLICY_JOINT_NAMES,
+                    preserve_order=True,
+                ),
+            },
+        )
+        last_action = ObsTerm(func=mdp.last_action)
 
         def __post_init__(self):
-            super().__post_init__()
-            self.velocity_command = None
+            self.concatenate_terms = True
             self.history_length = 5
             self.flatten_history_dim = True
-
             self.enable_corruption = True
-            self.base_ang_vel.noise = UniformNoiseCfg(n_min=-0.05, n_max=0.05,)
-            self.projected_gravity.noise = UniformNoiseCfg(n_min=-0.01, n_max=0.01,)
-            self.joint_pos_rel.noise = UniformNoiseCfg(n_min=-0.01, n_max=0.01,)
-            self.joint_vel_rel.noise = UniformNoiseCfg(n_min=-0.10, n_max=0.10,)
+            self.base_ang_vel.noise = UniformNoiseCfg(n_min=-0.05, n_max=0.05)
+            self.projected_gravity.noise = UniformNoiseCfg(n_min=-0.01, n_max=0.01)
+            self.joint_pos_rel.noise = UniformNoiseCfg(n_min=-0.01, n_max=0.01)
+            self.joint_vel_rel.noise = UniformNoiseCfg(n_min=-0.10, n_max=0.10)
             self.last_action.noise = None
 
     policy: PolicyCfg = PolicyCfg()
 
     @configclass
-    class PrivilegedCfg(ObservationsCfg.PrivilegedCfg):
+    class PrivilegedCfg(ObsGroup):
+
+        base_lin_vel = ObsTerm(func=mdp.base_lin_vel)
 
         root_height = ObsTerm(
             func=critic_root_height,
@@ -132,16 +184,25 @@ class GetUpObservationsCfg(ObservationsCfg):
             },
         )
 
-        getup_phase = ObsTerm(
-            func=getup_mdp.getup_phase_observation,
-        )
+        recovery_clock = ObsTerm(func=goal_mdp.recovery_clock_observation)
 
         def __post_init__(self):
-            super().__post_init__()
+            self.concatenate_terms = True
+            self.enable_corruption = False
             self.history_length = 5
             self.flatten_history_dim = True
 
     privileged: PrivilegedCfg = PrivilegedCfg()
+
+    @configclass
+    class GoalCfg(ObsGroup):
+        mode = ObsTerm(func=goal_mdp.goal_observation)
+        def __post_init__(self):
+            self.concatenate_terms = True
+            self.enable_corruption = False
+            self.history_length = 0
+
+    goal: GoalCfg = GoalCfg()
 
     @configclass
     class AmpCfg(ObsGroup):
@@ -179,8 +240,8 @@ class GetUpEventsCfg:
             "use_reference_velocity": True,
             "zero_initial_frame_velocity": True,
             "height_offset": 0.01,
-            "perturb_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_fallen_v2_hipfiltered/bank.npz"),
-            "recovery_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_pre_entrapment_v1/train_validated.npz"),
+            "perturb_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_contact_proxy_regenerated_v2/bank.npz"),
+            "recovery_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_contact_proxy_regenerated_v2/train_supplemented_v1.npz"),
             # 首帧、近邻、RSI、仿真摔倒、动态恢复。
             "birth_probabilities": (0.30, 0.10, 0.50, 0.09, 0.01),
             "transition_frame_ranges": (
@@ -258,77 +319,14 @@ class GetUpEventsCfg:
 
 @configclass
 class GetUpRewardsCfg:
-    standing = RewTerm(
-        func=getup_mdp.standing_quality_reward,
-        weight=10.0,
-        params={
-            "torso_cfg": SceneEntityCfg(
-                "robot",
-                body_names=["torso_link"],
-                preserve_order=True,
-            ),
-            "ground_sensor_cfgs": (
-                SceneEntityCfg("left_foot_ground_contact"),
-                SceneEntityCfg("right_foot_ground_contact"),
-            ),
-            "wrist_sensor_cfgs": (
-                SceneEntityCfg("left_hand_ground_contact"),
-                SceneEntityCfg("right_hand_ground_contact"),
-            ),
-            "limb_joint_cfg": SceneEntityCfg(
-                "robot",
-                joint_names=[
-                    "left_shoulder_pitch_joint",
-                    "left_shoulder_roll_joint",
-                    "left_shoulder_yaw_joint",
-                    "left_elbow_joint",
-                    "left_wrist_yaw_joint",
-                    "left_wrist_pitch_joint",
-                    "left_wrist_roll_joint",
-                    "right_shoulder_pitch_joint",
-                    "right_shoulder_roll_joint",
-                    "right_shoulder_yaw_joint",
-                    "right_elbow_joint",
-                    "right_wrist_yaw_joint",
-                    "right_wrist_pitch_joint",
-                    "right_wrist_roll_joint",
-                ],
-                preserve_order=True,
-            ),
-            # 顺序必须与上面的 joint_names 完全一致。
-            "limb_joint_targets": (
-                0.20,  0.15, 0.0, -0.30, 0.0, 0.0, 0.0,
-                0.20, -0.15, 0.0, -0.30, 0.0, 0.0, 0.0,
-            ),
-            "feet_cfg": SceneEntityCfg(
-                "robot",
-                body_names=[
-                    "left_ankle_roll_link",
-                    "right_ankle_roll_link",
-                ],
-                preserve_order=True,
-            ),
-            "stance_width": 0.34,
-            "toe_out_rad": 0.08726646,
-            "limb_fraction": 0.20,
-        },
+    recovery_tracking = RewTerm(
+        func=getup_mdp.goal_recovery_tracking_reward,
+        weight=1.0
     )
 
-    stable_hold = RewTerm(
-        func=getup_mdp.stable_hold_reward,
-        weight=0.0,
-        params={"required_hold": 3.0},
-    )
-
-    stable_end = RewTerm(
-        func=getup_mdp.stable_end_bonus,
-        weight=15.0,
-        params={"required_hold": 3.0},
-    )
-
-    success_bonus = RewTerm(
-        func=getup_mdp.GetUpSuccessBonus,
-        weight=30.0,
+    standing_tracking = RewTerm(
+        func=getup_mdp.goal_standing_tracking_reward,
+        weight=1.0
     )
 
     head_contact = RewTerm(
@@ -383,13 +381,13 @@ class GetUpRewardsCfg:
         params={"sensor_cfg": SceneEntityCfg("self_contact")},
     )
 
-    out_of_bounds_failure = RewTerm(
-        func=getup_mdp.out_of_bounds_failure,
-        weight=-5.0,
-    )
-
 @configclass
 class GetUpTerminationsCfg:
+    # Must run before every other termination/reward; always returns False.
+    goal_mode_update = DoneTerm(
+        func=goal_mdp.update_goal_mode
+    )
+
     time_out = DoneTerm(
         func=mdp.time_out,
         time_out=True,
@@ -398,7 +396,7 @@ class GetUpTerminationsCfg:
     out_of_bounds = DoneTerm(
         func=getup_mdp.out_of_bounds,
         params={
-            "max_distance": 2.0,
+            "max_distance": 3.0,
         },
     )
 
@@ -410,7 +408,7 @@ class GetUpTerminationsCfg:
             "maximum_tilt": 0.35,
             "maximum_linear_speed": 0.20,
             "maximum_angular_speed": 0.50,
-            "maximum_knee_angle": 1.50,
+            "maximum_knee_angle": None,
             "hold_time": 3.00,
             "force_threshold": 5.0,
             "maximum_torso_tilt": 0.55,
@@ -435,13 +433,8 @@ class GetUpTerminationsCfg:
 
     # 一段时间内高度没有明显进展的早停
     no_height_progress = DoneTerm(
-        func=getup_mdp.NoHeightProgress,
+        func=goal_mdp.no_height_progress_in_recovery,
         time_out=False,
-        params={
-            "min_progress": 0.02,
-            "grace_time": 8.0,
-            "patience": 4.0,
-        },
     )
 
 @configclass
@@ -457,7 +450,7 @@ class GetUpActionsCfg:
 
 
 @configclass
-class X2MultiMotionGetUpEnvCfg(X2StyleMimicEnvCfg):
+class X2MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     scene: GetUpSceneCfg = GetUpSceneCfg(
         num_envs=1,
         env_spacing=3.0,
@@ -479,22 +472,20 @@ class X2MultiMotionGetUpEnvCfg(X2StyleMimicEnvCfg):
     assist_curriculum_threshold: float = 0.80
     assist_curriculum_final_threshold: float = 0.70
 
-    # AMP 奖励门控：独立于成功判定的站立阶段。
-    amp_stage_enter_height: float = 0.58
-    amp_stage_enter_tilt_deg: float = 25.0
-    amp_stage_enter_duration_s: float = 0.20
-    # 明显倒下后才重新进入恢复阶段。
-    amp_stage_exit_height: float = 0.45
-    amp_stage_exit_duration_s: float = 0.50
-    # 站立阶段切换时，门控平滑变化。
-    amp_stage_fade_s: float = 0.50
-
-    # 超过该连续稳定时长的状态，不进入 AMP 策略样本窗口。
-    amp_policy_sample_max_hold_s: float = 0.10
+    goal_mode_cfg: dict = {
+        "enter_height": 0.58, "exit_height": 0.45,
+        "enter_tilt_deg": 25.0, "exit_tilt_deg": 55.0,
+        "enter_duration_s": 0.20, "exit_duration_s": 0.30,
+        "enter_speed": 0.50, "enter_spin": 0.80,
+        "min_progress": 0.02, "grace_time": 8.0, "patience": 6.0,
+    }
+    goal_tracking_cfg: dict = {
+        "target_root_height": 0.64, "height_sigma": 0.20,
+        "root_tilt_sigma": 0.60, "torso_tilt_sigma": 0.70,
+        "linear_sigma": 0.25, "angular_sigma": 0.60,
+    }
 
     def __post_init__(self):
-        super().__post_init__()
-
         if not MOTION_MANIFEST.is_file():
             raise FileNotFoundError(MOTION_MANIFEST)
 
@@ -504,11 +495,8 @@ class X2MultiMotionGetUpEnvCfg(X2StyleMimicEnvCfg):
             self.sim.physics.solver_type = 0
 
         self.commands = None
-        self.observations.policy.velocity_command = None
 
         self.sim.dt = 0.002
         self.decimation = 10
         self.sim.render_interval = self.decimation
         self.episode_length_s = 20.0
-
-        self.scene.robot.spawn.rigid_props.disable_gravity = False

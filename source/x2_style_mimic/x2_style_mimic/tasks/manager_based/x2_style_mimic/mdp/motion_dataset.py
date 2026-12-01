@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .amp import AMPReferenceMotion, name_indices
+from .amp.amp_process import AMPReferenceMotion, name_indices
 
 class MotionDataset:
     def __init__(

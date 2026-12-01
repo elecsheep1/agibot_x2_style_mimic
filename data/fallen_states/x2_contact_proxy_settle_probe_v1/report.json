@@ -1,0 +1,233 @@
+{
+  "complete": false,
+  "asset_hashes": {
+    "payloads/Physics/mujoco.usda": "6f6f34080c06ea0ad92940c23ce9ea90a68fc74130f21128a01148221ceaafdb",
+    "payloads/Physics/physics.usda": "43983532644ce17b788a5e3be94609c0db7d8176461f38cd0fa171944712fc84",
+    "payloads/Physics/physx.usda": "fb2d9366faa71f2fde6422c49d981b30217d2dbd6239e575955e3d245a7510e1",
+    "payloads/base.usda": "8a7e83525faab3e34f0056d542adfabe1f946a7e05fb6c7bac6a2c33d69d4a57",
+    "payloads/geometries.usd": "dec7630401ba5c362dbe2d4f51cca6c4c0d5872142be38627cf3dd0ce9951bd0",
+    "payloads/instances.usda": "da5cd1a24a341ac20798922fae53b3d0309f4b646dc18b4f2766b6e8d4ff2bb8",
+    "payloads/materials.usda": "720def74556a272b8a8612b8151157205c09e509905edfd808495b7681966300",
+    "payloads/robot.usda": "bdbb5862f032243ea498f26121c9a36c9fc614b007d147a60d1446c7c3a08c5e",
+    "x2_ultra.before_assembly_filters.usda": "395827347318e25d734610367b491e0271f1bb669513f588f41821b435ba4592",
+    "x2_ultra.before_head_torso_filter.usda": "34e4a0c6ee7dcdfade60e0e3e2ebf2b0473c9b2e65961042784583dcd7cd9cd3",
+    "x2_ultra.usda": "1719b39f897e27431da0c2be49b72dff84ad37e48b9562412b2dc442d6e91587",
+    "x2_ultra_before_contact_proxy.usda": "d10e3b0a7e235b2a302e6c2c1efced3ee5d0290aff61bbb93fa70c126d99fde0"
+  },
+  "parent_source_sha256": "29b74aaedcfe52855a926979aaa2320cdf1e3a362ccd9deb75bb60a13f3dfd16",
+  "recovery_source_sha256": "7154d7fc1e7cefca7ab5c177e8de886ecfa6f30f2781d542d9a1490180ce9d2e",
+  "seconds": 1.0,
+  "resettle_seconds": 2.0,
+  "physics_dt": 0.002,
+  "control": "free root, original velocities; PD holds original joints; zero assist; all substeps checked",
+  "criteria": {
+    "max_linear": 3.0,
+    "max_angular": 12.0,
+    "max_ground_force": 6000.0,
+    "max_penetration": 0.015,
+    "joint_tolerance": 0.003
+  },
+  "banks": {
+    "parent": {
+      "total": 16,
+      "accepted": 16,
+      "source_rows": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "tested_rows": [
+        {
+          "source_row": 0,
+          "accepted": true,
+          "peak_linear": 0.001788460765965283,
+          "peak_angular": 0.009514822624623775,
+          "peak_ground_force": 417.143310546875,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -2.5097771867876872e-05,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.006658688187599182
+        },
+        {
+          "source_row": 1,
+          "accepted": true,
+          "peak_linear": 0.0002894206263590604,
+          "peak_angular": 0.0017492984188720584,
+          "peak_ground_force": 413.3204650878906,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -4.685914518631762e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.006655499339103699
+        },
+        {
+          "source_row": 2,
+          "accepted": true,
+          "peak_linear": 0.0007226073648780584,
+          "peak_angular": 0.005724896211177111,
+          "peak_ground_force": 415.0242919921875,
+          "peak_self_force": 5.4684062004089355,
+          "min_ground_separation": -6.288861186476424e-06,
+          "min_self_separation": -9.88692045211792e-06,
+          "min_geometry_height": -0.007030867040157318
+        },
+        {
+          "source_row": 3,
+          "accepted": true,
+          "peak_linear": 0.00031086732633411884,
+          "peak_angular": 0.00272000883705914,
+          "peak_ground_force": 414.23822021484375,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -9.940285963239148e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.002673901617527008
+        },
+        {
+          "source_row": 4,
+          "accepted": true,
+          "peak_linear": 0.000610554707236588,
+          "peak_angular": 0.002301886910572648,
+          "peak_ground_force": 414.8277282714844,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -2.7899880024051527e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.006886020302772522
+        },
+        {
+          "source_row": 5,
+          "accepted": true,
+          "peak_linear": 0.0002680186880752444,
+          "peak_angular": 0.002208908786997199,
+          "peak_ground_force": 412.93792724609375,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -3.318775952720898e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.006930023431777954
+        },
+        {
+          "source_row": 6,
+          "accepted": true,
+          "peak_linear": 0.0007819586317054927,
+          "peak_angular": 0.003057611407712102,
+          "peak_ground_force": 413.882080078125,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -9.428005796507932e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.006898753345012665
+        },
+        {
+          "source_row": 7,
+          "accepted": true,
+          "peak_linear": 0.0001999672967940569,
+          "peak_angular": 0.0018413305515423417,
+          "peak_ground_force": 412.923583984375,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -6.105750799179077e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.0013349950313568115
+        },
+        {
+          "source_row": 8,
+          "accepted": true,
+          "peak_linear": 0.0001403388159815222,
+          "peak_angular": 0.0010371834505349398,
+          "peak_ground_force": 412.32891845703125,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -7.303866823349381e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.006672315299510956
+        },
+        {
+          "source_row": 9,
+          "accepted": true,
+          "peak_linear": 0.0003596669703256339,
+          "peak_angular": 0.0021046132314950228,
+          "peak_ground_force": 412.6259765625,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -3.7339677874115296e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.007018439471721649
+        },
+        {
+          "source_row": 10,
+          "accepted": true,
+          "peak_linear": 0.0005271329428069293,
+          "peak_angular": 0.004535795655101538,
+          "peak_ground_force": 413.2322998046875,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -3.797564886554028e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.007073558866977692
+        },
+        {
+          "source_row": 11,
+          "accepted": true,
+          "peak_linear": 0.00017246996867470443,
+          "peak_angular": 0.002847714815288782,
+          "peak_ground_force": 412.76171875,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -6.704327006445965e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.003407977521419525
+        },
+        {
+          "source_row": 12,
+          "accepted": true,
+          "peak_linear": 0.0012831415515393019,
+          "peak_angular": 0.0074428957886993885,
+          "peak_ground_force": 416.8322448730469,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -1.032622458296828e-05,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.006808921694755554
+        },
+        {
+          "source_row": 13,
+          "accepted": true,
+          "peak_linear": 0.0004381774924695492,
+          "peak_angular": 0.0031205015257000923,
+          "peak_ground_force": 413.4510498046875,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -3.7542299651249778e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.006925351917743683
+        },
+        {
+          "source_row": 14,
+          "accepted": true,
+          "peak_linear": 0.00020931244944222271,
+          "peak_angular": 0.0014283743221312761,
+          "peak_ground_force": 412.8829040527344,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -5.840342510055052e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.0069058239459991455
+        },
+        {
+          "source_row": 15,
+          "accepted": true,
+          "peak_linear": 0.0004426251689437777,
+          "peak_angular": 0.0031097237952053547,
+          "peak_ground_force": 413.833740234375,
+          "peak_self_force": 0.0,
+          "min_ground_separation": -5.88514603805379e-06,
+          "min_self_separation": 0.0,
+          "min_geometry_height": -0.0013262853026390076
+        }
+      ]
+    }
+  },
+  "probe_complete": true
+}

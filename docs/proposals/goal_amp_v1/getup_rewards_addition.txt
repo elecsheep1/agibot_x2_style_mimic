@@ -1,0 +1,33 @@
+def goal_pose_score(env):
+    from .goal_mode import read_goal_geometry
+    h, ru, tu = read_goal_geometry(env)
+    cfg = env.cfg.goal_tracking_cfg
+    # Bidirectional height error, yaw-free tilt. Long-tail is deliberate and must be audited.
+    e = ((h - cfg['target_root_height']) / cfg['height_sigma']).square()
+    er = (ru.clamp(-1, 1).acos() / cfg['root_tilt_sigma']).square()
+    et = (tu.clamp(-1, 1).acos() / cfg['torso_tilt_sigma']).square()
+    return 1. / (1. + .50 * e + .25 * er + .25 * et)
+
+
+def goal_recovery_tracking_reward(env):
+    from .goal_mode import goal_state, RECOVERY, STANDING
+    s = goal_state(env)
+    value = goal_pose_score(env) * (s.reward_mode == RECOVERY)
+    s.recovery_reward.copy_(value)
+    return value
+
+
+def goal_standing_tracking_reward(env):
+    from .goal_mode import goal_state, RECOVERY, STANDING
+    s = goal_state(env); cfg = env.cfg.goal_tracking_cfg
+    vel = env.scene['robot'].data.root_link_vel_w.torch
+    stable = torch.exp(-vel[:, :3].square().sum(-1) / cfg['linear_sigma']**2
+                       - vel[:, 3:].square().sum(-1) / cfg['angular_sigma']**2)
+    feet = torch.stack([ground_contact_force(env, SceneEntityCfg(side + '_foot_ground_contact')) > 5.
+                        for side in ('left', 'right')], -1).all(-1).float()
+    # Still one [0,1] task score, not a second old-style standing bonus.
+    quality = goal_pose_score(env) * (.25 + .75 * stable) * (.25 + .75 * feet)
+    value = quality * (s.reward_mode == STANDING)
+    s.standing_reward.copy_(value)
+    return value
+

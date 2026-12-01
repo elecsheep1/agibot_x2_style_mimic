@@ -13,15 +13,15 @@ import numpy as np
 
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
-ENV_CFG_FILE = (
+JOINT_NAMES_FILE = (
     PROJECT_DIR / "source/x2_style_mimic/x2_style_mimic/tasks/manager_based"
-    / "x2_style_mimic/x2_style_mimic_env_cfg.py"
+    / "x2_style_mimic/joint_names.py"
 )
 
 
 def policy_joint_names():
     """读取已有策略顺序，不导入会注册 Isaac Lab 环境的包。"""
-    for node in ast.parse(ENV_CFG_FILE.read_text()).body:
+    for node in ast.parse(JOINT_NAMES_FILE.read_text(encoding="utf-8")).body:
         if isinstance(node, ast.Assign) and any(
             isinstance(target, ast.Name) and target.id == "POLICY_JOINT_NAMES" for target in node.targets
         ):
@@ -29,7 +29,7 @@ def policy_joint_names():
             if len(names) != 29 or len(set(names)) != len(names):
                 raise ValueError("策略关节列表必须含 29 个唯一名称")
             return names
-    raise ValueError("环境文件中没有找到 POLICY_JOINT_NAMES")
+    raise ValueError("joint_names.py 中没有找到 POLICY_JOINT_NAMES")
 
 
 def joint_indices(source_names, target_names):

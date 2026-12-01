@@ -12,7 +12,7 @@ from x2_style_mimic.algorithms.amp import (
     AMPDiscriminator,
     AMPReplayBuffer,
 )
-from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.amp import (
+from ...tasks.manager_based.x2_style_mimic.mdp.amp.amp_process import (
     AMPReferenceMotion,
 )
 

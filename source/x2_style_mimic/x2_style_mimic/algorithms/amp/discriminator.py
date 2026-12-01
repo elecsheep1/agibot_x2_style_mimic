@@ -4,7 +4,7 @@
 import torch
 from torch import nn
 
-from ...tasks.manager_based.x2_style_mimic.mdp.amp import (
+from ...tasks.manager_based.x2_style_mimic.mdp.amp.amp_process import (
     AMP_STATE_DIM,
 )
 from .style_rewards import style_reward_from_score

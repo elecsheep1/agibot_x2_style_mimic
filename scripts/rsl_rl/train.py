@@ -23,6 +23,7 @@ import os
 import platform
 import sys
 import time
+from pathlib import Path
 from datetime import datetime
 
 import gymnasium as gym
@@ -225,6 +226,12 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             runner = DistillationRunner(env, agent_cfg.to_dict(), log_dir=log_dir, device=agent_cfg.device)
         else:
             raise ValueError(f"Unsupported runner class: {agent_cfg.class_name}")
+        # TensorBoard-only aliases: keep the console and existing event tags unchanged.
+        if hasattr(runner.alg, "amp_cfg"):
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            from common.goal_tensorboard import install_goal_tensorboard_summary
+            install_goal_tensorboard_summary(runner)
+
         # configure_seed must be called after runner construction so that PyTorch deterministic settings
         # do not interfere with the runner's internal initialization.
         if args_cli.deterministic:
