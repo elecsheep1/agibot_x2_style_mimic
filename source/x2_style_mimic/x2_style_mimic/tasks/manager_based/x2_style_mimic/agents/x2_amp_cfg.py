@@ -34,7 +34,7 @@ class MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "style_reward_mode_scales": (1.0, 1.0),
         "style_reward_mapping": "softplus",
         # 动态课程关闭时使用；启用后实际权重由课程维护。
-        "style_reward_weight": 30.0,
+        "style_reward_weight": 40.0,
 
         "weight_curriculum": {
             "enabled": False,
