@@ -40,8 +40,12 @@ def config():
     tree = ast.parse((TASK/'agents/x2_amp_cfg.py').read_text())
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'MultiMotionAMPAlgorithmCfg')
     node = next(n for n in cls.body if isinstance(n, ast.AnnAssign) and n.target.id == 'amp_cfg')
+    env_tree = ast.parse((TASK/'x2_getup_env_cfg.py').read_text())
+    manifest_node = next(n.value for n in env_tree.body if isinstance(n, ast.Assign)
+                         and any(isinstance(t, ast.Name) and t.id == 'AMP_MOTION_MANIFEST' for t in n.targets))
+    manifest_path = eval(compile(ast.Expression(manifest_node), '<manifest>', 'eval'), {'PROJECT_DIR': ROOT})
     c = eval(compile(ast.Expression(node.value), '<amp_cfg>', 'eval'), {
-        'AMP_MOTION_MANIFEST': ROOT/'data/motions/prone_getup2/motions.json',
+        'AMP_MOTION_MANIFEST': manifest_path,
         'POLICY_JOINT_NAMES': policy_joint_names(),
     })
     # Smaller storage/networks, same production feature extraction and objective code.
@@ -56,6 +60,46 @@ class Assist:
     def state_dict(self):return {}
 
 class GoalAMPTests(unittest.TestCase):
+    def test_strict_reference_pools_use_only_declared_files(self):
+        pool_module = importlib.import_module(PREFIX + '.algorithms.amp.reference_pool')
+        pool = pool_module.PhaseReference(config(), 'cpu')
+        self.assertEqual(len(pool.pools[0]), 19)
+        self.assertEqual(len(pool.pools[1]), 8)
+        recovery_ids = {index for index, _ in pool.pools[0]}
+        standing_ids = {index for index, _ in pool.pools[1]}
+        self.assertFalse(recovery_ids & standing_ids)
+        for entry in pool.report:
+            other = 'standing_windows' if entry['mode'] == 'recovery' else 'recovery_windows'
+            self.assertEqual(entry[other], 0)
+        index, starts = pool.pools[1][0]
+        self.assertEqual(pool.dataset.paths[index].name, 'x2_bml_standing_1_flat_50hz.npz')
+        self.assertEqual(len(starts), 145)
+        self.assertAlmostEqual(pool.weights[1][0].item(), .75, places=6)
+        for mode, original_count in ((0, 16), (1, 1)):
+            self.assertAlmostEqual(pool.weights[mode][:original_count].sum().item(), .75, places=6)
+            self.assertAlmostEqual(pool.weights[mode][original_count:].sum().item(), .25, places=6)
+        self.assertFalse(any('clip10_' in p.name for p in pool.dataset.paths))
+        # Check actual sampled feature values, not only file labels.
+        allowed = torch.cat([torch.stack([pool.dataset.amp_states[clip][int(i):int(i)+pool.steps] for i in starts]) for clip, starts in pool.pools[1]])
+        sampled = pool.sample(1, 16)
+        matches = (sampled[:, None] == allowed[None, :]).flatten(2).all(-1)
+        self.assertTrue(bool(matches.any(-1).all()))
+
+    def test_strict_reference_rejects_unlabelled_or_unknown_modes(self):
+        import json
+        import tempfile
+        pool_module = importlib.import_module(PREFIX + '.algorithms.amp.reference_pool')
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = Path(directory) / 'motions.json'
+            for mode in (None, 'auto'):
+                entry = {'file': 'not_loaded.npz', 'weight': 1.0}
+                if mode is not None:
+                    entry['mode'] = mode
+                manifest.write_text(json.dumps({'motions': [entry]}))
+                cfg = config(); cfg['manifest_file'] = str(manifest)
+                with self.assertRaisesRegex(ValueError, 'explicit mode'):
+                    pool_module.PhaseReference(cfg, 'cpu')
+
     def make_algorithm(self, mapping_name='softplus'):
         c = config(); c['style_reward_mapping'] = mapping_name
         n = 4

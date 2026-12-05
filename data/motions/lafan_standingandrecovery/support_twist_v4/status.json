@@ -1,0 +1,7 @@
+{
+  "status": "geometry_and_temporal_checked_pending_visual_review",
+  "repair_displacement_gaussian_sigma_s": 0.08,
+  "collision_projection_velocity_cost": 30,
+  "collision_projection_acceleration_cost": 2000,
+  "original_and_v3_preserved": true
+}

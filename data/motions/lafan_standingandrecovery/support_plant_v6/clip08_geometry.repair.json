@@ -1,0 +1,19 @@
+{
+  "source": "data/motions/lafan_standingandrecovery/support_plant_v6/clip08_plant.npz",
+  "output": "data/motions/lafan_standingandrecovery/support_plant_v6/clip08_geometry.npz",
+  "history": [
+    {
+      "iteration": 0,
+      "min_ground_m": -0.002364511051638092,
+      "min_self_distance_m": -0.0018565073718364033
+    },
+    {
+      "iteration": 1,
+      "min_ground_m": 0.002000000544776383,
+      "min_self_distance_m": 0.0
+    }
+  ],
+  "max_joint_correction_rad": 0.012030527120358125,
+  "max_root_translation_correction_m": 0.0012620060351371531,
+  "status": "geometric_candidate_not_dynamics_validated"
+}

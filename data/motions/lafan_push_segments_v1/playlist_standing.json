@@ -1,0 +1,143 @@
+[
+  {
+    "name": "pushAndStumble1_subject2_standing_01",
+    "mode": "standing",
+    "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_push_segments_v1/standing/pushAndStumble1_subject2_standing_01.npz",
+    "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/lafan_push_preview/pushAndStumble1_subject2.bvh",
+    "source_sha256": "a88cb394febc368670ed379467cc97e500291c2c75cd96a4ed07f5f7dfc4e2ec",
+    "start_frame": 5866,
+    "end_frame_exclusive": 5923,
+    "start_seconds": 195.53137800000002,
+    "end_seconds": 197.43135900000001,
+    "duration": 1.8999810000000001,
+    "frames": 57,
+    "fps": 30.000300003000028,
+    "min_root_height": 0.7836361700000001,
+    "max_torso_tilt": 24.585036789974513,
+    "min_hand_height": 0.7374766109340201,
+    "hand_near_ground": false,
+    "foot_displacement": 1.4167797041472852,
+    "review_status": "kinematic_candidate_not_contact_or_external_force_verified",
+    "selected_for_preview": true,
+    "review_id": 1
+  },
+  {
+    "name": "pushAndStumble1_subject2_standing_02",
+    "mode": "standing",
+    "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_push_segments_v1/standing/pushAndStumble1_subject2_standing_02.npz",
+    "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/lafan_push_preview/pushAndStumble1_subject2.bvh",
+    "source_sha256": "a88cb394febc368670ed379467cc97e500291c2c75cd96a4ed07f5f7dfc4e2ec",
+    "start_frame": 5956,
+    "end_frame_exclusive": 6021,
+    "start_seconds": 198.531348,
+    "end_seconds": 200.69799300000003,
+    "duration": 2.166645,
+    "frames": 65,
+    "fps": 30.000300003000028,
+    "min_root_height": 0.72967323,
+    "max_torso_tilt": 24.79775286861063,
+    "min_hand_height": 0.6094370017259958,
+    "hand_near_ground": false,
+    "foot_displacement": 1.4028754057259198,
+    "review_status": "kinematic_candidate_not_contact_or_external_force_verified",
+    "selected_for_preview": true,
+    "review_id": 2
+  },
+  {
+    "review_id": 27,
+    "name": "pushAndStumble1_subject3_standing_backward_27",
+    "mode": "standing",
+    "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_push_segments_v1/standing/pushAndStumble1_subject3_standing_backward_27.npz",
+    "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/lafan_push_preview/pushAndStumble1_subject3.bvh",
+    "start_frame": 1415,
+    "end_frame_exclusive": 1459,
+    "frames": 44,
+    "fps": 30.000300003000028,
+    "duration": 1.466652,
+    "review_status": "user_accepted"
+  },
+  {
+    "review_id": 33,
+    "name": "pushAndStumble1_subject2_standing_user_33",
+    "mode": "standing",
+    "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_push_segments_v1/standing/pushAndStumble1_subject2_standing_user_33.npz",
+    "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/lafan_push_preview/pushAndStumble1_subject2.bvh",
+    "start_frame": 263,
+    "end_frame_exclusive": 305,
+    "frames": 42,
+    "fps": 30.000300003000028,
+    "duration": 1.3999860000000002,
+    "requested_seconds": [
+      8.77,
+      10.15
+    ],
+    "actual_seconds": [
+      8.766579,
+      10.166565
+    ],
+    "review_status": "user_selected_time_range_candidate"
+  },
+  {
+    "review_id": 34,
+    "name": "pushAndStumble1_subject2_standing_user_34",
+    "mode": "standing",
+    "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_push_segments_v1/standing/pushAndStumble1_subject2_standing_user_34.npz",
+    "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/lafan_push_preview/pushAndStumble1_subject2.bvh",
+    "start_frame": 555,
+    "end_frame_exclusive": 901,
+    "frames": 346,
+    "fps": 30.000300003000028,
+    "duration": 11.533218000000002,
+    "requested_seconds": [
+      18.5,
+      30.0
+    ],
+    "actual_seconds": [
+      18.499815,
+      30.033033000000003
+    ],
+    "review_status": "user_selected_time_range_candidate"
+  },
+  {
+    "review_id": 35,
+    "name": "pushAndStumble1_subject2_standing_user_35",
+    "mode": "standing",
+    "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_push_segments_v1/standing/pushAndStumble1_subject2_standing_user_35.npz",
+    "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/lafan_push_preview/pushAndStumble1_subject2.bvh",
+    "start_frame": 948,
+    "end_frame_exclusive": 1021,
+    "frames": 73,
+    "fps": 30.000300003000028,
+    "duration": 2.433309,
+    "requested_seconds": [
+      31.62,
+      34.0
+    ],
+    "actual_seconds": [
+      31.599684000000003,
+      34.032993000000005
+    ],
+    "review_status": "user_selected_time_range_candidate"
+  },
+  {
+    "review_id": 36,
+    "name": "pushAndStumble1_subject2_standing_user_36",
+    "mode": "standing",
+    "file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_push_segments_v1/standing/pushAndStumble1_subject2_standing_user_36.npz",
+    "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/lafan_push_preview/pushAndStumble1_subject2.bvh",
+    "start_frame": 1050,
+    "end_frame_exclusive": 1102,
+    "frames": 52,
+    "fps": 30.000300003000028,
+    "duration": 1.733316,
+    "requested_seconds": [
+      35.0,
+      36.7
+    ],
+    "actual_seconds": [
+      34.99965,
+      36.732966000000005
+    ],
+    "review_status": "user_selected_time_range_candidate"
+  }
+]

@@ -1,0 +1,22 @@
+{
+  "motions": [
+    {
+      "file": "x2_clip08_pushAndFall1_subject1_recovery_01_umr_50hz.npz",
+      "mode": "recovery",
+      "weight": 1.0,
+      "review_id": 8
+    },
+    {
+      "file": "x2_clip11_pushAndFall1_subject1_recovery_04_umr_50hz.npz",
+      "mode": "recovery",
+      "weight": 1.0,
+      "review_id": 11
+    },
+    {
+      "file": "x2_clip12_pushAndFall1_subject1_recovery_05_umr_50hz.npz",
+      "mode": "recovery",
+      "weight": 1.0,
+      "review_id": 12
+    }
+  ]
+}

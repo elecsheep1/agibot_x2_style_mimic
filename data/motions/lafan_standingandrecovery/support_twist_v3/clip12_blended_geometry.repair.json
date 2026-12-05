@@ -1,0 +1,19 @@
+{
+  "source": "data/motions/lafan_standingandrecovery/support_twist_v3/clip12_support_blended.npz",
+  "output": "data/motions/lafan_standingandrecovery/support_twist_v3/clip12_blended_geometry.npz",
+  "history": [
+    {
+      "iteration": 0,
+      "min_ground_m": 0.0013742581670693659,
+      "min_self_distance_m": 0.0
+    },
+    {
+      "iteration": 1,
+      "min_ground_m": 0.00200000001437399,
+      "min_self_distance_m": 0.0
+    }
+  ],
+  "max_joint_correction_rad": 0.0018127094151056955,
+  "max_root_translation_correction_m": 0.00039248753425258354,
+  "status": "geometric_candidate_not_dynamics_validated"
+}

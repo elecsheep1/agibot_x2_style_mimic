@@ -1,0 +1,1191 @@
+{
+  "motion": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_standingandrecovery/support_twist_v4/x2_clip11_pushAndFall1_subject1_recovery_04_umr_50hz.npz",
+  "sha256": "d17a8c44ac369de950c95ded11df06ee8083976ca26618ea8c6be5c0e9965dab",
+  "model": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_standingandrecovery/work/clip11_pushAndFall1_subject1_recovery_04/model/raw.floating_mjcf.xml",
+  "frames": 159,
+  "duration_s": 3.16,
+  "fps": 50.0,
+  "status": "review",
+  "thresholds": {
+    "penetration_m": 0.001,
+    "joint_limit_rad": 1e-05,
+    "joint_acceleration_rad_s2": 100.0,
+    "joint_jerk_rad_s3": 5000.0,
+    "joint_high_frequency_rad": 0.025,
+    "body_acceleration_m_s2": 35.0,
+    "body_angular_acceleration_rad_s2": 100.0,
+    "floating_m": 0.015,
+    "contact_height_m": 0.008,
+    "sliding_m_s": 0.08,
+    "flat_foot_degrees": 30.0,
+    "standing_root_height_m": 0.45,
+    "standing_tilt_degrees": 60.0,
+    "minimum_contact_duration_s": 0.1
+  },
+  "events": [
+    {
+      "check": "sole_proxy_sliding_m_s",
+      "subject": "left",
+      "severity": "warning",
+      "start_s": 0.04,
+      "end_s": 0.38,
+      "peak_s": 0.38,
+      "peak": 0.4240432561868677,
+      "threshold": 0.08,
+      "frames": 18
+    },
+    {
+      "check": "sole_proxy_sliding_m_s",
+      "subject": "right",
+      "severity": "warning",
+      "start_s": 0.04,
+      "end_s": 0.34,
+      "peak_s": 0.2,
+      "peak": 0.29285681515649464,
+      "threshold": 0.08,
+      "frames": 16
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_shoulder_roll_joint",
+      "severity": "warning",
+      "start_s": 0.24,
+      "end_s": 0.28,
+      "peak_s": 0.28,
+      "peak": 0.02603977142814695,
+      "threshold": 0.025,
+      "frames": 3
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_hip_yaw_joint",
+      "severity": "warning",
+      "start_s": 0.26,
+      "end_s": 0.4,
+      "peak_s": 0.34,
+      "peak": 0.05279310270173071,
+      "threshold": 0.025,
+      "frames": 8
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_knee_joint",
+      "severity": "warning",
+      "start_s": 0.28,
+      "end_s": 0.42,
+      "peak_s": 0.34,
+      "peak": 0.03551043338344692,
+      "threshold": 0.025,
+      "frames": 8
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_elbow_joint",
+      "severity": "warning",
+      "start_s": 0.32,
+      "end_s": 0.38,
+      "peak_s": 0.36,
+      "peak": 0.026254033435623825,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_shoulder_pitch_joint",
+      "severity": "warning",
+      "start_s": 0.36,
+      "end_s": 0.48,
+      "peak_s": 0.42,
+      "peak": 0.03360115478387367,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "waist_roll_joint",
+      "severity": "warning",
+      "start_s": 0.38,
+      "end_s": 0.42,
+      "peak_s": 0.4,
+      "peak": 0.02619398756456673,
+      "threshold": 0.025,
+      "frames": 3
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_shoulder_roll_joint",
+      "severity": "warning",
+      "start_s": 0.4,
+      "end_s": 0.46,
+      "peak_s": 0.42,
+      "peak": 0.028799820600218892,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "sole_proxy_sliding_m_s",
+      "subject": "right",
+      "severity": "warning",
+      "start_s": 0.4,
+      "end_s": 0.62,
+      "peak_s": 0.54,
+      "peak": 0.7853219342326528,
+      "threshold": 0.08,
+      "frames": 12
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_shoulder_pitch_joint",
+      "severity": "warning",
+      "start_s": 0.42,
+      "end_s": 0.54,
+      "peak_s": 0.5,
+      "peak": 0.0329794725601279,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "waist_pitch_joint",
+      "severity": "warning",
+      "start_s": 0.42,
+      "end_s": 0.56,
+      "peak_s": 0.5,
+      "peak": 0.03678843242689625,
+      "threshold": 0.025,
+      "frames": 8
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "waist_yaw_joint",
+      "severity": "warning",
+      "start_s": 0.42,
+      "end_s": 0.6,
+      "peak_s": 0.52,
+      "peak": 0.04198546653949031,
+      "threshold": 0.025,
+      "frames": 10
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_ankle_roll_joint",
+      "severity": "warning",
+      "start_s": 0.44,
+      "end_s": 0.5,
+      "peak_s": 0.48,
+      "peak": 0.029204390505837452,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_shoulder_roll_joint",
+      "severity": "warning",
+      "start_s": 0.46,
+      "end_s": 0.64,
+      "peak_s": 0.56,
+      "peak": 0.059455197290501305,
+      "threshold": 0.025,
+      "frames": 10
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_hip_yaw_joint",
+      "severity": "warning",
+      "start_s": 0.5,
+      "end_s": 0.72,
+      "peak_s": 0.58,
+      "peak": 0.05621529056098806,
+      "threshold": 0.025,
+      "frames": 12
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_ankle_pitch_joint",
+      "severity": "warning",
+      "start_s": 0.5,
+      "end_s": 0.56,
+      "peak_s": 0.52,
+      "peak": 0.02873047802854861,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_elbow_joint",
+      "severity": "warning",
+      "start_s": 0.52,
+      "end_s": 0.56,
+      "peak_s": 0.54,
+      "peak": 0.027356517361231236,
+      "threshold": 0.025,
+      "frames": 3
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_hip_pitch_joint",
+      "severity": "warning",
+      "start_s": 0.58,
+      "end_s": 0.74,
+      "peak_s": 0.66,
+      "peak": 0.04058562809389388,
+      "threshold": 0.025,
+      "frames": 9
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_hip_yaw_joint",
+      "severity": "warning",
+      "start_s": 0.6,
+      "end_s": 0.72,
+      "peak_s": 0.66,
+      "peak": 0.04505242210278376,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_shoulder_yaw_joint",
+      "severity": "warning",
+      "start_s": 0.6,
+      "end_s": 0.66,
+      "peak_s": 0.62,
+      "peak": 0.027806570916723727,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "waist_roll_joint",
+      "severity": "warning",
+      "start_s": 0.6,
+      "end_s": 0.72,
+      "peak_s": 0.66,
+      "peak": 0.034203441953815916,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_ankle_pitch_joint",
+      "severity": "warning",
+      "start_s": 0.62,
+      "end_s": 0.76,
+      "peak_s": 0.72,
+      "peak": 0.03310991223117227,
+      "threshold": 0.025,
+      "frames": 8
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_shoulder_roll_joint",
+      "severity": "warning",
+      "start_s": 0.64,
+      "end_s": 0.74,
+      "peak_s": 0.68,
+      "peak": 0.03294102058232151,
+      "threshold": 0.025,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_ankle_roll_joint",
+      "severity": "warning",
+      "start_s": 0.64,
+      "end_s": 0.74,
+      "peak_s": 0.68,
+      "peak": 0.034766282948337626,
+      "threshold": 0.025,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_shoulder_pitch_joint",
+      "severity": "warning",
+      "start_s": 0.64,
+      "end_s": 0.76,
+      "peak_s": 0.7000000000000001,
+      "peak": 0.039329339945963104,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_shoulder_pitch_joint",
+      "severity": "warning",
+      "start_s": 0.66,
+      "end_s": 0.92,
+      "peak_s": 0.78,
+      "peak": 0.07264285344424479,
+      "threshold": 0.025,
+      "frames": 14
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_elbow_joint",
+      "severity": "warning",
+      "start_s": 0.7000000000000001,
+      "end_s": 0.86,
+      "peak_s": 0.78,
+      "peak": 0.037733111734937985,
+      "threshold": 0.025,
+      "frames": 9
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "waist_yaw_joint",
+      "severity": "warning",
+      "start_s": 0.74,
+      "end_s": 0.9,
+      "peak_s": 0.8200000000000001,
+      "peak": 0.03852528139228838,
+      "threshold": 0.025,
+      "frames": 9
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_hip_pitch_joint",
+      "severity": "warning",
+      "start_s": 0.76,
+      "end_s": 0.88,
+      "peak_s": 0.8200000000000001,
+      "peak": 0.04247286693305247,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_shoulder_roll_joint",
+      "severity": "warning",
+      "start_s": 0.76,
+      "end_s": 0.92,
+      "peak_s": 0.84,
+      "peak": 0.047819640948532194,
+      "threshold": 0.025,
+      "frames": 9
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_elbow_joint",
+      "severity": "warning",
+      "start_s": 0.78,
+      "end_s": 0.78,
+      "peak_s": 0.78,
+      "peak": 0.025124876688425446,
+      "threshold": 0.025,
+      "frames": 1
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_hip_yaw_joint",
+      "severity": "warning",
+      "start_s": 0.84,
+      "end_s": 1.0,
+      "peak_s": 0.9,
+      "peak": 0.04365474600259389,
+      "threshold": 0.025,
+      "frames": 9
+    },
+    {
+      "check": "sole_proxy_sliding_m_s",
+      "subject": "left",
+      "severity": "warning",
+      "start_s": 0.84,
+      "end_s": 0.9400000000000001,
+      "peak_s": 0.84,
+      "peak": 2.4845581791341913,
+      "threshold": 0.08,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_ankle_pitch_joint",
+      "severity": "warning",
+      "start_s": 0.88,
+      "end_s": 1.08,
+      "peak_s": 0.98,
+      "peak": 0.053334133886532076,
+      "threshold": 0.025,
+      "frames": 11
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "waist_roll_joint",
+      "severity": "warning",
+      "start_s": 0.9,
+      "end_s": 0.96,
+      "peak_s": 0.9400000000000001,
+      "peak": 0.028231461656606116,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_hip_pitch_joint",
+      "severity": "warning",
+      "start_s": 0.9400000000000001,
+      "end_s": 1.2,
+      "peak_s": 1.06,
+      "peak": 0.03938636299004061,
+      "threshold": 0.025,
+      "frames": 14
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_knee_joint",
+      "severity": "warning",
+      "start_s": 0.96,
+      "end_s": 1.08,
+      "peak_s": 1.02,
+      "peak": 0.037037851188288506,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_elbow_joint",
+      "severity": "warning",
+      "start_s": 0.98,
+      "end_s": 1.1,
+      "peak_s": 1.04,
+      "peak": 0.04249978491355044,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "sole_proxy_sliding_m_s",
+      "subject": "left",
+      "severity": "warning",
+      "start_s": 0.98,
+      "end_s": 1.08,
+      "peak_s": 1.04,
+      "peak": 0.36167380921367187,
+      "threshold": 0.08,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_hip_pitch_joint",
+      "severity": "warning",
+      "start_s": 1.0,
+      "end_s": 1.1,
+      "peak_s": 1.04,
+      "peak": 0.03779763165497019,
+      "threshold": 0.025,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_shoulder_pitch_joint",
+      "severity": "warning",
+      "start_s": 1.02,
+      "end_s": 1.22,
+      "peak_s": 1.12,
+      "peak": 0.06947715655607434,
+      "threshold": 0.025,
+      "frames": 11
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_ankle_pitch_joint",
+      "severity": "warning",
+      "start_s": 1.06,
+      "end_s": 1.08,
+      "peak_s": 1.08,
+      "peak": 0.025736726793926135,
+      "threshold": 0.025,
+      "frames": 2
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_shoulder_roll_joint",
+      "severity": "warning",
+      "start_s": 1.06,
+      "end_s": 1.12,
+      "peak_s": 1.08,
+      "peak": 0.03110434898858072,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_shoulder_pitch_joint",
+      "severity": "warning",
+      "start_s": 1.08,
+      "end_s": 1.18,
+      "peak_s": 1.12,
+      "peak": 0.03715280848668889,
+      "threshold": 0.025,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_knee_joint",
+      "severity": "warning",
+      "start_s": 1.18,
+      "end_s": 1.26,
+      "peak_s": 1.22,
+      "peak": 0.026594582543415513,
+      "threshold": 0.025,
+      "frames": 5
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "waist_yaw_joint",
+      "severity": "warning",
+      "start_s": 1.2,
+      "end_s": 1.22,
+      "peak_s": 1.2,
+      "peak": 0.025690031241730776,
+      "threshold": 0.025,
+      "frames": 2
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_shoulder_yaw_joint",
+      "severity": "warning",
+      "start_s": 1.26,
+      "end_s": 1.32,
+      "peak_s": 1.28,
+      "peak": 0.029906374498864352,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_elbow_joint",
+      "severity": "warning",
+      "start_s": 1.26,
+      "end_s": 1.26,
+      "peak_s": 1.26,
+      "peak": 0.025257028809161586,
+      "threshold": 0.025,
+      "frames": 1
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_elbow_joint",
+      "severity": "warning",
+      "start_s": 1.32,
+      "end_s": 1.3800000000000001,
+      "peak_s": 1.34,
+      "peak": 0.02864407973173555,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_wrist_yaw_joint",
+      "severity": "warning",
+      "start_s": 1.46,
+      "end_s": 1.58,
+      "peak_s": 1.52,
+      "peak": 0.03912973507101414,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_wrist_pitch_joint",
+      "severity": "warning",
+      "start_s": 1.54,
+      "end_s": 1.58,
+      "peak_s": 1.56,
+      "peak": 0.026869225199658564,
+      "threshold": 0.025,
+      "frames": 3
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_wrist_roll_joint",
+      "severity": "warning",
+      "start_s": 1.58,
+      "end_s": 1.62,
+      "peak_s": 1.6,
+      "peak": 0.027912317966719002,
+      "threshold": 0.025,
+      "frames": 3
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_shoulder_pitch_joint",
+      "severity": "warning",
+      "start_s": 1.6,
+      "end_s": 1.68,
+      "peak_s": 1.6400000000000001,
+      "peak": 0.030176905181895308,
+      "threshold": 0.025,
+      "frames": 5
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_wrist_yaw_joint",
+      "severity": "warning",
+      "start_s": 1.68,
+      "end_s": 1.78,
+      "peak_s": 1.72,
+      "peak": 0.04698774568272124,
+      "threshold": 0.025,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_knee_joint",
+      "severity": "warning",
+      "start_s": 1.76,
+      "end_s": 1.92,
+      "peak_s": 1.86,
+      "peak": 0.057396640011702305,
+      "threshold": 0.025,
+      "frames": 9
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_wrist_roll_joint",
+      "severity": "warning",
+      "start_s": 1.76,
+      "end_s": 1.86,
+      "peak_s": 1.8,
+      "peak": 0.03570585969181267,
+      "threshold": 0.025,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_hip_yaw_joint",
+      "severity": "warning",
+      "start_s": 1.78,
+      "end_s": 1.86,
+      "peak_s": 1.82,
+      "peak": 0.03219837998717359,
+      "threshold": 0.025,
+      "frames": 5
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_hip_pitch_joint",
+      "severity": "warning",
+      "start_s": 1.84,
+      "end_s": 1.98,
+      "peak_s": 1.9000000000000001,
+      "peak": 0.039032914020119325,
+      "threshold": 0.025,
+      "frames": 8
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_ankle_pitch_joint",
+      "severity": "warning",
+      "start_s": 1.98,
+      "end_s": 2.02,
+      "peak_s": 2.0,
+      "peak": 0.028326763601308202,
+      "threshold": 0.025,
+      "frames": 3
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_ankle_roll_joint",
+      "severity": "warning",
+      "start_s": 2.02,
+      "end_s": 2.04,
+      "peak_s": 2.04,
+      "peak": 0.02610353491247805,
+      "threshold": 0.025,
+      "frames": 2
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_knee_joint",
+      "severity": "warning",
+      "start_s": 2.02,
+      "end_s": 2.06,
+      "peak_s": 2.04,
+      "peak": 0.031146952914237858,
+      "threshold": 0.025,
+      "frames": 3
+    },
+    {
+      "check": "sole_proxy_sliding_m_s",
+      "subject": "right",
+      "severity": "warning",
+      "start_s": 2.1,
+      "end_s": 2.2800000000000002,
+      "peak_s": 2.1,
+      "peak": 0.2982470975034692,
+      "threshold": 0.08,
+      "frames": 10
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_wrist_roll_joint",
+      "severity": "warning",
+      "start_s": 2.22,
+      "end_s": 2.34,
+      "peak_s": 2.2800000000000002,
+      "peak": 0.03372002748543912,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_hip_roll_joint",
+      "severity": "warning",
+      "start_s": 2.3000000000000003,
+      "end_s": 2.36,
+      "peak_s": 2.34,
+      "peak": 0.02743100475872906,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_knee_joint",
+      "severity": "warning",
+      "start_s": 2.34,
+      "end_s": 2.44,
+      "peak_s": 2.4,
+      "peak": 0.035879992202974,
+      "threshold": 0.025,
+      "frames": 6
+    },
+    {
+      "check": "sole_proxy_sliding_m_s",
+      "subject": "right",
+      "severity": "warning",
+      "start_s": 2.34,
+      "end_s": 2.7800000000000002,
+      "peak_s": 2.64,
+      "peak": 0.46969320995015906,
+      "threshold": 0.08,
+      "frames": 23
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_shoulder_roll_joint",
+      "severity": "warning",
+      "start_s": 2.38,
+      "end_s": 2.54,
+      "peak_s": 2.46,
+      "peak": 0.03955877126427554,
+      "threshold": 0.025,
+      "frames": 9
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_hip_yaw_joint",
+      "severity": "warning",
+      "start_s": 2.44,
+      "end_s": 2.54,
+      "peak_s": 2.48,
+      "peak": 0.032308293581927716,
+      "threshold": 0.025,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_shoulder_pitch_joint",
+      "severity": "warning",
+      "start_s": 2.44,
+      "end_s": 2.62,
+      "peak_s": 2.54,
+      "peak": 0.045448073311715076,
+      "threshold": 0.025,
+      "frames": 10
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_elbow_joint",
+      "severity": "warning",
+      "start_s": 2.46,
+      "end_s": 2.5,
+      "peak_s": 2.48,
+      "peak": 0.027045539404783714,
+      "threshold": 0.025,
+      "frames": 3
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_ankle_pitch_joint",
+      "severity": "warning",
+      "start_s": 2.58,
+      "end_s": 2.7,
+      "peak_s": 2.64,
+      "peak": 0.03679869607803865,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_knee_joint",
+      "severity": "warning",
+      "start_s": 2.64,
+      "end_s": 2.68,
+      "peak_s": 2.66,
+      "peak": 0.026175673724104342,
+      "threshold": 0.025,
+      "frames": 3
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_knee_joint",
+      "severity": "warning",
+      "start_s": 2.66,
+      "end_s": 2.82,
+      "peak_s": 2.74,
+      "peak": 0.048093029146812905,
+      "threshold": 0.025,
+      "frames": 9
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_elbow_joint",
+      "severity": "warning",
+      "start_s": 2.68,
+      "end_s": 2.9,
+      "peak_s": 2.8000000000000003,
+      "peak": 0.04734815417353966,
+      "threshold": 0.025,
+      "frames": 12
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_shoulder_roll_joint",
+      "severity": "warning",
+      "start_s": 2.72,
+      "end_s": 2.8000000000000003,
+      "peak_s": 2.7600000000000002,
+      "peak": 0.02853493624900094,
+      "threshold": 0.025,
+      "frames": 5
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_hip_pitch_joint",
+      "severity": "warning",
+      "start_s": 2.72,
+      "end_s": 2.7800000000000002,
+      "peak_s": 2.74,
+      "peak": 0.027822259395830384,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_shoulder_pitch_joint",
+      "severity": "warning",
+      "start_s": 2.7800000000000002,
+      "end_s": 2.9,
+      "peak_s": 2.84,
+      "peak": 0.03160475805897234,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_elbow_joint",
+      "severity": "warning",
+      "start_s": 2.82,
+      "end_s": 3.02,
+      "peak_s": 2.96,
+      "peak": 0.04277191724916224,
+      "threshold": 0.025,
+      "frames": 11
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_wrist_roll_joint",
+      "severity": "warning",
+      "start_s": 2.82,
+      "end_s": 2.98,
+      "peak_s": 2.9,
+      "peak": 0.06437101730069256,
+      "threshold": 0.025,
+      "frames": 9
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_ankle_pitch_joint",
+      "severity": "warning",
+      "start_s": 2.82,
+      "end_s": 2.92,
+      "peak_s": 2.86,
+      "peak": 0.0353808022894353,
+      "threshold": 0.025,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_wrist_pitch_joint",
+      "severity": "warning",
+      "start_s": 2.84,
+      "end_s": 2.9,
+      "peak_s": 2.86,
+      "peak": 0.027609660100856984,
+      "threshold": 0.025,
+      "frames": 4
+    },
+    {
+      "check": "sole_proxy_sliding_m_s",
+      "subject": "left",
+      "severity": "warning",
+      "start_s": 2.84,
+      "end_s": 3.08,
+      "peak_s": 2.84,
+      "peak": 1.7445473895660681,
+      "threshold": 0.08,
+      "frames": 13
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_hip_pitch_joint",
+      "severity": "warning",
+      "start_s": 2.88,
+      "end_s": 2.88,
+      "peak_s": 2.88,
+      "peak": 0.02537418203688624,
+      "threshold": 0.025,
+      "frames": 1
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_ankle_pitch_joint",
+      "severity": "warning",
+      "start_s": 2.96,
+      "end_s": 3.06,
+      "peak_s": 3.0,
+      "peak": 0.04159773356505275,
+      "threshold": 0.025,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_knee_joint",
+      "severity": "warning",
+      "start_s": 2.96,
+      "end_s": 3.08,
+      "peak_s": 3.02,
+      "peak": 0.04403852008300069,
+      "threshold": 0.025,
+      "frames": 7
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_wrist_yaw_joint",
+      "severity": "warning",
+      "start_s": 3.02,
+      "end_s": 3.04,
+      "peak_s": 3.04,
+      "peak": 0.025406698552912776,
+      "threshold": 0.025,
+      "frames": 2
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "right_elbow_joint",
+      "severity": "warning",
+      "start_s": 3.02,
+      "end_s": 3.12,
+      "peak_s": 3.08,
+      "peak": 0.0390813948533425,
+      "threshold": 0.025,
+      "frames": 6
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_wrist_roll_joint",
+      "severity": "warning",
+      "start_s": 3.08,
+      "end_s": 3.12,
+      "peak_s": 3.12,
+      "peak": 0.036411393260146474,
+      "threshold": 0.025,
+      "frames": 3
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_hip_pitch_joint",
+      "severity": "warning",
+      "start_s": 3.1,
+      "end_s": 3.12,
+      "peak_s": 3.12,
+      "peak": 0.0387118052677613,
+      "threshold": 0.025,
+      "frames": 2
+    },
+    {
+      "check": "joint_high_frequency_rad",
+      "subject": "left_elbow_joint",
+      "severity": "warning",
+      "start_s": 3.12,
+      "end_s": 3.12,
+      "peak_s": 3.12,
+      "peak": 0.033571240007223,
+      "threshold": 0.025,
+      "frames": 1
+    },
+    {
+      "check": "sole_proxy_sliding_m_s",
+      "subject": "left",
+      "severity": "warning",
+      "start_s": 3.14,
+      "end_s": 3.16,
+      "peak_s": 3.16,
+      "peak": 0.215638594537219,
+      "threshold": 0.08,
+      "frames": 2
+    }
+  ],
+  "excluded_collision_body_pairs": [
+    [
+      "head_pitch_link",
+      "torso_link"
+    ],
+    [
+      "left_ankle_pitch_link",
+      "left_ankle_roll_link"
+    ],
+    [
+      "left_ankle_pitch_link",
+      "left_knee_link"
+    ],
+    [
+      "left_ankle_roll_link",
+      "left_ankle_roll_link"
+    ],
+    [
+      "left_ankle_roll_link",
+      "left_knee_link"
+    ],
+    [
+      "left_elbow_link",
+      "left_shoulder_yaw_link"
+    ],
+    [
+      "left_hip_pitch_link",
+      "left_hip_roll_link"
+    ],
+    [
+      "left_hip_pitch_link",
+      "pelvis"
+    ],
+    [
+      "left_hip_roll_link",
+      "left_hip_yaw_link"
+    ],
+    [
+      "left_hip_yaw_link",
+      "left_knee_link"
+    ],
+    [
+      "left_shoulder_pitch_link",
+      "left_shoulder_roll_link"
+    ],
+    [
+      "left_shoulder_pitch_link",
+      "torso_link"
+    ],
+    [
+      "left_shoulder_roll_link",
+      "left_shoulder_yaw_link"
+    ],
+    [
+      "left_wrist_pitch_link",
+      "left_wrist_roll_link"
+    ],
+    [
+      "pelvis",
+      "right_hip_pitch_link"
+    ],
+    [
+      "right_ankle_pitch_link",
+      "right_ankle_roll_link"
+    ],
+    [
+      "right_ankle_pitch_link",
+      "right_knee_link"
+    ],
+    [
+      "right_ankle_roll_link",
+      "right_ankle_roll_link"
+    ],
+    [
+      "right_ankle_roll_link",
+      "right_knee_link"
+    ],
+    [
+      "right_elbow_link",
+      "right_shoulder_yaw_link"
+    ],
+    [
+      "right_hip_pitch_link",
+      "right_hip_roll_link"
+    ],
+    [
+      "right_hip_roll_link",
+      "right_hip_yaw_link"
+    ],
+    [
+      "right_hip_yaw_link",
+      "right_knee_link"
+    ],
+    [
+      "right_shoulder_pitch_link",
+      "right_shoulder_roll_link"
+    ],
+    [
+      "right_shoulder_pitch_link",
+      "torso_link"
+    ],
+    [
+      "right_shoulder_roll_link",
+      "right_shoulder_yaw_link"
+    ],
+    [
+      "right_wrist_pitch_link",
+      "right_wrist_roll_link"
+    ]
+  ],
+  "contact_mode": "geometry heuristic",
+  "minimum_surface_clearance_m": 0.002000184929161768,
+  "peak_joint_speed_rad_s": {
+    "left_hip_pitch_joint": 5.377620458602905,
+    "left_hip_roll_joint": 2.219077944755554,
+    "left_hip_yaw_joint": 4.492039978504181,
+    "left_knee_joint": 3.4354835748672485,
+    "left_ankle_pitch_joint": 4.002215340733528,
+    "left_ankle_roll_joint": 1.234614007626078,
+    "right_hip_pitch_joint": 3.7778079509735107,
+    "right_hip_roll_joint": 1.3211823999881744,
+    "right_hip_yaw_joint": 3.593960404396057,
+    "right_knee_joint": 2.9428720474243164,
+    "right_ankle_pitch_joint": 3.828579932451248,
+    "right_ankle_roll_joint": 2.0894745364785194,
+    "waist_yaw_joint": 3.3427730202674866,
+    "waist_pitch_joint": 2.1374162286520004,
+    "waist_roll_joint": 1.9112952053546906,
+    "left_shoulder_pitch_joint": 5.9023648500442505,
+    "left_shoulder_roll_joint": 3.3579617738723755,
+    "left_shoulder_yaw_joint": 2.3482486605644226,
+    "left_elbow_joint": 3.358754515647888,
+    "left_wrist_yaw_joint": 2.157413959503174,
+    "left_wrist_pitch_joint": 1.4448512345552444,
+    "left_wrist_roll_joint": 3.2554294914007187,
+    "right_shoulder_pitch_joint": 4.766261577606201,
+    "right_shoulder_roll_joint": 3.4910261631011963,
+    "right_shoulder_yaw_joint": 1.9305646419525146,
+    "right_elbow_joint": 3.9960503578186035,
+    "right_wrist_yaw_joint": 3.3731609582901,
+    "right_wrist_pitch_joint": 1.6019560396671295,
+    "right_wrist_roll_joint": 2.705340087413788,
+    "head_yaw_joint": 1.4971312135457993,
+    "head_pitch_joint": 0.6527096033096313
+  },
+  "unchecked": [
+    "Dynamic feasibility, actuator torque and balance stability",
+    "Human/IK target reachability without original target residuals",
+    "Isaac USD collision hulls; native MuJoCo collision geometry only",
+    "Joint speed limits missing for: left_hip_pitch_joint, left_hip_roll_joint, left_hip_yaw_joint, left_knee_joint, left_ankle_pitch_joint, left_ankle_roll_joint, right_hip_pitch_joint, right_hip_roll_joint, right_hip_yaw_joint, right_knee_joint, right_ankle_pitch_joint, right_ankle_roll_joint, waist_yaw_joint, waist_pitch_joint, waist_roll_joint, left_shoulder_pitch_joint, left_shoulder_roll_joint, left_shoulder_yaw_joint, left_elbow_joint, left_wrist_yaw_joint, left_wrist_pitch_joint, left_wrist_roll_joint, right_shoulder_pitch_joint, right_shoulder_roll_joint, right_shoulder_yaw_joint, right_elbow_joint, right_wrist_yaw_joint, right_wrist_pitch_joint, right_wrist_roll_joint, head_yaw_joint, head_pitch_joint"
+  ],
+  "note": "pass means only these offline checks passed; warning spikes can be intentional motion"
+}

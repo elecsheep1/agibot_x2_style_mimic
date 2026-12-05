@@ -1,0 +1,33 @@
+[
+  {
+    "id": 8,
+    "segments": [
+      {
+        "side": 0,
+        "start": 1,
+        "end": 23
+      },
+      {
+        "side": 0,
+        "start": 34,
+        "end": 41
+      },
+      {
+        "side": 1,
+        "start": 168,
+        "end": 205
+      }
+    ],
+    "before": {
+      "support_speed_rms": 0.4100093998269429,
+      "max_support_travel_m": 0.113160885142702,
+      "max_joint_step": 0.13056501746177673
+    },
+    "after": {
+      "support_speed_rms": 0.057503636200834554,
+      "max_support_travel_m": 0.014328978464623783,
+      "max_joint_step": 0.1305094212293625
+    },
+    "hard_errors": []
+  }
+]

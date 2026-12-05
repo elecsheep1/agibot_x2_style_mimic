@@ -9,3 +9,6 @@ class LimitedJointPositionActionCfg(JointPositionActionCfg):
     )
 
     target_velocity_fraction: float = 0.5
+    # 单位：策略控制步。默认关闭，避免影响其他入口。
+    communication_delay_min_steps: int = 0
+    communication_delay_max_steps: int = 0

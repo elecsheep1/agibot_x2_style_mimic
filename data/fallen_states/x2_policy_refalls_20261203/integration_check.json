@@ -1,0 +1,16 @@
+{
+  "production_loader": "passed",
+  "sample_count": 1024,
+  "old_144_states_unchanged": true,
+  "train_holdout_family_disjoint": true,
+  "holdout_rejected_by_training_loader": true,
+  "gpu_smoke": {
+    "num_envs": 8,
+    "iterations": 2,
+    "forced_dynamic_birth_probability": 1.0,
+    "exit_code": 0
+  },
+  "configured_dynamic_birth_probability": 0.01,
+  "rewards_changed": false,
+  "goal_thresholds_changed": false
+}

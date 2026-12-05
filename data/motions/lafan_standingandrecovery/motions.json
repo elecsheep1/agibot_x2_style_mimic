@@ -1,0 +1,64 @@
+{
+  "motions": [
+    {
+      "file": "x2_clip01_pushAndStumble1_subject2_standing_01_umr_50hz.npz",
+      "mode": "standing",
+      "weight": 1.0,
+      "review_id": 1
+    },
+    {
+      "file": "x2_clip02_pushAndStumble1_subject2_standing_02_umr_50hz.npz",
+      "mode": "standing",
+      "weight": 1.0,
+      "review_id": 2
+    },
+    {
+      "file": "x2_clip08_pushAndFall1_subject1_recovery_01_umr_50hz.npz",
+      "mode": "recovery",
+      "weight": 1.0,
+      "review_id": 8
+    },
+    {
+      "file": "x2_clip11_pushAndFall1_subject1_recovery_04_umr_50hz.npz",
+      "mode": "recovery",
+      "weight": 1.0,
+      "review_id": 11
+    },
+    {
+      "file": "x2_clip12_pushAndFall1_subject1_recovery_05_umr_50hz.npz",
+      "mode": "recovery",
+      "weight": 1.0,
+      "review_id": 12
+    },
+    {
+      "file": "x2_clip27_pushAndStumble1_subject3_standing_backward_27_umr_50hz.npz",
+      "mode": "standing",
+      "weight": 1.0,
+      "review_id": 27
+    },
+    {
+      "file": "x2_clip33_pushAndStumble1_subject2_standing_user_33_umr_50hz.npz",
+      "mode": "standing",
+      "weight": 1.0,
+      "review_id": 33
+    },
+    {
+      "file": "x2_clip34_pushAndStumble1_subject2_standing_user_34_umr_50hz.npz",
+      "mode": "standing",
+      "weight": 1.0,
+      "review_id": 34
+    },
+    {
+      "file": "x2_clip35_pushAndStumble1_subject2_standing_user_35_umr_50hz.npz",
+      "mode": "standing",
+      "weight": 1.0,
+      "review_id": 35
+    },
+    {
+      "file": "x2_clip36_pushAndStumble1_subject2_standing_user_36_umr_50hz.npz",
+      "mode": "standing",
+      "weight": 1.0,
+      "review_id": 36
+    }
+  ]
+}

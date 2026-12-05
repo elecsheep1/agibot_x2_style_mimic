@@ -1,0 +1,773 @@
+{
+  "summary": {
+    "id": 8,
+    "contact_frames": [
+      48,
+      56
+    ],
+    "max_joint_change": 0.45,
+    "root_height_change": 0.07999999999999996
+  },
+  "frames": [
+    {
+      "frame": 1,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.09755586835845398
+    },
+    {
+      "frame": 2,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.022276512380958607
+    },
+    {
+      "frame": 3,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.021472800278546405
+    },
+    {
+      "frame": 4,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.021361005638676656
+    },
+    {
+      "frame": 5,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.021351773719206373
+    },
+    {
+      "frame": 6,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.021504208067316233
+    },
+    {
+      "frame": 7,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.021846831035460965
+    },
+    {
+      "frame": 8,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.02231381657108019
+    },
+    {
+      "frame": 9,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.022727103061922493
+    },
+    {
+      "frame": 10,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.022939331305934847
+    },
+    {
+      "frame": 11,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.022931241575045835
+    },
+    {
+      "frame": 12,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.02279509123210126
+    },
+    {
+      "frame": 13,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.02265794337801592
+    },
+    {
+      "frame": 14,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.022737473028464537
+    },
+    {
+      "frame": 15,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.02342609258967956
+    },
+    {
+      "frame": 16,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.02542856990336296
+    },
+    {
+      "frame": 17,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.029968033572616765
+    },
+    {
+      "frame": 18,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.03899199607189899
+    },
+    {
+      "frame": 19,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.05537867030517917
+    },
+    {
+      "frame": 20,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.0830509276914629
+    },
+    {
+      "frame": 21,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.12608120339002016
+    },
+    {
+      "frame": 22,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 0.20083381888524515
+    },
+    {
+      "frame": 33,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 8.501740137511021
+    },
+    {
+      "frame": 34,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 3.772128525696714
+    },
+    {
+      "frame": 35,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 4.313336067779141
+    },
+    {
+      "frame": 36,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 5.475053487343644
+    },
+    {
+      "frame": 37,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 7.235910144571305
+    },
+    {
+      "frame": 38,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 9.460190823539302
+    },
+    {
+      "frame": 39,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 11.886435950541266
+    },
+    {
+      "frame": 40,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 14.113188242435465
+    },
+    {
+      "frame": 41,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 16.723080888216153
+    },
+    {
+      "frame": 43,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 426.34995700730656
+    },
+    {
+      "frame": 44,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 419.98477288494854
+    },
+    {
+      "frame": 45,
+      "contact": [
+        true,
+        true
+      ],
+      "cost": 486.41196150673306
+    },
+    {
+      "frame": 46,
+      "contact": [
+        true,
+        true
+      ],
+      "cost": 513.479898850238
+    },
+    {
+      "frame": 47,
+      "contact": [
+        true,
+        true
+      ],
+      "cost": 551.2252881621033
+    },
+    {
+      "frame": 48,
+      "contact": [
+        true,
+        true
+      ],
+      "cost": 589.7664842476288
+    },
+    {
+      "frame": 49,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 77.67252476497663
+    },
+    {
+      "frame": 53,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 549.870541549113
+    },
+    {
+      "frame": 54,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 557.323523566653
+    },
+    {
+      "frame": 55,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 578.6526140580977
+    },
+    {
+      "frame": 56,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 598.9364003405195
+    },
+    {
+      "frame": 57,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 613.301659429234
+    },
+    {
+      "frame": 58,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 619.4141941827519
+    },
+    {
+      "frame": 59,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 616.9812441933472
+    },
+    {
+      "frame": 60,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 608.1307855489652
+    },
+    {
+      "frame": 61,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 593.5372865050448
+    },
+    {
+      "frame": 62,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 569.9157698376482
+    },
+    {
+      "frame": 63,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 535.5089016451473
+    },
+    {
+      "frame": 64,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 492.08906990360543
+    },
+    {
+      "frame": 82,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 209.94630167995373
+    },
+    {
+      "frame": 83,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 209.9632275407946
+    },
+    {
+      "frame": 84,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 214.15590587372537
+    },
+    {
+      "frame": 85,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 219.73807007295198
+    },
+    {
+      "frame": 86,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 242.69527074635096
+    },
+    {
+      "frame": 87,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 265.96342173099987
+    },
+    {
+      "frame": 88,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 289.2944728048773
+    },
+    {
+      "frame": 89,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 312.81293621611223
+    },
+    {
+      "frame": 90,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 336.5766872431644
+    },
+    {
+      "frame": 91,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 360.3778688820237
+    },
+    {
+      "frame": 92,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 383.6716306769229
+    },
+    {
+      "frame": 93,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 405.86783990528943
+    },
+    {
+      "frame": 94,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 426.524283937704
+    },
+    {
+      "frame": 95,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 445.25100818492285
+    },
+    {
+      "frame": 96,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 461.6659552515845
+    },
+    {
+      "frame": 97,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 475.4106141798853
+    },
+    {
+      "frame": 98,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 486.34425370231565
+    },
+    {
+      "frame": 99,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 494.8407462572302
+    },
+    {
+      "frame": 100,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 501.50577122453126
+    },
+    {
+      "frame": 101,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 506.94814224657125
+    },
+    {
+      "frame": 102,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 511.52077282595195
+    },
+    {
+      "frame": 103,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 515.7503239988936
+    },
+    {
+      "frame": 104,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 520.5571634910729
+    },
+    {
+      "frame": 105,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 527.0272784717561
+    },
+    {
+      "frame": 106,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 535.7073522229515
+    },
+    {
+      "frame": 178,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 161.90913710575856
+    },
+    {
+      "frame": 179,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 115.37960047843126
+    },
+    {
+      "frame": 180,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 97.86565259901525
+    },
+    {
+      "frame": 181,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 82.55513889840663
+    },
+    {
+      "frame": 182,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 68.79948726850652
+    },
+    {
+      "frame": 183,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 55.89752205958922
+    },
+    {
+      "frame": 184,
+      "contact": [
+        true,
+        false
+      ],
+      "cost": 43.73304881162727
+    },
+    {
+      "frame": 193,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 5.3842100510959146
+    },
+    {
+      "frame": 194,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 2.979685888894437
+    },
+    {
+      "frame": 195,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 1.9686657797596279
+    },
+    {
+      "frame": 196,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 1.35953057472301
+    },
+    {
+      "frame": 197,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 0.999152519642679
+    },
+    {
+      "frame": 198,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 0.8037691747078304
+    },
+    {
+      "frame": 199,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 0.7213602941759942
+    },
+    {
+      "frame": 200,
+      "contact": [
+        false,
+        true
+      ],
+      "cost": 0.7176669141380295
+    },
+    {
+      "frame": 201,
+      "contact": [
+        true,
+        true
+      ],
+      "cost": 9.851696046051948
+    },
+    {
+      "frame": 202,
+      "contact": [
+        true,
+        true
+      ],
+      "cost": 3.1549328908350125
+    },
+    {
+      "frame": 203,
+      "contact": [
+        true,
+        true
+      ],
+      "cost": 2.3687182309415515
+    },
+    {
+      "frame": 204,
+      "contact": [
+        true,
+        true
+      ],
+      "cost": 2.0389150974336614
+    },
+    {
+      "frame": 205,
+      "contact": [
+        true,
+        true
+      ],
+      "cost": 1.6770944257145026
+    }
+  ]
+}

@@ -31,7 +31,7 @@ class MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "task_reward_weights": (5.0, 10.0),
 
         # 在风格课程权重基础上，分别调整两阶段强度。
-        "style_reward_mode_scales": (1.0, 1.0),
+        "style_reward_mode_scales": (1.0, 0.8),
         "style_reward_mapping": "softplus",
         # 动态课程关闭时使用；启用后实际权重由课程维护。
         "style_reward_weight": 40.0,
@@ -48,12 +48,6 @@ class MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
             "raise_stable_rate": 0.75,
             "lower_success_rate": 0.60,
             "lower_stable_rate": 0.55,
-        },
-
-        "reference_phase": {
-            "height": 0.58,
-            "root_tilt_deg": 25.0,
-            "torso_tilt_deg": 25.0,
         },
 
         "learning_rate": 5e-5,

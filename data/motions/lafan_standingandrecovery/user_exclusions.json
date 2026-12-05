@@ -1,0 +1,7 @@
+{
+  "excluded_review_ids": [
+    10
+  ],
+  "reason": "user rejected after retarget preview",
+  "files_preserved_for_provenance": true
+}

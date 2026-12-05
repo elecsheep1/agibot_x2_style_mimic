@@ -1,0 +1,17 @@
+{
+  "status": "rejected_for_temporal_discontinuities",
+  "repaired": [
+    1,
+    8,
+    10,
+    11,
+    12,
+    27,
+    33
+  ],
+  "originals_preserved": true,
+  "training_manifest_changed": false,
+  "failed_experiments": "../support_twist_v2",
+  "right_arm_low_support_preserved": true,
+  "replacement": "../support_twist_v4/motions.json"
+}

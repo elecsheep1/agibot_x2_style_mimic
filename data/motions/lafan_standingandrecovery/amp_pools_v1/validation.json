@@ -1,0 +1,235 @@
+{
+  "status": "schema_and_production_amp_cpu_checked_not_dynamics_validated",
+  "summary": {
+    "recovery": {
+      "clips": 19,
+      "windows": 4030,
+      "original_probability": 0.75,
+      "new_probability": 0.25
+    },
+    "standing": {
+      "clips": 8,
+      "windows": 1242,
+      "original_probability": 0.75,
+      "new_probability": 0.25
+    }
+  },
+  "files": [
+    {
+      "file": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_16_umr_v1_50hz.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.075,
+      "frames": 312,
+      "windows": 308
+    },
+    {
+      "file": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_17_umr_v1_50hz.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.075,
+      "frames": 478,
+      "windows": 474
+    },
+    {
+      "file": "data/motions/prone_getup2/x2_lafan_subject2_prone_getup_umr_50hz.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.075,
+      "frames": 340,
+      "windows": 336
+    },
+    {
+      "file": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_lafan_subject2_supine_roll_getup_umr_50hz.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.075,
+      "frames": 250,
+      "windows": 246
+    },
+    {
+      "file": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_16_umr_v1_50hz_mirror.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.075,
+      "frames": 312,
+      "windows": 308
+    },
+    {
+      "file": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_17_umr_v1_50hz_mirror.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.075,
+      "frames": 478,
+      "windows": 474
+    },
+    {
+      "file": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.075,
+      "frames": 304,
+      "windows": 300
+    },
+    {
+      "file": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.075,
+      "frames": 250,
+      "windows": 246
+    },
+    {
+      "file": "data/motions/prone_getup2/x2_lafan_subject4_getup_742_776_umr_50hz.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.01875,
+      "frames": 85,
+      "windows": 81
+    },
+    {
+      "file": "data/motions/prone_getup2/x2_lafan_subject4_getup_1506_1554_umr_50hz.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.01875,
+      "frames": 121,
+      "windows": 117
+    },
+    {
+      "file": "data/motions/prone_getup2/x2_lafan_subject4_getup_2050_2086_umr_50hz.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.01875,
+      "frames": 91,
+      "windows": 87
+    },
+    {
+      "file": "data/motions/prone_getup2/x2_lafan_subject3_getup_3287_3392_umr_50hz.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.01875,
+      "frames": 176,
+      "windows": 172
+    },
+    {
+      "file": "data/motions/prone_getup2/x2_lafan_subject4_getup_742_776_umr_50hz_mirror.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.01875,
+      "frames": 85,
+      "windows": 81
+    },
+    {
+      "file": "data/motions/prone_getup2/x2_lafan_subject4_getup_1506_1554_umr_50hz_mirror.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.01875,
+      "frames": 121,
+      "windows": 117
+    },
+    {
+      "file": "data/motions/prone_getup2/x2_lafan_subject4_getup_2050_2086_umr_50hz_mirror.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.01875,
+      "frames": 91,
+      "windows": 87
+    },
+    {
+      "file": "data/motions/prone_getup2/x2_lafan_subject3_getup_3287_3392_umr_50hz_mirror_repaired.npz",
+      "mode": "recovery",
+      "group": "original",
+      "weight": 0.01875,
+      "frames": 176,
+      "windows": 172
+    },
+    {
+      "file": "data/motions/bml_locomotion_umr_x2_v1/standing_50hz/repaired/x2_bml_standing_1_flat_50hz.npz",
+      "mode": "standing",
+      "group": "original",
+      "weight": 0.75,
+      "frames": 149,
+      "windows": 145
+    },
+    {
+      "file": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip01_pushAndStumble1_subject2_standing_01_umr_50hz.npz",
+      "mode": "standing",
+      "group": "new_lafan",
+      "weight": 0.03571428571428571,
+      "frames": 94,
+      "windows": 90
+    },
+    {
+      "file": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip02_pushAndStumble1_subject2_standing_02_umr_50hz.npz",
+      "mode": "standing",
+      "group": "new_lafan",
+      "weight": 0.03571428571428571,
+      "frames": 107,
+      "windows": 103
+    },
+    {
+      "file": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip08_pushAndFall1_subject1_recovery_01_umr_50hz.npz",
+      "mode": "recovery",
+      "group": "new_lafan",
+      "weight": 0.08333333333333333,
+      "frames": 177,
+      "windows": 173
+    },
+    {
+      "file": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip11_pushAndFall1_subject1_recovery_04_umr_50hz.npz",
+      "mode": "recovery",
+      "group": "new_lafan",
+      "weight": 0.08333333333333333,
+      "frames": 129,
+      "windows": 125
+    },
+    {
+      "file": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip12_pushAndFall1_subject1_recovery_05_umr_50hz.npz",
+      "mode": "recovery",
+      "group": "new_lafan",
+      "weight": 0.08333333333333333,
+      "frames": 130,
+      "windows": 126
+    },
+    {
+      "file": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip27_pushAndStumble1_subject3_standing_backward_27_umr_50hz.npz",
+      "mode": "standing",
+      "group": "new_lafan",
+      "weight": 0.03571428571428571,
+      "frames": 72,
+      "windows": 68
+    },
+    {
+      "file": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip33_pushAndStumble1_subject2_standing_user_33_umr_50hz.npz",
+      "mode": "standing",
+      "group": "new_lafan",
+      "weight": 0.03571428571428571,
+      "frames": 69,
+      "windows": 65
+    },
+    {
+      "file": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip34_pushAndStumble1_subject2_standing_user_34_umr_50hz.npz",
+      "mode": "standing",
+      "group": "new_lafan",
+      "weight": 0.03571428571428571,
+      "frames": 576,
+      "windows": 572
+    },
+    {
+      "file": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip35_pushAndStumble1_subject2_standing_user_35_umr_50hz.npz",
+      "mode": "standing",
+      "group": "new_lafan",
+      "weight": 0.03571428571428571,
+      "frames": 121,
+      "windows": 117
+    },
+    {
+      "file": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip36_pushAndStumble1_subject2_standing_user_36_umr_50hz.npz",
+      "mode": "standing",
+      "group": "new_lafan",
+      "weight": 0.03571428571428571,
+      "frames": 86,
+      "windows": 82
+    }
+  ]
+}

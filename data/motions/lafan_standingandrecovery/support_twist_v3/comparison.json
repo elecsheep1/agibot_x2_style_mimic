@@ -1,0 +1,51 @@
+[
+  {
+    "review_id": 1,
+    "support_foot_tilt_mean_before_after_deg": [
+      6.9995744597172544,
+      0.07350523630408279
+    ]
+  },
+  {
+    "review_id": 8,
+    "support_foot_tilt_mean_before_after_deg": [
+      23.494915129253247,
+      5.0730531144373785
+    ]
+  },
+  {
+    "review_id": 10,
+    "support_foot_tilt_mean_before_after_deg": [
+      9.856691612112272,
+      0.24443578374474464
+    ]
+  },
+  {
+    "review_id": 11,
+    "support_foot_tilt_mean_before_after_deg": [
+      13.462512417444618,
+      0.038502964129608325
+    ]
+  },
+  {
+    "review_id": 12,
+    "support_foot_tilt_mean_before_after_deg": [
+      6.385568562567318,
+      0.01986972897710438
+    ]
+  },
+  {
+    "review_id": 27,
+    "support_foot_tilt_mean_before_after_deg": [
+      4.994495079835272,
+      0.021048821812430826
+    ]
+  },
+  {
+    "review_id": 33,
+    "support_foot_tilt_mean_before_after_deg": [
+      3.755824049722082,
+      0.034750016238589115
+    ]
+  }
+]

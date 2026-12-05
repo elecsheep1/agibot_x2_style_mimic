@@ -1,0 +1,22 @@
+{
+  "backup": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/lafan_push_preview/review_backup_20261204_round2",
+  "removed": [
+    3
+  ],
+  "trimmed": {
+    "13": {
+      "previous_frames": 151,
+      "new_frames": 145
+    }
+  },
+  "remaining_ids": [
+    1,
+    2,
+    7,
+    8,
+    10,
+    11,
+    12,
+    13
+  ]
+}

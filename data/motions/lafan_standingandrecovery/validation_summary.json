@@ -1,0 +1,72 @@
+{
+  "complete": true,
+  "count": 11,
+  "by_mode": {
+    "standing": 7,
+    "recovery": 4
+  },
+  "fps": 50,
+  "hard_errors": 0,
+  "all_files_have_review_warnings": true,
+  "all_numeric_fields_finite": true,
+  "pickle_free": true,
+  "training_manifest_modified": false,
+  "dynamic_acceptance": false,
+  "files": [
+    {
+      "file": "x2_clip01_pushAndStumble1_subject2_standing_01_umr_50hz.npz",
+      "review_id": 1,
+      "sha256": "7d05917d4d82480889e0b35aa06c18f630e1a43cfcece10c728f118e4e8e14da"
+    },
+    {
+      "file": "x2_clip02_pushAndStumble1_subject2_standing_02_umr_50hz.npz",
+      "review_id": 2,
+      "sha256": "6001d6d9d890b37df51df3e7fbdbe49f0ee019e97bd215f2881a45544b8b2bbf"
+    },
+    {
+      "file": "x2_clip08_pushAndFall1_subject1_recovery_01_umr_50hz.npz",
+      "review_id": 8,
+      "sha256": "4d50989e5814130f4b2980bdf70b24801064e443bafc76b4e06a989a2e914280"
+    },
+    {
+      "file": "x2_clip10_pushAndFall1_subject1_recovery_03_umr_50hz.npz",
+      "review_id": 10,
+      "sha256": "88b2cf89a068585c437176a9611cae155e9f8b327d66243f7606160793772ac3"
+    },
+    {
+      "file": "x2_clip11_pushAndFall1_subject1_recovery_04_umr_50hz.npz",
+      "review_id": 11,
+      "sha256": "bee150ca380833d36db94b434f2c0c5b72779731e63a4f2a11c2d90ba282be1d"
+    },
+    {
+      "file": "x2_clip12_pushAndFall1_subject1_recovery_05_umr_50hz.npz",
+      "review_id": 12,
+      "sha256": "9f44819a97142a83bc4d72907482883d0ae9830c208b0622aa6a091fff32475c"
+    },
+    {
+      "file": "x2_clip27_pushAndStumble1_subject3_standing_backward_27_umr_50hz.npz",
+      "review_id": 27,
+      "sha256": "ac4ac5ee42cf91867d971c00363f1011df457fa235c8f1fcb4d19b2cc6e12ca1"
+    },
+    {
+      "file": "x2_clip33_pushAndStumble1_subject2_standing_user_33_umr_50hz.npz",
+      "review_id": 33,
+      "sha256": "814524af4c351dc2ef2849f4929887e457d54a6cda384928f6b7de922d7d44ac"
+    },
+    {
+      "file": "x2_clip34_pushAndStumble1_subject2_standing_user_34_umr_50hz.npz",
+      "review_id": 34,
+      "sha256": "0cea888cf7482a6c54392a481995f241ea16795e66135817d67737c3327cff13"
+    },
+    {
+      "file": "x2_clip35_pushAndStumble1_subject2_standing_user_35_umr_50hz.npz",
+      "review_id": 35,
+      "sha256": "caf1eb6ee9fc4de1c8fc64c83dfeccab0042918faff3277a80e6cd3fb18caddf"
+    },
+    {
+      "file": "x2_clip36_pushAndStumble1_subject2_standing_user_36_umr_50hz.npz",
+      "review_id": 36,
+      "sha256": "67f98c773d2a7640d947319aae2fdfafd31216115bee448b3e1706904444a822"
+    }
+  ]
+}

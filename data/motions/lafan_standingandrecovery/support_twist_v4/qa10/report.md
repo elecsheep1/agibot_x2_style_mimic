@@ -1,0 +1,110 @@
+# X2 retarget 离线质量检查
+
+error 为硬约束/数据错误；warning 为待复查线索。通过不代表动力学可执行。
+
+## x2_clip10_pushAndFall1_subject1_recovery_03_umr_50hz.npz: review
+
+输入：`/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_standingandrecovery/support_twist_v4/x2_clip10_pushAndFall1_subject1_recovery_03_umr_50hz.npz`
+
+|级别|检查|部位|时段 s|峰值时刻 s|峰值 / 阈值|
+|---|---|---|---|---|---|
+|warning|sole_proxy_sliding_m_s|right|0.120–0.160|0.140|0.089024 / 0.08|
+|warning|sole_proxy_sliding_m_s|left|0.160–0.180|0.160|0.085871 / 0.08|
+|warning|joint_high_frequency_rad|waist_yaw_joint|0.200–0.260|0.240|0.02662 / 0.025|
+|warning|joint_high_frequency_rad|left_shoulder_yaw_joint|0.220–0.280|0.240|0.027191 / 0.025|
+|warning|sole_proxy_sliding_m_s|right|0.260–0.440|0.440|0.48132 / 0.08|
+|warning|joint_high_frequency_rad|right_hip_yaw_joint|0.280–0.420|0.360|0.05413 / 0.025|
+|warning|joint_high_frequency_rad|right_knee_joint|0.280–0.380|0.340|0.037859 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_pitch_joint|0.300–0.380|0.340|0.029753 / 0.025|
+|warning|sole_proxy_sliding_m_s|left|0.300–0.640|0.560|0.66439 / 0.08|
+|warning|joint_high_frequency_rad|left_knee_joint|0.320–0.400|0.360|0.03267 / 0.025|
+|warning|joint_high_frequency_rad|right_elbow_joint|0.340–0.420|0.380|0.0289 / 0.025|
+|warning|joint_high_frequency_rad|right_shoulder_pitch_joint|0.340–0.420|0.380|0.028458 / 0.025|
+|warning|joint_high_frequency_rad|head_pitch_joint|0.380–0.420|0.400|0.027662 / 0.025|
+|warning|joint_high_frequency_rad|left_shoulder_pitch_joint|0.380–0.580|0.480|0.054053 / 0.025|
+|warning|joint_high_frequency_rad|waist_yaw_joint|0.400–0.660|0.540|0.064546 / 0.025|
+|warning|joint_high_frequency_rad|waist_pitch_joint|0.440–0.540|0.480|0.032746 / 0.025|
+|warning|joint_high_frequency_rad|left_ankle_roll_joint|0.480–0.500|0.500|0.026083 / 0.025|
+|warning|joint_high_frequency_rad|left_elbow_joint|0.480–0.520|0.500|0.026331 / 0.025|
+|warning|joint_high_frequency_rad|right_ankle_pitch_joint|0.520–0.760|0.600|0.032047 / 0.025|
+|warning|joint_high_frequency_rad|right_hip_yaw_joint|0.520–0.680|0.580|0.049695 / 0.025|
+|warning|joint_high_frequency_rad|left_shoulder_roll_joint|0.540–0.700|0.620|0.046106 / 0.025|
+|warning|joint_high_frequency_rad|right_hip_pitch_joint|0.560–0.720|0.640|0.046467 / 0.025|
+|warning|joint_high_frequency_rad|right_shoulder_roll_joint|0.580–0.760|0.680|0.038226 / 0.025|
+|warning|joint_high_frequency_rad|left_ankle_roll_joint|0.660–0.760|0.700|0.032812 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_roll_joint|0.660–0.720|0.700|0.02892 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_yaw_joint|0.660–0.700|0.680|0.027594 / 0.025|
+|warning|body_acceleration_m_s2|right_ankle_pitch_link|0.680–0.820|0.780|38.469 / 35|
+|warning|body_acceleration_m_s2|right_ankle_roll_link|0.680–0.820|0.780|38.404 / 35|
+|warning|body_acceleration_m_s2|right_toe_link|0.680–0.820|0.780|38.404 / 35|
+|warning|joint_high_frequency_rad|left_elbow_joint|0.700–0.780|0.740|0.034081 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_pitch_joint|0.700–0.880|0.800|0.063104 / 0.025|
+|warning|joint_high_frequency_rad|waist_yaw_joint|0.780–1.000|0.900|0.062731 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_roll_joint|0.880–0.920|0.900|0.027211 / 0.025|
+|warning|joint_high_frequency_rad|right_elbow_joint|0.880–0.980|0.940|0.033996 / 0.025|
+|warning|joint_high_frequency_rad|left_elbow_joint|0.900–1.020|0.960|0.045589 / 0.025|
+|warning|joint_high_frequency_rad|right_shoulder_roll_joint|0.900–1.020|0.960|0.043151 / 0.025|
+|warning|sole_proxy_sliding_m_s|right|0.900–1.060|0.900|0.75149 / 0.08|
+|warning|joint_high_frequency_rad|left_hip_yaw_joint|0.920–0.940|0.920|0.026373 / 0.025|
+|warning|joint_high_frequency_rad|right_ankle_pitch_joint|0.920–1.120|1.000|0.059288 / 0.025|
+|warning|joint_high_frequency_rad|right_hip_pitch_joint|0.940–1.160|1.040|0.050838 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_pitch_joint|1.000–1.120|1.060|0.03228 / 0.025|
+|warning|joint_high_frequency_rad|left_shoulder_pitch_joint|1.000–1.180|1.080|0.049138 / 0.025|
+|warning|joint_high_frequency_rad|right_knee_joint|1.100–1.260|1.160|0.043641 / 0.025|
+|warning|joint_high_frequency_rad|right_elbow_joint|1.120–1.220|1.160|0.036212 / 0.025|
+|warning|joint_high_frequency_rad|right_shoulder_roll_joint|1.120–1.220|1.160|0.035857 / 0.025|
+|warning|joint_high_frequency_rad|left_elbow_joint|1.140–1.260|1.180|0.036397 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_yaw_joint|1.180–1.220|1.200|0.027137 / 0.025|
+|warning|joint_high_frequency_rad|right_shoulder_pitch_joint|1.320–1.420|1.380|0.031239 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_roll_joint|1.340–1.500|1.420|0.040851 / 0.025|
+|warning|joint_high_frequency_rad|right_ankle_pitch_joint|1.340–1.380|1.360|0.025758 / 0.025|
+|warning|joint_high_frequency_rad|right_hip_yaw_joint|1.400–1.520|1.480|0.032089 / 0.025|
+|warning|joint_high_frequency_rad|left_elbow_joint|1.500–1.640|1.580|0.041365 / 0.025|
+|warning|joint_high_frequency_rad|left_shoulder_yaw_joint|1.520–1.600|1.560|0.029124 / 0.025|
+|warning|joint_high_frequency_rad|left_shoulder_pitch_joint|1.620–1.720|1.680|0.033035 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_roll_joint|1.640–1.760|1.700|0.037107 / 0.025|
+|warning|joint_high_frequency_rad|waist_yaw_joint|1.680–1.760|1.720|0.029362 / 0.025|
+|warning|joint_high_frequency_rad|left_elbow_joint|1.740–2.040|1.840|0.061671 / 0.025|
+|warning|joint_high_frequency_rad|left_wrist_yaw_joint|1.740–1.840|1.800|0.033813 / 0.025|
+|warning|joint_high_frequency_rad|left_wrist_roll_joint|1.840–1.860|1.860|0.025697 / 0.025|
+|warning|joint_high_frequency_rad|left_shoulder_pitch_joint|1.940–2.140|2.060|0.048506 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_yaw_joint|1.980–2.100|2.040|0.037103 / 0.025|
+|warning|joint_high_frequency_rad|left_knee_joint|2.000–2.120|2.080|0.042812 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_pitch_joint|2.060–2.180|2.120|0.03708 / 0.025|
+|warning|joint_high_frequency_rad|left_shoulder_roll_joint|2.100–2.100|2.100|0.025038 / 0.025|
+|warning|joint_high_frequency_rad|left_elbow_joint|2.180–2.380|2.260|0.049423 / 0.025|
+|warning|sole_proxy_sliding_m_s|left|2.200–2.480|2.200|1.3229 / 0.08|
+|warning|joint_high_frequency_rad|left_shoulder_pitch_joint|2.260–2.400|2.320|0.038496 / 0.025|
+|warning|joint_high_frequency_rad|right_wrist_yaw_joint|2.400–2.440|2.420|0.026663 / 0.025|
+|warning|joint_high_frequency_rad|right_shoulder_pitch_joint|2.500–2.620|2.560|0.035867 / 0.025|
+|warning|joint_high_frequency_rad|right_wrist_roll_joint|2.500–2.580|2.540|0.033982 / 0.025|
+|warning|joint_high_frequency_rad|right_shoulder_roll_joint|2.520–2.720|2.580|0.039441 / 0.025|
+|warning|sole_proxy_sliding_m_s|left|2.560–3.080|2.640|0.16882 / 0.08|
+|warning|joint_high_frequency_rad|right_shoulder_yaw_joint|2.580–2.760|2.640|0.034271 / 0.025|
+|warning|joint_high_frequency_rad|right_wrist_yaw_joint|2.600–2.640|2.620|0.030252 / 0.025|
+|warning|joint_high_frequency_rad|right_wrist_roll_joint|2.700–2.800|2.760|0.034165 / 0.025|
+|warning|joint_high_frequency_rad|right_ankle_pitch_joint|2.720–2.780|2.760|0.027787 / 0.025|
+|warning|joint_high_frequency_rad|right_elbow_joint|2.800–2.960|2.880|0.041566 / 0.025|
+|warning|joint_high_frequency_rad|right_hip_pitch_joint|2.840–2.920|2.880|0.029996 / 0.025|
+|warning|sole_proxy_sliding_m_s|right|2.900–3.000|2.900|0.92975 / 0.08|
+|warning|joint_high_frequency_rad|left_hip_yaw_joint|2.940–3.100|3.040|0.062301 / 0.025|
+|warning|joint_high_frequency_rad|right_hip_yaw_joint|2.960–3.100|3.020|0.042568 / 0.025|
+|warning|joint_high_frequency_rad|right_ankle_pitch_joint|3.000–3.060|3.020|0.028534 / 0.025|
+|warning|joint_high_frequency_rad|right_shoulder_yaw_joint|3.020–3.260|3.180|0.041081 / 0.025|
+|warning|joint_high_frequency_rad|right_shoulder_roll_joint|3.040–3.180|3.100|0.034077 / 0.025|
+|warning|sole_proxy_sliding_m_s|right|3.060–3.120|3.120|0.40076 / 0.08|
+|warning|joint_high_frequency_rad|right_knee_joint|3.100–3.220|3.160|0.035811 / 0.025|
+|warning|joint_high_frequency_rad|right_elbow_joint|3.120–3.200|3.160|0.027112 / 0.025|
+|warning|joint_high_frequency_rad|right_hip_pitch_joint|3.120–3.200|3.160|0.029558 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_yaw_joint|3.160–3.360|3.260|0.1196 / 0.025|
+|warning|joint_high_frequency_rad|waist_yaw_joint|3.160–3.180|3.180|0.025636 / 0.025|
+|warning|sole_proxy_sliding_m_s|left|3.160–3.600|3.260|0.58583 / 0.08|
+|warning|joint_high_frequency_rad|left_elbow_joint|3.400–3.500|3.440|0.038846 / 0.025|
+|warning|joint_high_frequency_rad|right_shoulder_yaw_joint|3.400–3.500|3.440|0.03445 / 0.025|
+|warning|joint_high_frequency_rad|left_hip_yaw_joint|3.440–3.560|3.500|0.057026 / 0.025|
+|warning|joint_high_frequency_rad|left_wrist_roll_joint|3.440–3.500|3.460|0.031958 / 0.025|
+|warning|joint_high_frequency_rad|right_wrist_roll_joint|3.440–3.460|3.440|0.026881 / 0.025|
+|warning|joint_high_frequency_rad|right_wrist_yaw_joint|3.460–3.500|3.480|0.027231 / 0.025|
+|warning|sole_proxy_sliding_m_s|right|3.500–3.580|3.500|0.43934 / 0.08|
+
+未验证：Dynamic feasibility, actuator torque and balance stability；Human/IK target reachability without original target residuals；Isaac USD collision hulls; native MuJoCo collision geometry only；Joint speed limits missing for: left_hip_pitch_joint, left_hip_roll_joint, left_hip_yaw_joint, left_knee_joint, left_ankle_pitch_joint, left_ankle_roll_joint, right_hip_pitch_joint, right_hip_roll_joint, right_hip_yaw_joint, right_knee_joint, right_ankle_pitch_joint, right_ankle_roll_joint, waist_yaw_joint, waist_pitch_joint, waist_roll_joint, left_shoulder_pitch_joint, left_shoulder_roll_joint, left_shoulder_yaw_joint, left_elbow_joint, left_wrist_yaw_joint, left_wrist_pitch_joint, left_wrist_roll_joint, right_shoulder_pitch_joint, right_shoulder_roll_joint, right_shoulder_yaw_joint, right_elbow_joint, right_wrist_yaw_joint, right_wrist_pitch_joint, right_wrist_roll_joint, head_yaw_joint, head_pitch_joint

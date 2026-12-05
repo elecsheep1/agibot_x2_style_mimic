@@ -1,0 +1,156 @@
+[
+  {
+    "id": 1,
+    "baseline": {
+      "max_joint_step_rad": 0.08285990357398987,
+      "joint_acc_rms": 7.922900785464542,
+      "foot_acc_p99_m_s2": 15.682144012475705,
+      "foot_yaw_step_max_deg": 2.6761709998489853
+    },
+    "v3": {
+      "max_joint_step_rad": 0.2921413481235504,
+      "joint_acc_rms": 55.623063209397465,
+      "foot_acc_p99_m_s2": 175.11930367468202,
+      "foot_yaw_step_max_deg": 16.641533351570992
+    },
+    "v4": {
+      "max_joint_step_rad": 0.08285993337631226,
+      "joint_acc_rms": 8.234668731689453,
+      "foot_acc_p99_m_s2": 17.059154657332094,
+      "foot_yaw_step_max_deg": 2.8330797299034725
+    },
+    "hard_errors": []
+  },
+  {
+    "id": 8,
+    "baseline": {
+      "max_joint_step_rad": 0.13054734468460083,
+      "joint_acc_rms": 8.793264427130941,
+      "foot_acc_p99_m_s2": 12.941924181238575,
+      "foot_yaw_step_max_deg": 15.878725127699392
+    },
+    "v3": {
+      "max_joint_step_rad": 0.354547381401062,
+      "joint_acc_rms": 90.66133683190485,
+      "foot_acc_p99_m_s2": 529.0232920741694,
+      "foot_yaw_step_max_deg": 68.4611786559624
+    },
+    "v4": {
+      "max_joint_step_rad": 0.13056501746177673,
+      "joint_acc_rms": 9.171154022216797,
+      "foot_acc_p99_m_s2": 13.239263051710337,
+      "foot_yaw_step_max_deg": 13.954961051102623
+    },
+    "hard_errors": []
+  },
+  {
+    "id": 10,
+    "baseline": {
+      "max_joint_step_rad": 0.11282956600189209,
+      "joint_acc_rms": 9.077069686173186,
+      "foot_acc_p99_m_s2": 35.26336608202254,
+      "foot_yaw_step_max_deg": 79.29689999255594
+    },
+    "v3": {
+      "max_joint_step_rad": 0.35544896125793457,
+      "joint_acc_rms": 59.66681089879316,
+      "foot_acc_p99_m_s2": 202.68519548663159,
+      "foot_yaw_step_max_deg": 79.2741825952605
+    },
+    "v4": {
+      "max_joint_step_rad": 0.11829876154661179,
+      "joint_acc_rms": 9.668049812316895,
+      "foot_acc_p99_m_s2": 36.88745854474144,
+      "foot_yaw_step_max_deg": 89.63222717666098
+    },
+    "hard_errors": []
+  },
+  {
+    "id": 11,
+    "baseline": {
+      "max_joint_step_rad": 0.11804729700088501,
+      "joint_acc_rms": 9.143306790114288,
+      "foot_acc_p99_m_s2": 24.64068801364166,
+      "foot_yaw_step_max_deg": 58.757321611166816
+    },
+    "v3": {
+      "max_joint_step_rad": 0.310606449842453,
+      "joint_acc_rms": 53.97318066935071,
+      "foot_acc_p99_m_s2": 224.25668366538147,
+      "foot_yaw_step_max_deg": 48.80358283000277
+    },
+    "v4": {
+      "max_joint_step_rad": 0.11804729700088501,
+      "joint_acc_rms": 9.484814643859863,
+      "foot_acc_p99_m_s2": 24.390805044856364,
+      "foot_yaw_step_max_deg": 53.48573918643511
+    },
+    "hard_errors": []
+  },
+  {
+    "id": 12,
+    "baseline": {
+      "max_joint_step_rad": 0.09765722346492112,
+      "joint_acc_rms": 8.933960748595545,
+      "foot_acc_p99_m_s2": 11.190755045256994,
+      "foot_yaw_step_max_deg": 39.182299379952894
+    },
+    "v3": {
+      "max_joint_step_rad": 0.35272037982940674,
+      "joint_acc_rms": 47.176177624253484,
+      "foot_acc_p99_m_s2": 187.99319692056022,
+      "foot_yaw_step_max_deg": 31.58234071901274
+    },
+    "v4": {
+      "max_joint_step_rad": 0.097657211124897,
+      "joint_acc_rms": 9.239848136901855,
+      "foot_acc_p99_m_s2": 10.443378271150857,
+      "foot_yaw_step_max_deg": 33.0670600470396
+    },
+    "hard_errors": []
+  },
+  {
+    "id": 27,
+    "baseline": {
+      "max_joint_step_rad": 0.07657826319336891,
+      "joint_acc_rms": 9.256994762625958,
+      "foot_acc_p99_m_s2": 17.3148554086324,
+      "foot_yaw_step_max_deg": 4.483211103699187
+    },
+    "v3": {
+      "max_joint_step_rad": 0.307303711771965,
+      "joint_acc_rms": 51.39117703369971,
+      "foot_acc_p99_m_s2": 181.7150538312383,
+      "foot_yaw_step_max_deg": 18.052332594676184
+    },
+    "v4": {
+      "max_joint_step_rad": 0.07661379873752594,
+      "joint_acc_rms": 9.636835098266602,
+      "foot_acc_p99_m_s2": 15.691759331522833,
+      "foot_yaw_step_max_deg": 4.6994416229055
+    },
+    "hard_errors": []
+  },
+  {
+    "id": 33,
+    "baseline": {
+      "max_joint_step_rad": 0.07504302635788918,
+      "joint_acc_rms": 6.999304843815507,
+      "foot_acc_p99_m_s2": 12.209728373866298,
+      "foot_yaw_step_max_deg": 4.0337683682551155
+    },
+    "v3": {
+      "max_joint_step_rad": 0.31641849875450134,
+      "joint_acc_rms": 52.966431110396236,
+      "foot_acc_p99_m_s2": 235.6363195436269,
+      "foot_yaw_step_max_deg": 16.40576921808036
+    },
+    "v4": {
+      "max_joint_step_rad": 0.061046719551086426,
+      "joint_acc_rms": 7.265218734741211,
+      "foot_acc_p99_m_s2": 10.341542410782148,
+      "foot_yaw_step_max_deg": 4.06277190827374
+    },
+    "hard_errors": []
+  }
+]

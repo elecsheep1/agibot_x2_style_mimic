@@ -1,0 +1,106 @@
+{
+  "backup": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/lafan_push_preview/review_backup_20261204",
+  "remaining_ids": [
+    1,
+    2,
+    3,
+    7,
+    8,
+    10,
+    11,
+    12,
+    13
+  ],
+  "changes": [
+    {
+      "review_id": 4,
+      "action": "excluded",
+      "name": "pushAndStumble1_subject3_recovery_02"
+    },
+    {
+      "review_id": 5,
+      "action": "excluded",
+      "name": "pushAndStumble1_subject3_recovery_03"
+    },
+    {
+      "review_id": 6,
+      "action": "excluded",
+      "name": "pushAndStumble1_subject3_recovery_04"
+    },
+    {
+      "review_id": 8,
+      "action": "trim_tail",
+      "old_frames": 144,
+      "new_frames": 125,
+      "removed_seconds": 0.6333270000000001
+    },
+    {
+      "review_id": 9,
+      "action": "excluded",
+      "name": "pushAndFall1_subject1_recovery_02"
+    },
+    {
+      "review_id": 10,
+      "action": "trim_tail",
+      "old_frames": 122,
+      "new_frames": 109,
+      "removed_seconds": 0.433329
+    },
+    {
+      "review_id": 11,
+      "action": "trim_tail",
+      "old_frames": 119,
+      "new_frames": 101,
+      "removed_seconds": 0.599994
+    },
+    {
+      "review_id": 12,
+      "action": "trim_tail",
+      "old_frames": 107,
+      "new_frames": 95,
+      "removed_seconds": 0.399996
+    },
+    {
+      "review_id": 13,
+      "action": "trim_tail",
+      "old_frames": 173,
+      "new_frames": 151,
+      "removed_seconds": 0.733326
+    },
+    {
+      "review_id": 14,
+      "action": "excluded",
+      "name": "pushAndFall1_subject4_recovery_02"
+    },
+    {
+      "review_id": 15,
+      "action": "excluded",
+      "name": "pushAndFall1_subject4_recovery_03"
+    },
+    {
+      "review_id": 16,
+      "action": "excluded",
+      "name": "pushAndFall1_subject4_recovery_04"
+    },
+    {
+      "review_id": 17,
+      "action": "excluded",
+      "name": "pushAndFall1_subject4_recovery_05"
+    },
+    {
+      "review_id": 18,
+      "action": "excluded",
+      "name": "pushAndFall1_subject4_recovery_06"
+    },
+    {
+      "review_id": 19,
+      "action": "excluded",
+      "name": "pushAndFall1_subject4_recovery_08"
+    },
+    {
+      "review_id": 20,
+      "action": "excluded",
+      "name": "pushAndFall1_subject4_recovery_09"
+    }
+  ]
+}

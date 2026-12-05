@@ -20,9 +20,69 @@ class LimitedJointPositionAction(JointPositionAction):
 
         self._processed_actions.copy_(self._previous_target)
 
+        delay_min = cfg.communication_delay_min_steps
+        delay_max = cfg.communication_delay_max_steps
+
+        if (
+            isinstance(delay_min, bool)
+            or isinstance(delay_max, bool)
+            or not isinstance(delay_min, int)
+            or not isinstance(delay_max, int)
+            or not 0 <= delay_min <= delay_max
+        ):
+            raise ValueError("通信延迟必须是整数，并满足 0 <= min_steps <= max_steps")
+
+        self._delay_min = delay_min
+        self._delay_max = delay_max
+        self._delay_queue_size = delay_max + 1      # 创建历史命令队列时，队列至少需要保存 delay_max + 1 个槽位。
+        self._delay_write_index = 0
+
+        # [历史槽位, 环境, 关节]
+        # 初始填入当前姿态，避免延迟期间突然命令机器人回默认姿态。
+        # 构造历史目标命令队列。
+        self._delay_targets = (
+            self._previous_target.unsqueeze(0)
+            .repeat(self._delay_queue_size, 1, 1)
+        )
+
+        self._delay_env_ids = torch.arange(
+            self.num_envs,
+            device=self.device,
+            dtype=torch.long,
+        )
+
+        self._communication_delay_steps = torch.randint(
+            low=delay_min,
+            high=delay_max + 1,
+            size=(self.num_envs,),
+            device=self.device,
+        )
+
     def process_actions(self, actions):
         # 保留原始动作，并执行 scale 和默认姿态偏移。
         super().process_actions(actions)
+
+        # 保存本步新下发的位置目标。
+        write_index = self._delay_write_index       # 取出当前要写入历史队列的位置
+        self._delay_targets[write_index].copy_(     # 把本控制步刚处理好的位置目标保存到队列中。
+            self._processed_actions
+        )
+
+        # delay=0 使用本步命令；delay=1 使用上一个控制步命令。
+        read_indices = (
+            write_index - self._communication_delay_steps
+        ) % self._delay_queue_size
+
+        delayed_targets = self._delay_targets[
+            read_indices,
+            self._delay_env_ids,
+        ]
+
+        self._processed_actions.copy_(delayed_targets)
+
+        self._delay_write_index = (
+            write_index + 1
+        ) % self._delay_queue_size
 
         limits = self._asset.data.joint_pos_limits.torch[
             :, self._joint_ids
@@ -65,5 +125,17 @@ class LimitedJointPositionAction(JointPositionAction):
 
         self._previous_target[ids] = target
         self._processed_actions[ids] = target
+
+        # 只清空本次重置的环境。
+        # 延迟队列全部填入新出生姿态，防止执行上回合残留命令。
+        self._delay_targets[:, ids, :] = target.unsqueeze(0)
+
+        # 每个环境每回合独立采样，回合中保持不变。
+        self._communication_delay_steps[ids] = torch.randint(
+            low=self._delay_min,
+            high=self._delay_max + 1,
+            size=(target.shape[0],),
+            device=self.device,
+        )
 
 

@@ -2,67 +2,88 @@
   "motions": [
     {
       "file": "amp_tail_trim_20261129_172823/x2_getup_139_16_umr_v1_50hz.npz",
-      "weight": 1.0
+      "weight": 1.0,
+      "mode": "recovery"
     },
     {
       "file": "amp_tail_trim_20261129_172823/x2_getup_139_17_umr_v1_50hz.npz",
-      "weight": 1.0
+      "weight": 1.0,
+      "mode": "recovery"
     },
     {
       "file": "x2_lafan_subject2_prone_getup_umr_50hz.npz",
-      "weight": 1.0
+      "weight": 1.0,
+      "mode": "recovery"
     },
     {
       "file": "amp_tail_trim_20261129_172823/x2_lafan_subject2_supine_roll_getup_umr_50hz.npz",
-      "weight": 1.0
+      "weight": 1.0,
+      "mode": "recovery"
     },
     {
       "file": "amp_tail_trim_20261129_172823/x2_getup_139_16_umr_v1_50hz_mirror.npz",
-      "weight": 1.0
+      "weight": 1.0,
+      "mode": "recovery"
     },
     {
       "file": "amp_tail_trim_20261129_172823/x2_getup_139_17_umr_v1_50hz_mirror.npz",
-      "weight": 1.0
+      "weight": 1.0,
+      "mode": "recovery"
     },
     {
       "file": "amp_tail_trim_20261129_172823/x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz",
-      "weight": 1.0
+      "weight": 1.0,
+      "mode": "recovery"
     },
     {
       "file": "amp_tail_trim_20261129_172823/x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz",
-      "weight": 1.0
+      "weight": 1.0,
+      "mode": "recovery"
     },
     {
       "file": "x2_lafan_subject4_getup_742_776_umr_50hz.npz",
-      "weight": 0.25
+      "weight": 0.25,
+      "mode": "recovery"
     },
     {
       "file": "x2_lafan_subject4_getup_1506_1554_umr_50hz.npz",
-      "weight": 0.25
+      "weight": 0.25,
+      "mode": "recovery"
     },
     {
       "file": "x2_lafan_subject4_getup_2050_2086_umr_50hz.npz",
-      "weight": 0.25
+      "weight": 0.25,
+      "mode": "recovery"
     },
     {
       "file": "x2_lafan_subject3_getup_3287_3392_umr_50hz.npz",
-      "weight": 0.25
+      "weight": 0.25,
+      "mode": "recovery"
     },
     {
       "file": "x2_lafan_subject4_getup_742_776_umr_50hz_mirror.npz",
-      "weight": 0.25
+      "weight": 0.25,
+      "mode": "recovery"
     },
     {
       "file": "x2_lafan_subject4_getup_1506_1554_umr_50hz_mirror.npz",
-      "weight": 0.25
+      "weight": 0.25,
+      "mode": "recovery"
     },
     {
       "file": "x2_lafan_subject4_getup_2050_2086_umr_50hz_mirror.npz",
-      "weight": 0.25
+      "weight": 0.25,
+      "mode": "recovery"
     },
     {
       "file": "x2_lafan_subject3_getup_3287_3392_umr_50hz_mirror_repaired.npz",
-      "weight": 0.25
+      "weight": 0.25,
+      "mode": "recovery"
+    },
+    {
+      "file": "../bml_locomotion_umr_x2_v1/standing_50hz/repaired/x2_bml_standing_1_flat_50hz.npz",
+      "weight": 1.0,
+      "mode": "standing"
     }
   ]
 }

@@ -1,0 +1,19 @@
+{
+  "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_standingandrecovery/support_plant_v5/clip33_plant.npz",
+  "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/lafan_standingandrecovery/support_plant_v5/clip33_geometry.npz",
+  "history": [
+    {
+      "iteration": 0,
+      "min_ground_m": -0.011006632495375267,
+      "min_self_distance_m": 0.0
+    },
+    {
+      "iteration": 1,
+      "min_ground_m": 0.0020048155033578667,
+      "min_self_distance_m": 0.0
+    }
+  ],
+  "max_joint_correction_rad": 0.03526783193090721,
+  "max_root_translation_correction_m": 0.004174594586819458,
+  "status": "geometric_candidate_not_dynamics_validated"
+}

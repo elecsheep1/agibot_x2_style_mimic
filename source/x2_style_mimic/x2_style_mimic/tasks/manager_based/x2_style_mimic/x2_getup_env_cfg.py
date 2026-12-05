@@ -39,9 +39,9 @@ PROJECT_DIR = Path(__file__).resolve().parents[6]
 MOTION_MANIFEST = (
     PROJECT_DIR / "data" / "motions" / "prone_getup2" / "motions_birth.json"
 )
-# AMP 使用全部参考，新增动作的采样比例由清单中的 weight 控制。
+# AMP 严格分池：每池原有参考 75%，新增受扰/恢复参考 25%；不影响出生采样。
 AMP_MOTION_MANIFEST = (
-    PROJECT_DIR / "data" / "motions" / "prone_getup2" / "motions.json"
+    PROJECT_DIR / "data" / "motions" / "lafan_standingandrecovery" / "amp_pools_v1" / "motions.json"
 )
 _ROBOT_PATH = "{ENV_REGEX_NS}/Robot/Geometry/base_link"
 _TORSO_PATH = _ROBOT_PATH + "/waist_yaw_link/waist_pitch_link/torso_link"
@@ -241,7 +241,7 @@ class GetUpEventsCfg:
             "zero_initial_frame_velocity": True,
             "height_offset": 0.01,
             "perturb_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_contact_proxy_regenerated_v2/bank.npz"),
-            "recovery_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_contact_proxy_regenerated_v2/train_supplemented_v1.npz"),
+            "recovery_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_policy_refalls_20261203/train.npz"),
             # 首帧、近邻、RSI、仿真摔倒、动态恢复。
             "birth_probabilities": (0.30, 0.10, 0.50, 0.09, 0.01),
             "transition_frame_ranges": (
@@ -348,7 +348,7 @@ class GetUpRewardsCfg:
 
     action_second_difference = RewTerm(
         func=ActionSecondDifferencePenalty,
-        weight=-0.000,
+        weight=-0.001,
     )
 
     joint_pos_limits = RewTerm(
@@ -446,6 +446,9 @@ class GetUpActionsCfg:
         scale=0.25,
         use_default_offset=True,
         target_velocity_fraction=0.5,
+
+        communication_delay_min_steps=0,
+        communication_delay_max_steps=1,
     )
 
 
@@ -474,6 +477,7 @@ class X2MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
 
     goal_mode_cfg: dict = {
         "enter_height": 0.58, "exit_height": 0.45,
+        "severe_exit_height": 0.50, "severe_exit_tilt_deg": 42.0,
         "enter_tilt_deg": 25.0, "exit_tilt_deg": 55.0,
         "enter_duration_s": 0.20, "exit_duration_s": 0.30,
         "enter_speed": 0.50, "enter_spin": 0.80,

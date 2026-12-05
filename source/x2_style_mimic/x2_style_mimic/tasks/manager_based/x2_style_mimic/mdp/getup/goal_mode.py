@@ -31,10 +31,15 @@ class GoalModeState:
         leave = ((height < cfg['exit_height'])
                 | (root_up < math.cos(math.radians(cfg['exit_tilt_deg'])))
                 | (torso_up < math.cos(math.radians(cfg['exit_tilt_deg']))))
+        # Severe instability bypasses the exit debounce timer.
+        # Missing keys retain the previous behavior for legacy configurations.
+        severe_leave = ((height < cfg.get('severe_exit_height', -math.inf))
+                | (root_up < math.cos(math.radians(cfg.get('severe_exit_tilt_deg', 180.0))))
+                | (torso_up < math.cos(math.radians(cfg.get('severe_exit_tilt_deg', 180.0)))))
         self.enter_s.copy_(torch.where((old == RECOVERY) & enter, self.enter_s + dt, 0.))
         self.exit_s.copy_(torch.where((old == STANDING) & leave, self.exit_s + dt, 0.))
         new = torch.where((old == RECOVERY) & (self.enter_s + 1e-6 >= cfg['enter_duration_s']), STANDING, old)
-        new = torch.where((old == STANDING) & (self.exit_s + 1e-6 >= cfg['exit_duration_s']), RECOVERY, new)
+        new = torch.where((old == STANDING) & ((self.exit_s + 1e-6 >= cfg['exit_duration_s']) | severe_leave), RECOVERY, new)
         changed = new != old
         self.mode.copy_(new)
         self.enter_s[changed] = 0.

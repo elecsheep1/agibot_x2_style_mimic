@@ -1,0 +1,15 @@
+{
+  "backup": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/analysis/lafan_push_preview/review_backup_20261204_round7",
+  "removed": [
+    21,
+    22,
+    23,
+    29,
+    30,
+    31,
+    32
+  ],
+  "already_excluded": [
+    23
+  ]
+}
