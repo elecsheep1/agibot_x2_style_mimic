@@ -5,7 +5,7 @@ import torch
 
 def main():
  from isaaclab_tasks.utils import add_launcher_args,launch_simulation,resolve_task_config,setup_preset_cli
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--report',type=Path,required=True)
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--report',type=Path,required=True);p.add_argument('--task',default='X2-Prone-MultiMotion-v0')
  required=[x for x in p._actions if x.required]
  for x in required:x.required=False
  try:add_launcher_args(p)
@@ -13,7 +13,7 @@ def main():
   for x in required:x.required=True
  a,rest=setup_preset_cli(p);sys.argv=[sys.argv[0]]+rest
  import x2_style_mimic.tasks
- cfg,_=resolve_task_config('X2-Prone-MultiMotion-v0','');cfg.scene.num_envs=4;cfg.seed=42
+ cfg,_=resolve_task_config(a.task,'');cfg.scene.num_envs=4;cfg.seed=42
  if a.device:cfg.sim.device=a.device
  cfg.assist_curriculum_enabled=False;cfg.assist_initial_stage=len(cfg.assist_force_levels)-1;cfg.assist_zero_probability=1.
  report={'complete':False}
@@ -21,11 +21,12 @@ def main():
   import warp as wp
   from isaaclab_physx.physics import PhysxManager
   from isaaclab.managers import SceneEntityCfg
-  from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env import X2MultiMotionGetUpEnv
   from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.getup import _write_reference_state,current_ground_contact_force,ground_contact_force,goal_pose_score
   from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.goal_mode import goal_state,reset_goal_mode,read_goal_geometry
   from x2_style_mimic.tasks.manager_based.x2_style_mimic.joint_names import POLICY_JOINT_NAMES
-  env=X2MultiMotionGetUpEnv(cfg=cfg)
+  import gymnasium as gym
+  from isaaclab.utils.string import string_to_callable
+  env=string_to_callable(gym.spec(a.task).entry_point)(cfg=cfg)
   try:
    env.reset();robot=env.scene['robot'];ids=torch.arange(env.num_envs,device=env.device)
    sensors=[SceneEntityCfg(side+'_foot_ground_contact') for side in ('left','right')]
@@ -54,7 +55,7 @@ def main():
    assert result['airborne']['max_direct']<1e-4
    assert result['standing_tail']['max_direct']>5.
    assert all(x['max_error']<.05 for x in result.values())
-   report.update(complete=True,passed=True,exact_body_paths=paths,tests=result,config={'goal':cfg.goal_mode_cfg,'tracking':cfg.goal_tracking_cfg},note='Sensor-stream equivalence test using reference tails, not a policy recovery test')
+   report.update(complete=True,passed=True,task=a.task,exact_body_paths=paths,tests=result,config={'goal':cfg.goal_mode_cfg,'tracking':cfg.goal_tracking_cfg},note='Sensor-stream equivalence test using reference tails, not a policy recovery test')
    print('CONTACT AUDIT PASSED',json.dumps({k:{x:v[x] for x in ('max_error','max_direct','max_sensor')} for k,v in result.items()}),flush=True)
   finally:
    a.report.parent.mkdir(parents=True,exist_ok=True);a.report.write_text(json.dumps(report,indent=2));env.close()

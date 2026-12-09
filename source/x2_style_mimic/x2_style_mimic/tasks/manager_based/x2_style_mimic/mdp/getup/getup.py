@@ -10,7 +10,6 @@ from isaaclab.managers import ManagerTermBase, SceneEntityCfg
 
 from ..motion_dataset import MotionDataset
 from .getup_births import FallenStateBank, RecoveryStateBank
-from x2_style_mimic.assets.x2_ultra_cfg import X2_ULTRA_USD
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -275,7 +274,7 @@ def reset_from_motion_dataset(
                 robot_joint_names=robot.joint_names,
                 device=env.device,
                 motion_paths=dataset.paths,
-                asset_root=X2_ULTRA_USD.parent,
+                asset_root=Path(robot.cfg.spawn.usd_path).resolve().parent,
             )
             env._getup_fallen_bank_cache = (bank_key, bank)
         else:
@@ -517,6 +516,46 @@ def goal_standing_tracking_reward(env):
     )
     value = quality * (s.reward_mode == STANDING)
     s.standing_reward.copy_(value)
+    return value
+
+
+def goal_balance_tracking_reward(env):
+    """受扰平衡恢复：保持高度与直立，允许摆臂、迈步。"""
+    from .goal_mode import goal_state, BALANCE_RECOVERY
+    s = goal_state(env)
+    cfg = env.cfg.goal_tracking_cfg
+    robot = env.scene["robot"]
+    vel = robot.data.root_link_vel_w.torch
+    # 恢复阶段允许一定运动，只对过大的速度逐渐降分。
+    linear_speed = vel[:, :3].norm(dim=-1)
+    angular_speed = vel[:, 3:].norm(dim=-1)
+    linear_excess = (linear_speed - cfg["balance_linear_allowance"]).clamp_min(0.0)
+    angular_excess = (angular_speed - cfg["balance_angular_allowance"]).clamp_min(0.0)
+    motion_quality = torch.exp(
+        -(linear_excess / cfg["balance_linear_sigma"]).square()
+        -(angular_excess / cfg["balance_angular_sigma"]).square()
+    )
+    # 单脚与双脚支撑同等处理，允许迈步时转换支撑脚。
+    foot_contact = torch.stack(
+        [ground_contact_force(env, SceneEntityCfg(side + "_foot_ground_contact"),) > 5.0 for side in ("left", "right")],
+        dim=-1,
+    )
+    any_foot = foot_contact.any(dim=-1).float()
+    support_floor = cfg["balance_support_floor"]
+    support_quality = (support_floor + (1.0 - support_floor) * any_foot)
+    motion_floor = cfg["balance_motion_floor"]
+    quality = (
+        goal_pose_score(env)
+        * (
+            motion_floor
+            + (1.0 - motion_floor) * motion_quality
+        )
+        * support_quality
+    )
+    value = quality * (
+        s.reward_mode == BALANCE_RECOVERY
+    )
+    s.balance_reward.copy_(value)
     return value
 
 

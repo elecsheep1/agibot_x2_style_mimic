@@ -1,0 +1,54 @@
+{
+  "complete": true,
+  "training_ready": true,
+  "count": 640,
+  "coverage": {
+    "0/0": 303,
+    "0/1": 81,
+    "1/0": 192,
+    "1/1": 64
+  },
+  "near_coverage": {
+    "0/0": 40,
+    "0/1": 8,
+    "1/0": 40,
+    "1/1": 8,
+    "2/0": 37,
+    "2/1": 11,
+    "3/0": 42,
+    "3/1": 6,
+    "4/0": 37,
+    "4/1": 11,
+    "5/0": 35,
+    "5/1": 13,
+    "6/0": 35,
+    "6/1": 13,
+    "7/0": 37,
+    "7/1": 11
+  },
+  "inputs": [
+    {
+      "path": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/fallen_states/x2_v140/bank_base.npz",
+      "sha256": "e755a5caf31c3265096463e3199437e74cba91507e9b4603baf553a653434f66",
+      "count": 512,
+      "merged_begin": 0,
+      "merged_end": 512,
+      "family_offset": 0
+    },
+    {
+      "path": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/fallen_states/x2_v140/near_supplement.npz",
+      "sha256": "eb3cb93fb5a3bfe182626e8f87babbe92013b2c101338f49a3dd3055b3791b5c",
+      "count": 128,
+      "merged_begin": 512,
+      "merged_end": 640,
+      "family_offset": 922
+    }
+  ],
+  "split_policy": "Original split membership preserved; family IDs offset by input; no holdout moved to train",
+  "by_source_split": {
+    "near_reference/train": 303,
+    "near_reference/holdout": 81,
+    "simulated_fall/train": 192,
+    "simulated_fall/holdout": 64
+  }
+}

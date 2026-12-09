@@ -1,0 +1,1203 @@
+{
+  "complete": true,
+  "accepted": 128,
+  "target": 128,
+  "tested": [
+    {
+      "parent_row": 622,
+      "accepted": true,
+      "peak_speed": 0.21143190562725067,
+      "peak_spin": 0.13250353932380676,
+      "peak_ground_force": 444.02227783203125
+    },
+    {
+      "parent_row": 459,
+      "accepted": true,
+      "peak_speed": 0.5162950754165649,
+      "peak_spin": 2.950063705444336,
+      "peak_ground_force": 1779.4945068359375
+    },
+    {
+      "parent_row": 225,
+      "accepted": true,
+      "peak_speed": 0.042912356555461884,
+      "peak_spin": 0.10563578456640244,
+      "peak_ground_force": 445.4599609375
+    },
+    {
+      "parent_row": 255,
+      "accepted": true,
+      "peak_speed": 0.28469449281692505,
+      "peak_spin": 0.5150240659713745,
+      "peak_ground_force": 460.7433776855469
+    },
+    {
+      "parent_row": 171,
+      "accepted": true,
+      "peak_speed": 0.07414905726909637,
+      "peak_spin": 0.20383580029010773,
+      "peak_ground_force": 448.1055603027344
+    },
+    {
+      "parent_row": 50,
+      "accepted": true,
+      "peak_speed": 0.20083586871623993,
+      "peak_spin": 0.8806975483894348,
+      "peak_ground_force": 546.0271606445312
+    },
+    {
+      "parent_row": 418,
+      "accepted": true,
+      "peak_speed": 0.6501888036727905,
+      "peak_spin": 0.6902300119400024,
+      "peak_ground_force": 1121.2757568359375
+    },
+    {
+      "parent_row": 438,
+      "accepted": true,
+      "peak_speed": 0.1418677419424057,
+      "peak_spin": 1.9086456298828125,
+      "peak_ground_force": 583.3057861328125
+    },
+    {
+      "parent_row": 500,
+      "accepted": true,
+      "peak_speed": 0.3152143359184265,
+      "peak_spin": 0.18935096263885498,
+      "peak_ground_force": 451.129150390625
+    },
+    {
+      "parent_row": 233,
+      "accepted": true,
+      "peak_speed": 0.24893619120121002,
+      "peak_spin": 0.8450084328651428,
+      "peak_ground_force": 453.68341064453125
+    },
+    {
+      "parent_row": 559,
+      "accepted": true,
+      "peak_speed": 0.01590443029999733,
+      "peak_spin": 0.1719731241464615,
+      "peak_ground_force": 455.54742431640625
+    },
+    {
+      "parent_row": 636,
+      "accepted": true,
+      "peak_speed": 0.08126205205917358,
+      "peak_spin": 0.6170588731765747,
+      "peak_ground_force": 676.8856811523438
+    },
+    {
+      "parent_row": 332,
+      "accepted": true,
+      "peak_speed": 0.34915632009506226,
+      "peak_spin": 1.2537422180175781,
+      "peak_ground_force": 578.4942016601562
+    },
+    {
+      "parent_row": 390,
+      "accepted": true,
+      "peak_speed": 0.32681313157081604,
+      "peak_spin": 0.9347284436225891,
+      "peak_ground_force": 558.2247924804688
+    },
+    {
+      "parent_row": 463,
+      "accepted": true,
+      "peak_speed": 0.40194863080978394,
+      "peak_spin": 1.981188416481018,
+      "peak_ground_force": 455.88775634765625
+    },
+    {
+      "parent_row": 396,
+      "accepted": true,
+      "peak_speed": 0.1699097901582718,
+      "peak_spin": 1.1646971702575684,
+      "peak_ground_force": 455.39129638671875
+    },
+    {
+      "parent_row": 461,
+      "accepted": true,
+      "peak_speed": 0.28508880734443665,
+      "peak_spin": 0.5513551235198975,
+      "peak_ground_force": 453.050537109375
+    },
+    {
+      "parent_row": 353,
+      "accepted": false,
+      "peak_speed": 0.11161934584379196,
+      "peak_spin": 2.2897651195526123,
+      "peak_ground_force": 644.1906127929688
+    },
+    {
+      "parent_row": 302,
+      "accepted": true,
+      "peak_speed": 0.2665764093399048,
+      "peak_spin": 1.0213747024536133,
+      "peak_ground_force": 578.41943359375
+    },
+    {
+      "parent_row": 63,
+      "accepted": true,
+      "peak_speed": 0.048860713839530945,
+      "peak_spin": 0.14154645800590515,
+      "peak_ground_force": 444.99310302734375
+    },
+    {
+      "parent_row": 433,
+      "accepted": true,
+      "peak_speed": 0.13876311480998993,
+      "peak_spin": 0.5369272232055664,
+      "peak_ground_force": 492.7947998046875
+    },
+    {
+      "parent_row": 281,
+      "accepted": true,
+      "peak_speed": 0.09549793601036072,
+      "peak_spin": 0.8570533990859985,
+      "peak_ground_force": 915.4935302734375
+    },
+    {
+      "parent_row": 241,
+      "accepted": true,
+      "peak_speed": 0.27797672152519226,
+      "peak_spin": 1.2802742719650269,
+      "peak_ground_force": 447.8427734375
+    },
+    {
+      "parent_row": 598,
+      "accepted": true,
+      "peak_speed": 0.16137057542800903,
+      "peak_spin": 1.1882776021957397,
+      "peak_ground_force": 467.8150329589844
+    },
+    {
+      "parent_row": 57,
+      "accepted": true,
+      "peak_speed": 0.03904545307159424,
+      "peak_spin": 0.2592123746871948,
+      "peak_ground_force": 444.94140625
+    },
+    {
+      "parent_row": 197,
+      "accepted": true,
+      "peak_speed": 0.16158416867256165,
+      "peak_spin": 0.8495502471923828,
+      "peak_ground_force": 473.0316162109375
+    },
+    {
+      "parent_row": 75,
+      "accepted": true,
+      "peak_speed": 0.030266638845205307,
+      "peak_spin": 0.5072475075721741,
+      "peak_ground_force": 445.596923828125
+    },
+    {
+      "parent_row": 586,
+      "accepted": true,
+      "peak_speed": 0.26053526997566223,
+      "peak_spin": 0.9569700956344604,
+      "peak_ground_force": 469.9347839355469
+    },
+    {
+      "parent_row": 609,
+      "accepted": true,
+      "peak_speed": 0.20908358693122864,
+      "peak_spin": 1.424105167388916,
+      "peak_ground_force": 445.76202392578125
+    },
+    {
+      "parent_row": 0,
+      "accepted": true,
+      "peak_speed": 0.057595767080783844,
+      "peak_spin": 0.3753555119037628,
+      "peak_ground_force": 447.8032531738281
+    },
+    {
+      "parent_row": 58,
+      "accepted": true,
+      "peak_speed": 0.04389341548085213,
+      "peak_spin": 0.08289917558431625,
+      "peak_ground_force": 470.6834716796875
+    },
+    {
+      "parent_row": 478,
+      "accepted": true,
+      "peak_speed": 0.08199452608823776,
+      "peak_spin": 0.5447881817817688,
+      "peak_ground_force": 443.58935546875
+    },
+    {
+      "parent_row": 480,
+      "accepted": true,
+      "peak_speed": 0.3259046673774719,
+      "peak_spin": 1.4989652633666992,
+      "peak_ground_force": 589.0808715820312
+    },
+    {
+      "parent_row": 440,
+      "accepted": true,
+      "peak_speed": 0.39151522517204285,
+      "peak_spin": 2.319963216781616,
+      "peak_ground_force": 884.0191650390625
+    },
+    {
+      "parent_row": 348,
+      "accepted": true,
+      "peak_speed": 0.0782705619931221,
+      "peak_spin": 0.2889600396156311,
+      "peak_ground_force": 474.26727294921875
+    },
+    {
+      "parent_row": 240,
+      "accepted": true,
+      "peak_speed": 0.1637726128101349,
+      "peak_spin": 1.0814300775527954,
+      "peak_ground_force": 443.93597412109375
+    },
+    {
+      "parent_row": 506,
+      "accepted": true,
+      "peak_speed": 0.04519132897257805,
+      "peak_spin": 0.16092784702777863,
+      "peak_ground_force": 443.08087158203125
+    },
+    {
+      "parent_row": 112,
+      "accepted": true,
+      "peak_speed": 0.1097014918923378,
+      "peak_spin": 0.09159471094608307,
+      "peak_ground_force": 447.6497497558594
+    },
+    {
+      "parent_row": 411,
+      "accepted": true,
+      "peak_speed": 0.33662185072898865,
+      "peak_spin": 1.5611411333084106,
+      "peak_ground_force": 466.71563720703125
+    },
+    {
+      "parent_row": 596,
+      "accepted": true,
+      "peak_speed": 0.24991054832935333,
+      "peak_spin": 1.807596206665039,
+      "peak_ground_force": 492.36151123046875
+    },
+    {
+      "parent_row": 180,
+      "accepted": true,
+      "peak_speed": 0.18744157254695892,
+      "peak_spin": 1.103057622909546,
+      "peak_ground_force": 449.26629638671875
+    },
+    {
+      "parent_row": 135,
+      "accepted": true,
+      "peak_speed": 0.06447634845972061,
+      "peak_spin": 0.1376497596502304,
+      "peak_ground_force": 466.81689453125
+    },
+    {
+      "parent_row": 205,
+      "accepted": true,
+      "peak_speed": 0.15851157903671265,
+      "peak_spin": 1.2594244480133057,
+      "peak_ground_force": 449.6922607421875
+    },
+    {
+      "parent_row": 102,
+      "accepted": true,
+      "peak_speed": 0.2797022759914398,
+      "peak_spin": 0.9282671213150024,
+      "peak_ground_force": 484.3127136230469
+    },
+    {
+      "parent_row": 419,
+      "accepted": true,
+      "peak_speed": 0.12029048800468445,
+      "peak_spin": 2.6112232208251953,
+      "peak_ground_force": 670.7874145507812
+    },
+    {
+      "parent_row": 189,
+      "accepted": true,
+      "peak_speed": 0.14660610258579254,
+      "peak_spin": 0.9395077228546143,
+      "peak_ground_force": 445.4119873046875
+    },
+    {
+      "parent_row": 67,
+      "accepted": true,
+      "peak_speed": 0.019206823781132698,
+      "peak_spin": 0.46701744198799133,
+      "peak_ground_force": 453.2212219238281
+    },
+    {
+      "parent_row": 195,
+      "accepted": true,
+      "peak_speed": 0.12720078229904175,
+      "peak_spin": 0.22654561698436737,
+      "peak_ground_force": 452.6502380371094
+    },
+    {
+      "parent_row": 254,
+      "accepted": true,
+      "peak_speed": 0.15232782065868378,
+      "peak_spin": 0.9546090364456177,
+      "peak_ground_force": 445.89190673828125
+    },
+    {
+      "parent_row": 570,
+      "accepted": true,
+      "peak_speed": 0.037525277584791183,
+      "peak_spin": 0.2791075110435486,
+      "peak_ground_force": 459.2859802246094
+    },
+    {
+      "parent_row": 214,
+      "accepted": true,
+      "peak_speed": 0.16868923604488373,
+      "peak_spin": 0.3051588237285614,
+      "peak_ground_force": 457.1046142578125
+    },
+    {
+      "parent_row": 69,
+      "accepted": true,
+      "peak_speed": 0.23585733771324158,
+      "peak_spin": 1.4562314748764038,
+      "peak_ground_force": 656.3491821289062
+    },
+    {
+      "parent_row": 548,
+      "accepted": true,
+      "peak_speed": 0.30682557821273804,
+      "peak_spin": 0.8302255868911743,
+      "peak_ground_force": 477.6002197265625
+    },
+    {
+      "parent_row": 119,
+      "accepted": true,
+      "peak_speed": 0.19703339040279388,
+      "peak_spin": 0.47532182931900024,
+      "peak_ground_force": 441.6600036621094
+    },
+    {
+      "parent_row": 40,
+      "accepted": true,
+      "peak_speed": 0.2051021307706833,
+      "peak_spin": 1.159307599067688,
+      "peak_ground_force": 508.87799072265625
+    },
+    {
+      "parent_row": 600,
+      "accepted": true,
+      "peak_speed": 0.26804879307746887,
+      "peak_spin": 1.6161530017852783,
+      "peak_ground_force": 444.5946044921875
+    },
+    {
+      "parent_row": 242,
+      "accepted": true,
+      "peak_speed": 0.08526448160409927,
+      "peak_spin": 0.10431059449911118,
+      "peak_ground_force": 467.23199462890625
+    },
+    {
+      "parent_row": 384,
+      "accepted": true,
+      "peak_speed": 0.1786959320306778,
+      "peak_spin": 0.47069740295410156,
+      "peak_ground_force": 467.2939147949219
+    },
+    {
+      "parent_row": 634,
+      "accepted": true,
+      "peak_speed": 0.09631436318159103,
+      "peak_spin": 0.019264740869402885,
+      "peak_ground_force": 443.6170654296875
+    },
+    {
+      "parent_row": 223,
+      "accepted": true,
+      "peak_speed": 0.01607833243906498,
+      "peak_spin": 0.20519402623176575,
+      "peak_ground_force": 471.487548828125
+    },
+    {
+      "parent_row": 335,
+      "accepted": true,
+      "peak_speed": 0.2991081476211548,
+      "peak_spin": 0.8337252736091614,
+      "peak_ground_force": 1699.0133056640625
+    },
+    {
+      "parent_row": 409,
+      "accepted": true,
+      "peak_speed": 0.2099429965019226,
+      "peak_spin": 1.7276586294174194,
+      "peak_ground_force": 461.32073974609375
+    },
+    {
+      "parent_row": 159,
+      "accepted": true,
+      "peak_speed": 0.1786184012889862,
+      "peak_spin": 0.7323254346847534,
+      "peak_ground_force": 514.1552124023438
+    },
+    {
+      "parent_row": 24,
+      "accepted": true,
+      "peak_speed": 0.0461285337805748,
+      "peak_spin": 0.30392754077911377,
+      "peak_ground_force": 447.2063903808594
+    },
+    {
+      "parent_row": 380,
+      "accepted": true,
+      "peak_speed": 0.21950490772724152,
+      "peak_spin": 1.3603570461273193,
+      "peak_ground_force": 861.408447265625
+    },
+    {
+      "parent_row": 124,
+      "accepted": true,
+      "peak_speed": 0.10147871822118759,
+      "peak_spin": 0.6326400637626648,
+      "peak_ground_force": 445.4463806152344
+    },
+    {
+      "parent_row": 371,
+      "accepted": true,
+      "peak_speed": 0.045484188944101334,
+      "peak_spin": 0.8389037847518921,
+      "peak_ground_force": 462.1103515625
+    },
+    {
+      "parent_row": 167,
+      "accepted": true,
+      "peak_speed": 0.029346870258450508,
+      "peak_spin": 0.20740699768066406,
+      "peak_ground_force": 458.8699951171875
+    },
+    {
+      "parent_row": 466,
+      "accepted": true,
+      "peak_speed": 0.13850225508213043,
+      "peak_spin": 3.686797857284546,
+      "peak_ground_force": 794.8670043945312
+    },
+    {
+      "parent_row": 556,
+      "accepted": true,
+      "peak_speed": 0.12065453827381134,
+      "peak_spin": 0.4131668508052826,
+      "peak_ground_force": 448.22723388671875
+    },
+    {
+      "parent_row": 269,
+      "accepted": true,
+      "peak_speed": 0.7394031882286072,
+      "peak_spin": 1.8484418392181396,
+      "peak_ground_force": 1141.9271240234375
+    },
+    {
+      "parent_row": 517,
+      "accepted": true,
+      "peak_speed": 0.10396569967269897,
+      "peak_spin": 0.7532609701156616,
+      "peak_ground_force": 448.2521057128906
+    },
+    {
+      "parent_row": 624,
+      "accepted": true,
+      "peak_speed": 0.2800426781177521,
+      "peak_spin": 1.4535051584243774,
+      "peak_ground_force": 456.80419921875
+    },
+    {
+      "parent_row": 569,
+      "accepted": true,
+      "peak_speed": 0.09729805588722229,
+      "peak_spin": 0.9615141749382019,
+      "peak_ground_force": 484.0267639160156
+    },
+    {
+      "parent_row": 99,
+      "accepted": true,
+      "peak_speed": 0.08071935921907425,
+      "peak_spin": 1.2210848331451416,
+      "peak_ground_force": 561.7474975585938
+    },
+    {
+      "parent_row": 445,
+      "accepted": true,
+      "peak_speed": 0.1314840018749237,
+      "peak_spin": 0.68532395362854,
+      "peak_ground_force": 479.47760009765625
+    },
+    {
+      "parent_row": 220,
+      "accepted": true,
+      "peak_speed": 0.1004500612616539,
+      "peak_spin": 0.9553624987602234,
+      "peak_ground_force": 448.3304138183594
+    },
+    {
+      "parent_row": 346,
+      "accepted": true,
+      "peak_speed": 0.23279856145381927,
+      "peak_spin": 0.999135434627533,
+      "peak_ground_force": 597.8602905273438
+    },
+    {
+      "parent_row": 544,
+      "accepted": true,
+      "peak_speed": 0.23072601854801178,
+      "peak_spin": 1.6614923477172852,
+      "peak_ground_force": 478.00408935546875
+    },
+    {
+      "parent_row": 146,
+      "accepted": true,
+      "peak_speed": 0.2961953580379486,
+      "peak_spin": 1.373417854309082,
+      "peak_ground_force": 661.7745971679688
+    },
+    {
+      "parent_row": 343,
+      "accepted": true,
+      "peak_speed": 0.10869037359952927,
+      "peak_spin": 0.960539698600769,
+      "peak_ground_force": 525.21630859375
+    },
+    {
+      "parent_row": 174,
+      "accepted": true,
+      "peak_speed": 0.10697592794895172,
+      "peak_spin": 0.6109949946403503,
+      "peak_ground_force": 447.7015686035156
+    },
+    {
+      "parent_row": 168,
+      "accepted": true,
+      "peak_speed": 0.050395987927913666,
+      "peak_spin": 0.3650897145271301,
+      "peak_ground_force": 451.003173828125
+    },
+    {
+      "parent_row": 427,
+      "accepted": true,
+      "peak_speed": 0.03992731124162674,
+      "peak_spin": 0.2723537087440491,
+      "peak_ground_force": 442.2408142089844
+    },
+    {
+      "parent_row": 155,
+      "accepted": true,
+      "peak_speed": 0.2411457896232605,
+      "peak_spin": 0.32810014486312866,
+      "peak_ground_force": 452.493896484375
+    },
+    {
+      "parent_row": 253,
+      "accepted": true,
+      "peak_speed": 0.1829988658428192,
+      "peak_spin": 1.3579931259155273,
+      "peak_ground_force": 485.7301940917969
+    },
+    {
+      "parent_row": 391,
+      "accepted": true,
+      "peak_speed": 0.3138563632965088,
+      "peak_spin": 0.733642041683197,
+      "peak_ground_force": 883.6378784179688
+    },
+    {
+      "parent_row": 230,
+      "accepted": true,
+      "peak_speed": 0.28428295254707336,
+      "peak_spin": 1.3374415636062622,
+      "peak_ground_force": 462.5826721191406
+    },
+    {
+      "parent_row": 442,
+      "accepted": false,
+      "peak_speed": 0.3527680039405823,
+      "peak_spin": 3.1144230365753174,
+      "peak_ground_force": 974.6575927734375
+    },
+    {
+      "parent_row": 56,
+      "accepted": true,
+      "peak_speed": 0.19680267572402954,
+      "peak_spin": 1.344807505607605,
+      "peak_ground_force": 455.6734619140625
+    },
+    {
+      "parent_row": 329,
+      "accepted": true,
+      "peak_speed": 0.07818683981895447,
+      "peak_spin": 0.23315182328224182,
+      "peak_ground_force": 452.59893798828125
+    },
+    {
+      "parent_row": 208,
+      "accepted": true,
+      "peak_speed": 0.08916173875331879,
+      "peak_spin": 0.6102702617645264,
+      "peak_ground_force": 446.9615478515625
+    },
+    {
+      "parent_row": 345,
+      "accepted": true,
+      "peak_speed": 0.10045681893825531,
+      "peak_spin": 0.7575162053108215,
+      "peak_ground_force": 520.3140869140625
+    },
+    {
+      "parent_row": 96,
+      "accepted": true,
+      "peak_speed": 0.23255513608455658,
+      "peak_spin": 1.3913005590438843,
+      "peak_ground_force": 454.8425598144531
+    },
+    {
+      "parent_row": 98,
+      "accepted": false,
+      "peak_speed": 0.017018655315041542,
+      "peak_spin": 0.10273461788892746,
+      "peak_ground_force": 456.5022277832031
+    },
+    {
+      "parent_row": 470,
+      "accepted": true,
+      "peak_speed": 0.3570253849029541,
+      "peak_spin": 1.0604802370071411,
+      "peak_ground_force": 594.726318359375
+    },
+    {
+      "parent_row": 287,
+      "accepted": true,
+      "peak_speed": 0.4151678681373596,
+      "peak_spin": 0.6828831434249878,
+      "peak_ground_force": 991.417236328125
+    },
+    {
+      "parent_row": 604,
+      "accepted": true,
+      "peak_speed": 0.24292950332164764,
+      "peak_spin": 1.265551209449768,
+      "peak_ground_force": 467.4461669921875
+    },
+    {
+      "parent_row": 305,
+      "accepted": true,
+      "peak_speed": 0.43765920400619507,
+      "peak_spin": 3.307199478149414,
+      "peak_ground_force": 1585.7269287109375
+    },
+    {
+      "parent_row": 31,
+      "accepted": true,
+      "peak_speed": 0.057196274399757385,
+      "peak_spin": 0.5154799818992615,
+      "peak_ground_force": 452.1318359375
+    },
+    {
+      "parent_row": 560,
+      "accepted": true,
+      "peak_speed": 0.15816040337085724,
+      "peak_spin": 0.5774370431900024,
+      "peak_ground_force": 445.798095703125
+    },
+    {
+      "parent_row": 3,
+      "accepted": true,
+      "peak_speed": 0.05918483808636665,
+      "peak_spin": 0.22968053817749023,
+      "peak_ground_force": 472.7250671386719
+    },
+    {
+      "parent_row": 449,
+      "accepted": true,
+      "peak_speed": 0.17523622512817383,
+      "peak_spin": 0.7091466188430786,
+      "peak_ground_force": 550.692626953125
+    },
+    {
+      "parent_row": 295,
+      "accepted": true,
+      "peak_speed": 0.2550608813762665,
+      "peak_spin": 1.1418029069900513,
+      "peak_ground_force": 541.2750244140625
+    },
+    {
+      "parent_row": 528,
+      "accepted": true,
+      "peak_speed": 0.14673329889774323,
+      "peak_spin": 0.5562229156494141,
+      "peak_ground_force": 506.54705810546875
+    },
+    {
+      "parent_row": 495,
+      "accepted": true,
+      "peak_speed": 0.15262587368488312,
+      "peak_spin": 0.460391640663147,
+      "peak_ground_force": 468.3815002441406
+    },
+    {
+      "parent_row": 72,
+      "accepted": false,
+      "peak_speed": 0.0031369358766824007,
+      "peak_spin": 0.026609044522047043,
+      "peak_ground_force": 456.35955810546875
+    },
+    {
+      "parent_row": 90,
+      "accepted": true,
+      "peak_speed": 0.3401809334754944,
+      "peak_spin": 0.03298915550112724,
+      "peak_ground_force": 447.8309631347656
+    },
+    {
+      "parent_row": 467,
+      "accepted": true,
+      "peak_speed": 0.048140496015548706,
+      "peak_spin": 1.1862096786499023,
+      "peak_ground_force": 451.7989807128906
+    },
+    {
+      "parent_row": 475,
+      "accepted": true,
+      "peak_speed": 0.1402623951435089,
+      "peak_spin": 1.0198006629943848,
+      "peak_ground_force": 503.5640869140625
+    },
+    {
+      "parent_row": 507,
+      "accepted": true,
+      "peak_speed": 0.13687920570373535,
+      "peak_spin": 0.35041677951812744,
+      "peak_ground_force": 547.9700927734375
+    },
+    {
+      "parent_row": 576,
+      "accepted": true,
+      "peak_speed": 0.013479127548635006,
+      "peak_spin": 0.1528138965368271,
+      "peak_ground_force": 440.97723388671875
+    },
+    {
+      "parent_row": 614,
+      "accepted": true,
+      "peak_speed": 0.07565408200025558,
+      "peak_spin": 0.5064108967781067,
+      "peak_ground_force": 443.22760009765625
+    },
+    {
+      "parent_row": 555,
+      "accepted": true,
+      "peak_speed": 0.06095001474022865,
+      "peak_spin": 0.9305983185768127,
+      "peak_ground_force": 466.158935546875
+    },
+    {
+      "parent_row": 530,
+      "accepted": true,
+      "peak_speed": 0.12183386087417603,
+      "peak_spin": 0.8170397281646729,
+      "peak_ground_force": 456.57452392578125
+    },
+    {
+      "parent_row": 481,
+      "accepted": true,
+      "peak_speed": 0.04418853670358658,
+      "peak_spin": 0.48902469873428345,
+      "peak_ground_force": 764.3569946289062
+    },
+    {
+      "parent_row": 315,
+      "accepted": true,
+      "peak_speed": 0.09495699405670166,
+      "peak_spin": 0.556388795375824,
+      "peak_ground_force": 481.66998291015625
+    },
+    {
+      "parent_row": 464,
+      "accepted": true,
+      "peak_speed": 0.14364449679851532,
+      "peak_spin": 0.35290050506591797,
+      "peak_ground_force": 504.05615234375
+    },
+    {
+      "parent_row": 218,
+      "accepted": true,
+      "peak_speed": 0.04125345125794411,
+      "peak_spin": 0.2557639181613922,
+      "peak_ground_force": 447.77899169921875
+    },
+    {
+      "parent_row": 182,
+      "accepted": true,
+      "peak_speed": 0.16086351871490479,
+      "peak_spin": 0.6233890652656555,
+      "peak_ground_force": 559.357177734375
+    },
+    {
+      "parent_row": 176,
+      "accepted": true,
+      "peak_speed": 0.06513530761003494,
+      "peak_spin": 0.42236843705177307,
+      "peak_ground_force": 443.8117370605469
+    },
+    {
+      "parent_row": 62,
+      "accepted": true,
+      "peak_speed": 0.07649298757314682,
+      "peak_spin": 0.4851174056529999,
+      "peak_ground_force": 457.0168151855469
+    },
+    {
+      "parent_row": 572,
+      "accepted": true,
+      "peak_speed": 0.10314253717660904,
+      "peak_spin": 0.6372548937797546,
+      "peak_ground_force": 448.8958435058594
+    },
+    {
+      "parent_row": 602,
+      "accepted": true,
+      "peak_speed": 0.09795030951499939,
+      "peak_spin": 0.7240799069404602,
+      "peak_ground_force": 447.6858215332031
+    },
+    {
+      "parent_row": 473,
+      "accepted": true,
+      "peak_speed": 0.15663893520832062,
+      "peak_spin": 0.785240650177002,
+      "peak_ground_force": 512.6398315429688
+    },
+    {
+      "parent_row": 524,
+      "accepted": true,
+      "peak_speed": 0.03690602257847786,
+      "peak_spin": 0.2454352229833603,
+      "peak_ground_force": 449.1975402832031
+    },
+    {
+      "parent_row": 200,
+      "accepted": true,
+      "peak_speed": 0.2746735215187073,
+      "peak_spin": 0.4897266924381256,
+      "peak_ground_force": 447.1177062988281
+    },
+    {
+      "parent_row": 483,
+      "accepted": true,
+      "peak_speed": 0.02525216154754162,
+      "peak_spin": 0.1789768785238266,
+      "peak_ground_force": 448.85943603515625
+    },
+    {
+      "parent_row": 378,
+      "accepted": false,
+      "peak_speed": 0.09631112962961197,
+      "peak_spin": 1.309464454650879,
+      "peak_ground_force": 846.8192138671875
+    },
+    {
+      "parent_row": 319,
+      "accepted": true,
+      "peak_speed": 0.5608270764350891,
+      "peak_spin": 1.5286897420883179,
+      "peak_ground_force": 508.1582336425781
+    },
+    {
+      "parent_row": 606,
+      "accepted": true,
+      "peak_speed": 0.022179456427693367,
+      "peak_spin": 0.24116864800453186,
+      "peak_ground_force": 445.1384582519531
+    },
+    {
+      "parent_row": 471,
+      "accepted": true,
+      "peak_speed": 0.06148860603570938,
+      "peak_spin": 0.420091450214386,
+      "peak_ground_force": 451.3355712890625
+    },
+    {
+      "parent_row": 441,
+      "accepted": true,
+      "peak_speed": 0.36647674441337585,
+      "peak_spin": 0.7296642661094666,
+      "peak_ground_force": 674.7124633789062
+    },
+    {
+      "parent_row": 450,
+      "accepted": true,
+      "peak_speed": 0.17746664583683014,
+      "peak_spin": 3.399700880050659,
+      "peak_ground_force": 601.7623291015625
+    },
+    {
+      "parent_row": 369,
+      "accepted": true,
+      "peak_speed": 0.32561469078063965,
+      "peak_spin": 0.7749940752983093,
+      "peak_ground_force": 941.4698486328125
+    },
+    {
+      "parent_row": 320,
+      "accepted": true,
+      "peak_speed": 0.45206063985824585,
+      "peak_spin": 1.255911111831665,
+      "peak_ground_force": 828.015869140625
+    },
+    {
+      "parent_row": 125,
+      "accepted": true,
+      "peak_speed": 0.2635296881198883,
+      "peak_spin": 0.6903704404830933,
+      "peak_ground_force": 448.4796142578125
+    },
+    {
+      "parent_row": 312,
+      "accepted": true,
+      "peak_speed": 0.1717820167541504,
+      "peak_spin": 3.0777761936187744,
+      "peak_ground_force": 555.8566284179688
+    },
+    {
+      "parent_row": 224,
+      "accepted": true,
+      "peak_speed": 0.17904873192310333,
+      "peak_spin": 0.1661262959241867,
+      "peak_ground_force": 451.0868225097656
+    },
+    {
+      "parent_row": 613,
+      "accepted": true,
+      "peak_speed": 0.0748073011636734,
+      "peak_spin": 0.40275201201438904,
+      "peak_ground_force": 449.8492431640625
+    },
+    {
+      "parent_row": 537,
+      "accepted": true,
+      "peak_speed": 0.026020292192697525,
+      "peak_spin": 0.1711597442626953,
+      "peak_ground_force": 442.1651611328125
+    },
+    {
+      "parent_row": 631,
+      "accepted": true,
+      "peak_speed": 0.21243645250797272,
+      "peak_spin": 1.1033835411071777,
+      "peak_ground_force": 513.5264892578125
+    },
+    {
+      "parent_row": 78,
+      "accepted": true,
+      "peak_speed": 0.09195947647094727,
+      "peak_spin": 0.04703386873006821,
+      "peak_ground_force": 442.1449890136719
+    },
+    {
+      "parent_row": 372,
+      "accepted": true,
+      "peak_speed": 0.4339504539966583,
+      "peak_spin": 3.0524070262908936,
+      "peak_ground_force": 594.1703491210938
+    },
+    {
+      "parent_row": 187,
+      "accepted": true,
+      "peak_speed": 0.35085758566856384,
+      "peak_spin": 0.7763334512710571,
+      "peak_ground_force": 451.97906494140625
+    },
+    {
+      "parent_row": 444,
+      "accepted": true,
+      "peak_speed": 0.13700608909130096,
+      "peak_spin": 1.498348593711853,
+      "peak_ground_force": 826.1446533203125
+    },
+    {
+      "parent_row": 211,
+      "accepted": true,
+      "peak_speed": 0.23921217024326324,
+      "peak_spin": 0.6650682091712952,
+      "peak_ground_force": 444.61138916015625
+    },
+    {
+      "parent_row": 192,
+      "accepted": true,
+      "peak_speed": 0.07423347234725952,
+      "peak_spin": 0.13856235146522522,
+      "peak_ground_force": 458.16680908203125
+    },
+    {
+      "parent_row": 632,
+      "accepted": true,
+      "peak_speed": 0.2900485694408417,
+      "peak_spin": 1.6985523700714111,
+      "peak_ground_force": 445.2864685058594
+    },
+    {
+      "parent_row": 491,
+      "accepted": true,
+      "peak_speed": 0.08408448845148087,
+      "peak_spin": 0.6656111478805542,
+      "peak_ground_force": 505.4867248535156
+    },
+    {
+      "parent_row": 9,
+      "accepted": true,
+      "peak_speed": 0.19006653130054474,
+      "peak_spin": 0.9415619373321533,
+      "peak_ground_force": 455.2055969238281
+    },
+    {
+      "parent_row": 608,
+      "accepted": true,
+      "peak_speed": 0.14841245114803314,
+      "peak_spin": 0.8759510517120361,
+      "peak_ground_force": 447.76751708984375
+    },
+    {
+      "parent_row": 169,
+      "accepted": true,
+      "peak_speed": 0.09908248484134674,
+      "peak_spin": 0.5484656691551208,
+      "peak_ground_force": 458.578857421875
+    },
+    {
+      "parent_row": 298,
+      "accepted": true,
+      "peak_speed": 0.49027734994888306,
+      "peak_spin": 0.3649495840072632,
+      "peak_ground_force": 580.6917114257812
+    },
+    {
+      "parent_row": 330,
+      "accepted": true,
+      "peak_speed": 0.21673910319805145,
+      "peak_spin": 1.3610012531280518,
+      "peak_ground_force": 452.5763244628906
+    },
+    {
+      "parent_row": 322,
+      "accepted": true,
+      "peak_speed": 0.14710327982902527,
+      "peak_spin": 0.7456889748573303,
+      "peak_ground_force": 452.5732116699219
+    },
+    {
+      "parent_row": 247,
+      "accepted": true,
+      "peak_speed": 0.2001112997531891,
+      "peak_spin": 0.3823412358760834,
+      "peak_ground_force": 451.2769775390625
+    },
+    {
+      "parent_row": 101,
+      "accepted": true,
+      "peak_speed": 0.2281770557165146,
+      "peak_spin": 1.8514405488967896,
+      "peak_ground_force": 495.7664794921875
+    },
+    {
+      "parent_row": 107,
+      "accepted": true,
+      "peak_speed": 0.1319987177848816,
+      "peak_spin": 1.0325565338134766,
+      "peak_ground_force": 477.3315734863281
+    },
+    {
+      "parent_row": 422,
+      "accepted": true,
+      "peak_speed": 0.3500462472438812,
+      "peak_spin": 0.2910366356372833,
+      "peak_ground_force": 500.0113525390625
+    }
+  ],
+  "metadata": {
+    "schema": "x2_pre_entrapment_v1",
+    "quat_order": "xyzw",
+    "root_frame": "link_origin",
+    "position_frame": "environment_local",
+    "velocity_frame": "world_axes",
+    "reset_protocol": "clear_action_and_observation_history_after_state_write_v1",
+    "replay_validated": true,
+    "parent_sha256": "dd778f29e8b4ee24b9a2976dc44f0df3c8067564f63ec566e2c5c15e9bd8aed2",
+    "parent_bank": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/fallen_states/x2_v140/bank.npz",
+    "asset_hashes": {
+      "X2-Ultra/X2-Ultra.usda": "5d76a730c24829c3ff3a37fe2961ff5e60ede113cdc30afdbf832e921140fbbc",
+      "X2-Ultra/payloads/Physics/mujoco.usda": "51803c7fa4296d324fd8f1efad2e88f4a701753e1a9497f21f0d9676855ed41a",
+      "X2-Ultra/payloads/Physics/physics.usda": "7aed9c08fc8516227b972af043d0a0c3d08509b26bb27ec35ac1c36e465c4202",
+      "X2-Ultra/payloads/Physics/physx.usda": "464e59d8939e93bbeed2b318b37e3fd262374c2ec110d8ac79f53d7ac0f972e9",
+      "X2-Ultra/payloads/base.usda": "2ae5b65511ed4d6d4d3c94cc2b9c4d15df763356edc42c4ff4fe7ce1b0f77f17",
+      "X2-Ultra/payloads/geometries.usd": "8041ffa10a62ca1c0f0573a8af53245f28c7e0aa4506f516637355fccbc2e91e",
+      "X2-Ultra/payloads/instances.usda": "dcf63e894eb4390ecbb93a36111a15511aba609ca78dc5e90cc04d9c68543489",
+      "X2-Ultra/payloads/materials.usda": "eed8b77577535e15c77902714e63d425d8869adac9a1ce6e76c59c955a68d801",
+      "X2-Ultra/payloads/robot.usda": "1d34330c80f2f99c0da8cf3b6b24cd610314fb4868b4b8291c2ab790a4e10f41",
+      "source/meshes/agibot.stl": "a9465b48bc12a9705ed84a6cebd8cd1adf86c6029a7be62a7d3020a61c685c92",
+      "source/meshes/head_pitch_link.stl": "765cd7690f861bba7bae520e7ba7be04234bc9ef423fa6679ef9fbf17de646ca",
+      "source/meshes/head_yaw_link.stl": "06060e2d2c61e80b6b21a7d33f0313accd92fe011f475a9eb95c830298673c3f",
+      "source/meshes/imu_in_pelvis_link.stl": "0ff4fb3447615cbc00a077165b4c49a45b9785911f555f5bb6892385a9394308",
+      "source/meshes/imu_in_torso_link.stl": "06a95800f3167a0f73b9eb9dc108ee7ecd639abaf23dfac4328ca80577d3a641",
+      "source/meshes/left_ankle_pitch_link.stl": "7b9171cb1d41938c0fb5bfb1f07345963332df8c212b1dcd7329699bf8dd947e",
+      "source/meshes/left_ankle_roll_link.stl": "89f4c318ec03d24b971651584f0dc094b70c81d8cb14242d3c364d4f4c7e7153",
+      "source/meshes/left_elbow_link.stl": "49346d3f616bac61a8108e23f0cc4d0361965c2073aef8d091bf22c1c60a357d",
+      "source/meshes/left_hip_pitch_link.stl": "3248cfcb160a0fe66e8dbd4f696458ef57e09dd620aadba9124482237b87aba3",
+      "source/meshes/left_hip_roll_link.stl": "d3fbaa7ac96d7040263d5535f925b0bbf9c48d63c465b7f7f6302c5cb007381a",
+      "source/meshes/left_hip_yaw_link.stl": "cb99a65a4bebfcc517ae6c36238ab695ef7b67e9acf2c9b50e351966ec2a0d89",
+      "source/meshes/left_knee_link.stl": "79437cc841abebdb09b6601b54656ebb16a20837503644eda03d1b5331581f30",
+      "source/meshes/left_shoulder_pitch_link.stl": "bc6faae5931e5d184e989ea57e46598cb6c06a8dbf142cba3b2135dae9170042",
+      "source/meshes/left_shoulder_roll_link.stl": "607ca0c704ebbd72b71a286a1678e5bbe82c71cacfccf3306812d413f4a9eb66",
+      "source/meshes/left_shoulder_yaw_link.stl": "8448bbfe7e22cefb29b0481404566bf79a8ae2f542ec09bce89a7f6cb384196c",
+      "source/meshes/left_wrist_pitch_link.stl": "e788de51902a93907c4ec6d62ea8b949f4747cce436d5a249edd211f6b16b404",
+      "source/meshes/left_wrist_roll_link.stl": "690c3d6199b93269e091d569557f2ddf5e95cad6259b810b81d07e3ecfd73c8c",
+      "source/meshes/left_wrist_yaw_link.stl": "f12fd39300f589ca12df52b00c000a19261fc847c558c1540911cfd708acf9da",
+      "source/meshes/lidar_chest_front_link.stl": "c17ad52f27c3e9f19b7cd8e7027c393bdc4913a7a27803d9d7729bfc0a5ce9f8",
+      "source/meshes/pelvis.stl": "19a02d072eb3aa6bb70a33942712d11342bf6f58d9f36af99cfd5f37678f178c",
+      "source/meshes/rgb_head_center_link.stl": "b101df14d774573b3b8bc02c3324be9e6107cd4c24f9471fe836998fdef3d096",
+      "source/meshes/rgb_head_rear_link.stl": "d65da262f1b8ebb3f110539d57482b4ff239499636e0a1964227dfa164c788a6",
+      "source/meshes/rgbd_head_front_link.stl": "74012dc6ccefa729fc44e0d47015c876f41a24610a5acdadf2947503cd042a1d",
+      "source/meshes/right_ankle_pitch_link.stl": "f7c4377a6b273d575a68a07ab278e59924e55dc328902f00c66520c13f5975e7",
+      "source/meshes/right_ankle_roll_link.stl": "39049286d27d91f5f5f0473a08cff52dd748f7ac00141edc4f6c6b09053f4dc9",
+      "source/meshes/right_elbow_link.stl": "d874d030557716abc7854d8eb3bb2c715d032ad96c714c75909894488820d00d",
+      "source/meshes/right_hip_pitch_link.stl": "9ca2c8d8b1a6b46cce1cbe6c9b0e381487d92f7b39216df602e480ece2ccb4e8",
+      "source/meshes/right_hip_roll_link.stl": "5ca3e69d45bfe7d8a209a2b235de95635852953feca9a0a4032b9a50d1eef61f",
+      "source/meshes/right_hip_yaw_link.stl": "ab21ff019f818cc7e9c79fc80d7a544bf8256f7c40c9fb53cecdb902e4fd54e9",
+      "source/meshes/right_knee_link.stl": "0205f0d017277fd323f3a835f61ab3b8c6de403a8ff7a247a6102398904b86bd",
+      "source/meshes/right_shoulder_pitch_link.stl": "3d7a48fd472436311cf58785ef69fbd547a4ca394ec98e18d4fb1ff7d7d0bcf4",
+      "source/meshes/right_shoulder_roll_link.stl": "97e0353794f28dc0c3da07f86fba878678c71d47397e0058559119ff832a76f0",
+      "source/meshes/right_shoulder_yaw_link.stl": "3cc9bcf54a77ac88c1aae187a2517fba163ffb12a30bf71de9a8f8444a877936",
+      "source/meshes/right_wrist_pitch_link.stl": "6b443af3e4c1e706dee7080e8860044d3335ef59a0ab0bd6692d873f2aecfd19",
+      "source/meshes/right_wrist_roll_link.stl": "f6ed0a2a01407c6f314b6b2c04e5df8914f60963f3b546622f6734f03d487c72",
+      "source/meshes/right_wrist_yaw_link.stl": "4cb4c932f96fe0c1ae1c8e2fedd8e985a723c3f97036ca1b8daef6250c114998",
+      "source/meshes/stereo_head_front_link.stl": "3959f7521b5073920acf5512fcfe0ef2fdd6a5b3a286b8d094608925458e8a7d",
+      "source/meshes/torso_link.stl": "5f179c78e9eceed634b804fd91fdb4e20a2a57e9397273da29a3fad3e93c3c30",
+      "source/meshes/waist_pitch_link.stl": "23e9c15ec385b98cb13a405f92146059476cbb4937dacc2cf9de60a9aec2f664",
+      "source/meshes/waist_yaw_link.stl": "72eb27c1384f5d61bebd6f3fedbe0c0efe172d7195688f3cbd4c6d252a8d3f0e",
+      "x2_ultra_v140.before_assembly_filters.usda": "4fac809e0edb625a9a3c7dbdee233692308d766f36986c220acb8aba4b0618e1",
+      "x2_ultra_v140.usda": "c9413725b3841b0bd72b31b61d5962c27fe8161d29eb0bfa63e3adb7ceae0b28"
+    },
+    "collection_method": "v140_actual_velocity_perturbed_drops_from_train_families",
+    "drop_height_range_m": [
+      0.002,
+      0.006
+    ],
+    "horizontal_force_range_n": [
+      250.0,
+      450.0
+    ],
+    "push_duration_s": 0.08,
+    "capture_time_s": 0.1,
+    "policy_recovery_validated": false
+  }
+}

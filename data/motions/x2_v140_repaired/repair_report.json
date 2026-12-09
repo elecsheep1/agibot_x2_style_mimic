@@ -1,0 +1,662 @@
+{
+  "complete": true,
+  "training_ready": false,
+  "clips": [
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/90ea21b53b_x2_getup_139_16_umr_v1_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/90ea21b53b_x2_getup_139_16_umr_v1_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.009292863349052827,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0018416827135211214,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.01401433025226373,
+      "max_root_translation_correction_m": 0.0013782743548374499,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/28cd62e4f0_x2_getup_139_17_umr_v1_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/28cd62e4f0_x2_getup_139_17_umr_v1_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.014911650598596685,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0018800714200020024,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.021027845310478188,
+      "max_root_translation_correction_m": 0.0013161325985351358,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/3a3123b119_x2_lafan_subject2_prone_getup_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/3a3123b119_x2_lafan_subject2_prone_getup_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.01339760831241213,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0014719842414636086,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.01787493379464805,
+      "max_root_translation_correction_m": 0.0007410456236079388,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/97a16b557c_x2_lafan_subject2_supine_roll_getup_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/97a16b557c_x2_lafan_subject2_supine_roll_getup_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.01466586225531645,
+          "min_self_distance_m": -0.002135229817944407
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0017835733685841494,
+          "min_self_distance_m": -6.140611512742917e-05
+        },
+        {
+          "iteration": 2,
+          "min_ground_m": 0.0016301141760251478,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.02603005698590599,
+      "max_root_translation_correction_m": 0.006346156359494967,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/8de5b449c6_x2_getup_139_16_umr_v1_50hz_mirror_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/8de5b449c6_x2_getup_139_16_umr_v1_50hz_mirror_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.009289035957758485,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.001864800976153668,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.014443410752277711,
+      "max_root_translation_correction_m": 0.0012150612479571166,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/982af5ecb1_x2_getup_139_17_umr_v1_50hz_mirror_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/982af5ecb1_x2_getup_139_17_umr_v1_50hz_mirror_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.014912170727004903,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0018721628244502374,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.021026279540432125,
+      "max_root_translation_correction_m": 0.0013142525193098331,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/a21db0289d_x2_lafan_subject2_prone_getup_umr_50hz_mirror_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/a21db0289d_x2_lafan_subject2_prone_getup_umr_50hz_mirror_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.013400515062775675,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0014751303606786552,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.017862510499320666,
+      "max_root_translation_correction_m": 0.0013740006576579145,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/0c6853f525_x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/0c6853f525_x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.014666130868504892,
+          "min_self_distance_m": -0.0025429938832765816
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0017090871028907079,
+          "min_self_distance_m": -5.812243092986066e-05
+        },
+        {
+          "iteration": 2,
+          "min_ground_m": 0.001634773906488269,
+          "min_self_distance_m": -9.190602195242222e-08
+        }
+      ],
+      "max_joint_correction_rad": 0.02610139551661045,
+      "max_root_translation_correction_m": 0.006380722870057504,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/e53ff68485_x2_lafan_subject4_getup_742_776_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/e53ff68485_x2_lafan_subject4_getup_742_776_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.0036179826980393265,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.00200184985483369,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.013091911795574007,
+      "max_root_translation_correction_m": 0.0009978906641667784,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/4eead2395f_x2_lafan_subject4_getup_1506_1554_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/4eead2395f_x2_lafan_subject4_getup_1506_1554_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.0043612077975809654,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0019854372538563453,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.010296415497385025,
+      "max_root_translation_correction_m": 0.0007772445052989241,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/b56465463c_x2_lafan_subject4_getup_2050_2086_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/b56465463c_x2_lafan_subject4_getup_2050_2086_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.004894380428750858,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.001978446432693251,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.014215527971058295,
+      "max_root_translation_correction_m": 0.0012613060972531676,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/da086cb463_x2_lafan_subject3_getup_3287_3392_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/da086cb463_x2_lafan_subject3_getup_3287_3392_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.0031101106693893904,
+          "min_self_distance_m": -0.00924495951515443
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0020033643559103226,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.04158163674097903,
+      "max_root_translation_correction_m": 0.0009638625718499938,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/15ee1293bc_x2_lafan_subject4_getup_742_776_umr_50hz_mirror_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/15ee1293bc_x2_lafan_subject4_getup_742_776_umr_50hz_mirror_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.0036368471262005903,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.002001864956334129,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.012959185525954493,
+      "max_root_translation_correction_m": 0.0009920342135739668,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/602f5ebaec_x2_lafan_subject4_getup_1506_1554_umr_50hz_mirror_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/602f5ebaec_x2_lafan_subject4_getup_1506_1554_umr_50hz_mirror_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.004357400090000144,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0019677912650312712,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.010290829095493503,
+      "max_root_translation_correction_m": 0.0007533090767802841,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/a6198fe64b_x2_lafan_subject4_getup_2050_2086_umr_50hz_mirror_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/a6198fe64b_x2_lafan_subject4_getup_2050_2086_umr_50hz_mirror_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.0049328548182398235,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0019885203259784046,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.014309858338886983,
+      "max_root_translation_correction_m": 0.0012699759037310132,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/856bd32bd0_x2_lafan_subject3_getup_3287_3392_umr_50hz_mirror_repaired_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/856bd32bd0_x2_lafan_subject3_getup_3287_3392_umr_50hz_mirror_repaired_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.003094628381076825,
+          "min_self_distance_m": -0.008534047627406578
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0019906470901616263,
+          "min_self_distance_m": -5.28839457810355e-07
+        }
+      ],
+      "max_joint_correction_rad": 0.023676388984521318,
+      "max_root_translation_correction_m": 0.0009556875690600597,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/c39fc34a94_x2_bml_standing_1_flat_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/c39fc34a94_x2_bml_standing_1_flat_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": 0.00011207054789409351,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.0,
+      "max_root_translation_correction_m": 0.0,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/d9f8e73681_x2_clip01_pushAndStumble1_subject2_standing_01_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/d9f8e73681_x2_clip01_pushAndStumble1_subject2_standing_01_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.0011667008820878955,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0019996361993497164,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.0077638421831449644,
+      "max_root_translation_correction_m": 0.0006707107885006725,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/91f06ecfba_x2_clip02_pushAndStumble1_subject2_standing_02_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/91f06ecfba_x2_clip02_pushAndStumble1_subject2_standing_02_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.0011646036950571093,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0020006416072433503,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.010707278794759079,
+      "max_root_translation_correction_m": 0.0011544307073872995,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/f527c512ec_x2_clip08_pushAndFall1_subject1_recovery_01_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/f527c512ec_x2_clip08_pushAndFall1_subject1_recovery_01_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.009623634822721938,
+          "min_self_distance_m": -0.00475721928573176
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0019850195648940597,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.026694099715964925,
+      "max_root_translation_correction_m": 0.0019829538868759156,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/0df4faffd2_x2_clip11_pushAndFall1_subject1_recovery_04_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/0df4faffd2_x2_clip11_pushAndFall1_subject1_recovery_04_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.008759427148465684,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0019924494194192635,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.01721840422761778,
+      "max_root_translation_correction_m": 0.0011971468772874472,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/74be039a75_x2_clip12_pushAndFall1_subject1_recovery_05_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/74be039a75_x2_clip12_pushAndFall1_subject1_recovery_05_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.010722251022268689,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0019988551232008912,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.02301667990421885,
+      "max_root_translation_correction_m": 0.0011873994010426214,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/f0b7ce840e_x2_clip27_pushAndStumble1_subject3_standing_backward_27_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/f0b7ce840e_x2_clip27_pushAndStumble1_subject3_standing_backward_27_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.0008370724862944018,
+          "min_self_distance_m": -0.005134670702785461
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0019994327245795307,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.009115747039992676,
+      "max_root_translation_correction_m": 0.0006995578547573933,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/7e63f00a5a_x2_clip33_pushAndStumble1_subject2_standing_user_33_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/7e63f00a5a_x2_clip33_pushAndStumble1_subject2_standing_user_33_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": 0.0008638341990558837,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.0,
+      "max_root_translation_correction_m": 0.0,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/f71bb8d67c_x2_clip34_pushAndStumble1_subject2_standing_user_34_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/f71bb8d67c_x2_clip34_pushAndStumble1_subject2_standing_user_34_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.0021098412008888623,
+          "min_self_distance_m": -0.0002897748551757427
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0019904511519758597,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.013036723663898742,
+      "max_root_translation_correction_m": 0.0012966458266758796,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/3f04cfc465_x2_clip35_pushAndStumble1_subject2_standing_user_35_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/3f04cfc465_x2_clip35_pushAndStumble1_subject2_standing_user_35_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.002716040808440068,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0019987827297054464,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.013493457911415319,
+      "max_root_translation_correction_m": 0.0011330769456419088,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/76909167a1_x2_clip36_pushAndStumble1_subject2_standing_user_36_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/76909167a1_x2_clip36_pushAndStumble1_subject2_standing_user_36_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.0017033114127537469,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.002001028067096164,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.011785161889702966,
+      "max_root_translation_correction_m": 0.0012713457932626016,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/46d9595f93_x2_getup_139_16_umr_v1_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/46d9595f93_x2_getup_139_16_umr_v1_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.009732720517143884,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0018414712326611307,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.014014330318409929,
+      "max_root_translation_correction_m": 0.0013782742874909326,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/924350df40_x2_getup_139_17_umr_v1_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/924350df40_x2_getup_139_17_umr_v1_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.014911650598596685,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0018747918963627555,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.021027845299169456,
+      "max_root_translation_correction_m": 0.0013161325955460823,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/a26f80c641_x2_lafan_subject2_supine_roll_getup_umr_50hz_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/a26f80c641_x2_lafan_subject2_supine_roll_getup_umr_50hz_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.01466586225531645,
+          "min_self_distance_m": -0.002135229817944407
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0017916603586747744,
+          "min_self_distance_m": -6.140611497066542e-05
+        },
+        {
+          "iteration": 2,
+          "min_ground_m": 0.0016085383278496464,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.026029605285686985,
+      "max_root_translation_correction_m": 0.006346158958168896,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/8b9594e786_x2_getup_139_16_umr_v1_50hz_mirror_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/8b9594e786_x2_getup_139_16_umr_v1_50hz_mirror_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.00972892659851618,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0018237336407772933,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.014436227797958081,
+      "max_root_translation_correction_m": 0.001215061238378612,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/4dda0d3088_x2_getup_139_17_umr_v1_50hz_mirror_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/4dda0d3088_x2_getup_139_17_umr_v1_50hz_mirror_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.014912170727004903,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0018722574442731968,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.0210262795419609,
+      "max_root_translation_correction_m": 0.0013142525191964238,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/f5ddebfcfe_x2_lafan_subject2_prone_getup_umr_50hz_mirror_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/f5ddebfcfe_x2_lafan_subject2_prone_getup_umr_50hz_mirror_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.013400515062775675,
+          "min_self_distance_m": 0.0
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0014746410539780638,
+          "min_self_distance_m": 0.0
+        }
+      ],
+      "max_joint_correction_rad": 0.01786251049076415,
+      "max_root_translation_correction_m": 0.0013740004968182395,
+      "status": "geometric_candidate_not_dynamics_validated"
+    },
+    {
+      "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/12ff51796d_x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror_raw.npz",
+      "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/data/motions/x2_v140_repaired/work/12ff51796d_x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror_projected.npz",
+      "history": [
+        {
+          "iteration": 0,
+          "min_ground_m": -0.014666130868504892,
+          "min_self_distance_m": -0.0025429938832765816
+        },
+        {
+          "iteration": 1,
+          "min_ground_m": 0.0017401288233378012,
+          "min_self_distance_m": -5.812243092771536e-05
+        },
+        {
+          "iteration": 2,
+          "min_ground_m": 0.0016355613885286266,
+          "min_self_distance_m": -8.86237825574996e-08
+        }
+      ],
+      "max_joint_correction_rad": 0.02610184546463412,
+      "max_root_translation_correction_m": 0.00638072372817064,
+      "status": "geometric_candidate_not_dynamics_validated"
+    }
+  ]
+}

@@ -97,3 +97,8 @@ docs/superpowers/
 # Local retarget workspaces contain duplicated meshes and intermediate solver files
 /data/motions/lafan_standingandrecovery/work/
 /MUJOCO_LOG.TXT
+
+# Versioned retarget solver work files
+/data/motions/x2_v140_repaired/work/
+
+/data/motions/x2_v140_proxy/work/

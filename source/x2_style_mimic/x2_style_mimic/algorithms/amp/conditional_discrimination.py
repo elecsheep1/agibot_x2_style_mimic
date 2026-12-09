@@ -6,15 +6,15 @@ from .discriminator import AMPWindowDiscriminator
 class GoalAMPDiscriminator(AMPWindowDiscriminator):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.network[0] = nn.Linear(self.num_steps * self.state_dim + 2, 1024).to(self.state_mean.device)
+        self.network[0] = nn.Linear(self.num_steps * self.state_dim + 3, 1024).to(self.state_mean.device)
         self.configure_optimizer(kwargs.get('learning_rate', 1e-4),
                                 kwargs.get('trunk_weight_decay', 1e-3),
                                 kwargs.get('head_weight_decay', 1e-1))
 
     def _labels(self, mode, n):
-        if mode.shape != (n,) or mode.dtype != torch.long or bool(((mode < 0) | (mode > 1)).any()):
-            raise ValueError('mode must be int64 [batch] in {0,1}')
-        return torch.nn.functional.one_hot(mode, 2).to(self.state_mean.dtype)
+        if mode.shape != (n,) or mode.dtype != torch.long or bool(((mode < 0) | (mode > 2)).any()):
+            raise ValueError('mode must be int64 [batch] in {0,1,2}')
+        return torch.nn.functional.one_hot(mode, 3).to(self.state_mean.dtype)
 
     def forward(self, windows, mode):
         x = self.normalize(windows)

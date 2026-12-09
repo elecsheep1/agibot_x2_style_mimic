@@ -1,0 +1,188 @@
+{
+  "left_hip_pitch_joint": {
+    "lower": -2.70526,
+    "upper": 2.556907,
+    "effort": 120.0,
+    "velocity": 11.93808
+  },
+  "left_hip_roll_joint": {
+    "lower": -0.235619,
+    "upper": 2.905973,
+    "effort": 120.0,
+    "velocity": 11.93808
+  },
+  "left_hip_yaw_joint": {
+    "lower": -1.858775925,
+    "upper": 3.604104925,
+    "effort": 120.0,
+    "velocity": 11.93808
+  },
+  "left_knee_joint": {
+    "lower": 0.0,
+    "upper": 2.408554,
+    "effort": 120.0,
+    "velocity": 11.93808
+  },
+  "left_ankle_pitch_joint": {
+    "lower": -0.802851,
+    "upper": 0.453786,
+    "effort": 60.0,
+    "velocity": 13.6136
+  },
+  "left_ankle_roll_joint": {
+    "lower": -0.2967059728,
+    "upper": 0.2967059728,
+    "effort": 36.0,
+    "velocity": 14.660799999999998
+  },
+  "right_hip_pitch_joint": {
+    "lower": -2.70526,
+    "upper": 2.556907,
+    "effort": 120.0,
+    "velocity": 11.93808
+  },
+  "right_hip_roll_joint": {
+    "lower": -2.905973,
+    "upper": 0.235619,
+    "effort": 120.0,
+    "velocity": 11.93808
+  },
+  "right_hip_yaw_joint": {
+    "lower": -3.604104925,
+    "upper": 1.858775925,
+    "effort": 120.0,
+    "velocity": 11.93808
+  },
+  "right_knee_joint": {
+    "lower": 0.0,
+    "upper": 2.408554,
+    "effort": 120.0,
+    "velocity": 11.93808
+  },
+  "right_ankle_pitch_joint": {
+    "lower": -0.802851,
+    "upper": 0.453786,
+    "effort": 60.0,
+    "velocity": 13.6136
+  },
+  "right_ankle_roll_joint": {
+    "lower": -0.2967059728,
+    "upper": 0.2967059728,
+    "effort": 36.0,
+    "velocity": 14.660799999999998
+  },
+  "waist_yaw_joint": {
+    "lower": -3.429572,
+    "upper": 2.120575,
+    "effort": 120.0,
+    "velocity": 11.93808
+  },
+  "waist_pitch_joint": {
+    "lower": -0.314159,
+    "upper": 0.314159,
+    "effort": 36.0,
+    "velocity": 14.660799999999998
+  },
+  "waist_roll_joint": {
+    "lower": -0.488692,
+    "upper": 0.488692,
+    "effort": 36.0,
+    "velocity": 14.661
+  },
+  "head_yaw_joint": {
+    "lower": -0.488692,
+    "upper": 0.488692,
+    "effort": 3.13125,
+    "velocity": 3.3109
+  },
+  "head_pitch_joint": {
+    "lower": -0.401425,
+    "upper": 0.488692,
+    "effort": 2.0,
+    "velocity": 10.472
+  },
+  "left_shoulder_pitch_joint": {
+    "lower": -3.080506,
+    "upper": 2.033309,
+    "effort": 60.0,
+    "velocity": 13.6136
+  },
+  "left_shoulder_roll_joint": {
+    "lower": -0.061087,
+    "upper": 3.0456,
+    "effort": 60.0,
+    "velocity": 13.6136
+  },
+  "left_shoulder_yaw_joint": {
+    "lower": -2.556907,
+    "upper": 2.556907,
+    "effort": 36.0,
+    "velocity": 14.660799999999998
+  },
+  "left_elbow_joint": {
+    "lower": -2.356194,
+    "upper": 0.0,
+    "effort": 36.0,
+    "velocity": 14.660799999999998
+  },
+  "left_wrist_yaw_joint": {
+    "lower": -2.556907,
+    "upper": 2.556907,
+    "effort": 36.0,
+    "velocity": 14.660799999999998
+  },
+  "left_wrist_pitch_joint": {
+    "lower": -0.523599,
+    "upper": 0.523599,
+    "effort": 6.0,
+    "velocity": 15.707999999999998
+  },
+  "left_wrist_roll_joint": {
+    "lower": -1.50971,
+    "upper": 0.724312,
+    "effort": 6.0,
+    "velocity": 15.707999999999998
+  },
+  "right_shoulder_pitch_joint": {
+    "lower": -3.080506,
+    "upper": 2.033309,
+    "effort": 60.0,
+    "velocity": 13.6136
+  },
+  "right_shoulder_roll_joint": {
+    "lower": -3.0456,
+    "upper": 0.061087,
+    "effort": 60.0,
+    "velocity": 13.6136
+  },
+  "right_shoulder_yaw_joint": {
+    "lower": -2.556907,
+    "upper": 2.556907,
+    "effort": 36.0,
+    "velocity": 14.660799999999998
+  },
+  "right_elbow_joint": {
+    "lower": -2.356194,
+    "upper": 0.0,
+    "effort": 36.0,
+    "velocity": 14.660799999999998
+  },
+  "right_wrist_yaw_joint": {
+    "lower": -2.556907,
+    "upper": 2.556907,
+    "effort": 36.0,
+    "velocity": 14.660799999999998
+  },
+  "right_wrist_pitch_joint": {
+    "lower": -0.523599,
+    "upper": 0.523599,
+    "effort": 6.0,
+    "velocity": 15.707999999999998
+  },
+  "right_wrist_roll_joint": {
+    "lower": -0.724312,
+    "upper": 1.50971,
+    "effort": 6.0,
+    "velocity": 15.707999999999998
+  }
+}

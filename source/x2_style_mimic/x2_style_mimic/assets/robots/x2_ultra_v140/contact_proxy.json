@@ -1,0 +1,202 @@
+{
+  "source": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/assets/robots/x2_ultra_v140/x2_ultra_v140.usda",
+  "source_sha256": "c9413725b3841b0bd72b31b61d5962c27fe8161d29eb0bfa63e3adb7ceae0b28",
+  "output": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/assets/robots/x2_ultra_v140/x2_ultra_v140_proxy.usda",
+  "settings": {
+    "segments": 3,
+    "margin_m": 0.0005,
+    "contact_offset_m": 0.002,
+    "rest_offset_m": 0.0
+  },
+  "changes": [
+    {
+      "body": "left_ankle_roll_link",
+      "path": "/Robot/Geometry/pelvis/left_hip_pitch_link/left_hip_roll_link/left_hip_yaw_link/left_knee_link/left_ankle_pitch_link/left_ankle_roll_link",
+      "disabled_meshes": [
+        "/Robot/Geometry/pelvis/left_hip_pitch_link/left_hip_roll_link/left_hip_yaw_link/left_knee_link/left_ankle_pitch_link/left_ankle_roll_link/left_ankle_roll_link_1/left_ankle_roll_link"
+      ],
+      "boxes": [
+        {
+          "center": [
+            -0.033354539424180984,
+            -5.960464477539063e-08,
+            -0.020627977326512337
+          ],
+          "half_size": [
+            0.03709263625741005,
+            0.06326122480630875,
+            0.05312797139585018
+          ]
+        },
+        {
+          "center": [
+            0.039830733090639114,
+            1.0110437870025635e-05,
+            -0.03093338944017887
+          ],
+          "half_size": [
+            0.03709263625741005,
+            0.06418321925401688,
+            0.04293340156972408
+          ]
+        },
+        {
+          "center": [
+            0.11301600560545921,
+            1.3355165719985962e-05,
+            -0.0446841511875391
+          ],
+          "half_size": [
+            0.03709263625741005,
+            0.06502133134007454,
+            0.02918597023189068
+          ]
+        }
+      ],
+      "source_vertices": 37729,
+      "source_point_sha256": "d9cc68130ddd6fc54dc015194bd0f2a64fb8e4744fd909f0188a5f5dff4a64c3"
+    },
+    {
+      "body": "right_ankle_roll_link",
+      "path": "/Robot/Geometry/pelvis/right_hip_pitch_link/right_hip_roll_link/right_hip_yaw_link/right_knee_link/right_ankle_pitch_link/right_ankle_roll_link",
+      "disabled_meshes": [
+        "/Robot/Geometry/pelvis/right_hip_pitch_link/right_hip_roll_link/right_hip_yaw_link/right_knee_link/right_ankle_pitch_link/right_ankle_roll_link/right_ankle_roll_link_1/right_ankle_roll_link"
+      ],
+      "boxes": [
+        {
+          "center": [
+            -0.03335456922650337,
+            -5.960464477539063e-08,
+            -0.02062796987593174
+          ],
+          "half_size": [
+            0.03709263625741005,
+            0.06326122480630875,
+            0.05312797884643078
+          ]
+        },
+        {
+          "center": [
+            0.03983070328831673,
+            1.0110437870025635e-05,
+            -0.030933415051549673
+          ],
+          "half_size": [
+            0.03709263625741005,
+            0.06418321925401688,
+            0.04293340576067567
+          ]
+        },
+        {
+          "center": [
+            0.11301597580313683,
+            1.3355165719985962e-05,
+            -0.044684192165732384
+          ],
+          "half_size": [
+            0.03709263625741005,
+            0.06502133134007454,
+            0.02918596650660038
+          ]
+        }
+      ],
+      "source_vertices": 35912,
+      "source_point_sha256": "7c90213003b4be3e8d4e104e13090b2b2642e71d859aac9785eb84f28f30ce39"
+    },
+    {
+      "body": "left_wrist_roll_link",
+      "path": "/Robot/Geometry/pelvis/waist_yaw_link/waist_pitch_link/torso_link/left_shoulder_pitch_link/left_shoulder_roll_link/left_shoulder_yaw_link/left_elbow_link/left_wrist_yaw_link/left_wrist_pitch_link/left_wrist_roll_link",
+      "disabled_meshes": [
+        "/Robot/Geometry/pelvis/waist_yaw_link/waist_pitch_link/torso_link/left_shoulder_pitch_link/left_shoulder_roll_link/left_shoulder_yaw_link/left_elbow_link/left_wrist_yaw_link/left_wrist_pitch_link/left_wrist_roll_link/left_wrist_roll_link_1/left_wrist_roll_link"
+      ],
+      "boxes": [
+        {
+          "center": [
+            0.010154236108064651,
+            -0.013845493085682392,
+            -0.15560049253205457
+          ],
+          "half_size": [
+            0.04572009938955307,
+            0.03152562855929136,
+            0.03460125834246477
+          ]
+        },
+        {
+          "center": [
+            0.010584648698568344,
+            -0.009172644466161728,
+            -0.08739797584712505
+          ],
+          "half_size": [
+            0.04489561069011688,
+            0.03581845659017563,
+            0.03460125834246477
+          ]
+        },
+        {
+          "center": [
+            -0.002149997279047966,
+            8.954480290412903e-05,
+            -0.01919545916219552
+          ],
+          "half_size": [
+            0.04235000993311405,
+            0.026440652936697007,
+            0.03460125834246476
+          ]
+        }
+      ],
+      "source_vertices": 18752,
+      "source_point_sha256": "e64f6329ce8943d7c1c61ee832a3ebcd5f6c89de0158621dd55aabb725afaaa2"
+    },
+    {
+      "body": "right_wrist_roll_link",
+      "path": "/Robot/Geometry/pelvis/waist_yaw_link/waist_pitch_link/torso_link/right_shoulder_pitch_link/right_shoulder_roll_link/right_shoulder_yaw_link/right_elbow_link/right_wrist_yaw_link/right_wrist_pitch_link/right_wrist_roll_link",
+      "disabled_meshes": [
+        "/Robot/Geometry/pelvis/waist_yaw_link/waist_pitch_link/torso_link/right_shoulder_pitch_link/right_shoulder_roll_link/right_shoulder_yaw_link/right_elbow_link/right_wrist_yaw_link/right_wrist_pitch_link/right_wrist_roll_link/right_wrist_roll_link_1/right_wrist_roll_link"
+      ],
+      "boxes": [
+        {
+          "center": [
+            0.010413363575935364,
+            0.01370170060545206,
+            -0.15561750469108424
+          ],
+          "half_size": [
+            0.04571973803639412,
+            0.03153301580995321,
+            0.03460466077427069
+          ]
+        },
+        {
+          "center": [
+            0.010822324082255363,
+            0.00901641696691513,
+            -0.08740818314254284
+          ],
+          "half_size": [
+            0.044867970898747445,
+            0.03582465174794197,
+            0.03460466077427069
+          ]
+        },
+        {
+          "center": [
+            -0.002149997279047966,
+            -0.00023293867707252502,
+            -0.019198861594001457
+          ],
+          "half_size": [
+            0.04235002110898495,
+            0.026434038683772088,
+            0.0346046607742707
+          ]
+        }
+      ],
+      "source_vertices": 17811,
+      "source_point_sha256": "ec51ba39de74b1d6fcd2353bd12bd0e0d62b0344290ef6017986c6ac2465e92d"
+    }
+  ],
+  "preserved": "visual meshes, joints, explicit mass/COM/inertia and assembly filters"
+}

@@ -39,9 +39,9 @@ PROJECT_DIR = Path(__file__).resolve().parents[6]
 MOTION_MANIFEST = (
     PROJECT_DIR / "data" / "motions" / "prone_getup2" / "motions_birth.json"
 )
-# AMP 严格分池：每池原有参考 75%，新增受扰/恢复参考 25%；不影响出生采样。
+# 三池 AMP：Recovery 保留原 75/25，Standing 仅静站，BalanceRecovery 使用受扰参考。
 AMP_MOTION_MANIFEST = (
-    PROJECT_DIR / "data" / "motions" / "lafan_standingandrecovery" / "amp_pools_v1" / "motions.json"
+    PROJECT_DIR / "data" / "motions" / "lafan_standingandrecovery" / "amp_pools_v1" / "motions_three_modes.json"
 )
 _ROBOT_PATH = "{ENV_REGEX_NS}/Robot/Geometry/base_link"
 _TORSO_PATH = _ROBOT_PATH + "/waist_yaw_link/waist_pitch_link/torso_link"
@@ -329,6 +329,11 @@ class GetUpRewardsCfg:
         weight=1.0
     )
 
+    balance_tracking = RewTerm(
+        func=getup_mdp.goal_balance_tracking_reward,
+        weight=1.0,
+    )
+
     head_contact = RewTerm(
         func=getup_mdp.head_contact_penalty,
         weight=-2.0,
@@ -482,11 +487,37 @@ class X2MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "enter_duration_s": 0.20, "exit_duration_s": 0.30,
         "enter_speed": 0.50, "enter_spin": 0.80,
         "min_progress": 0.02, "grace_time": 8.0, "patience": 6.0,
+
+        # Standing -> BalanceRecovery：短暂确认轻中度失稳。
+        "balance_enter_height": 0.56,
+        "balance_enter_tilt_deg": 28.0,
+        "balance_enter_speed": 0.55,
+        "balance_enter_spin": 0.90,
+        "balance_enter_duration_s": 0.06,
+
+        # BalanceRecovery -> Standing：更严格且持续的稳定条件。
+        "balance_return_height": 0.60,
+        "balance_return_tilt_deg": 15.0,
+        "balance_return_speed": 0.20,
+        "balance_return_spin": 0.40,
+        "balance_return_duration_s": 0.50,
     }
     goal_tracking_cfg: dict = {
         "target_root_height": 0.64, "height_sigma": 0.20,
         "root_tilt_sigma": 0.60, "torso_tilt_sigma": 0.70,
         "linear_sigma": 0.25, "angular_sigma": 0.60,
+
+        # BalanceRecovery：允许恢复过程中存在必要运动。
+        "balance_linear_allowance": 0.35,
+        "balance_angular_allowance": 0.80,
+
+        # 超过允许速度后的降分宽度。
+        "balance_linear_sigma": 0.60,
+        "balance_angular_sigma": 1.20,
+
+        # 避免短暂离地或较大运动让整个任务信号归零。
+        "balance_support_floor": 0.50,
+        "balance_motion_floor": 0.50,
     }
 
     def __post_init__(self):

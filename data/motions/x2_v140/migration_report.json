@@ -1,0 +1,279 @@
+{
+  "complete": true,
+  "training_ready": false,
+  "model": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/source/x2_style_mimic/x2_style_mimic/assets/robots/x2_ultra_v140/mujoco/x2_v140.xml",
+  "clips": [
+    {
+      "source": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_16_umr_v1_50hz.npz",
+      "output": "clips/90ea21b53b_x2_getup_139_16_umr_v1_50hz.npz",
+      "sha256": "90ea21b53bde2eaedaeb1e95ae9e22b7a2fd44e7c53ce24dc698c7c03514a107",
+      "frames": 312,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.0056497035548090935
+    },
+    {
+      "source": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_17_umr_v1_50hz.npz",
+      "output": "clips/28cd62e4f0_x2_getup_139_17_umr_v1_50hz.npz",
+      "sha256": "28cd62e4f03694dfe068662672da1410da2ed1cd8a6506e65e3fe4996f28579b",
+      "frames": 478,
+      "limit_correction_max_rad": 9.822616576782295e-07,
+      "max_fk_position_change_m": 0.0058436612598598
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject2_prone_getup_umr_50hz.npz",
+      "output": "clips/3a3123b119_x2_lafan_subject2_prone_getup_umr_50hz.npz",
+      "sha256": "3a3123b119ff560bb14cc29f81870e2b02312e31370cc867225f4e96226e6a56",
+      "frames": 340,
+      "limit_correction_max_rad": 9.822616576782295e-07,
+      "max_fk_position_change_m": 0.0057058436796069145
+    },
+    {
+      "source": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_lafan_subject2_supine_roll_getup_umr_50hz.npz",
+      "output": "clips/97a16b557c_x2_lafan_subject2_supine_roll_getup_umr_50hz.npz",
+      "sha256": "97a16b557c4f15b06e0c73a72b2c8fe79f6938e417677874a19f1f4e437bb21f",
+      "frames": 250,
+      "limit_correction_max_rad": 0.006689485015868968,
+      "max_fk_position_change_m": 0.007267577573657036
+    },
+    {
+      "source": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_16_umr_v1_50hz_mirror.npz",
+      "output": "clips/8de5b449c6_x2_getup_139_16_umr_v1_50hz_mirror.npz",
+      "sha256": "8de5b449c646e59053988b94e9e08f38fc5895822c273f3e8481c222acbb3605",
+      "frames": 312,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005664937663823366
+    },
+    {
+      "source": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_getup_139_17_umr_v1_50hz_mirror.npz",
+      "output": "clips/982af5ecb1_x2_getup_139_17_umr_v1_50hz_mirror.npz",
+      "sha256": "982af5ecb17ee8cc294a58961d473c0f7d0213fbe0360923185ec7a4b9ce3a64",
+      "frames": 478,
+      "limit_correction_max_rad": 9.822616576782295e-07,
+      "max_fk_position_change_m": 0.005790540017187595
+    },
+    {
+      "source": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz",
+      "output": "clips/a21db0289d_x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz",
+      "sha256": "a21db0289d26e7aa3a82b0e9c5696401be80568c745cb6dbcb616c48f4d10711",
+      "frames": 304,
+      "limit_correction_max_rad": 9.822616576782295e-07,
+      "max_fk_position_change_m": 0.005902958568185568
+    },
+    {
+      "source": "data/motions/prone_getup2/amp_tail_trim_20261129_172823/x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz",
+      "output": "clips/0c6853f525_x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz",
+      "sha256": "0c6853f5259df1735cd5c13e13208bb35fb2177b4424bf6f385c95d2fdd47f04",
+      "frames": 250,
+      "limit_correction_max_rad": 0.006689485015868968,
+      "max_fk_position_change_m": 0.005747706163674593
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject4_getup_742_776_umr_50hz.npz",
+      "output": "clips/e53ff68485_x2_lafan_subject4_getup_742_776_umr_50hz.npz",
+      "sha256": "e53ff68485f54108106e67f69e0c782411f0767db11472ac2ff45e34671ba6b5",
+      "frames": 85,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005772862583398819
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject4_getup_1506_1554_umr_50hz.npz",
+      "output": "clips/4eead2395f_x2_lafan_subject4_getup_1506_1554_umr_50hz.npz",
+      "sha256": "4eead2395fefe3c9f215085318e56286482b5410c9ab40d3929cc2288f7d4ea5",
+      "frames": 121,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005463249981403351
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject4_getup_2050_2086_umr_50hz.npz",
+      "output": "clips/b56465463c_x2_lafan_subject4_getup_2050_2086_umr_50hz.npz",
+      "sha256": "b56465463cdbd4ac841dd7f3c2438899d8f621ffea84244d0a6658f8dbb29bbc",
+      "frames": 91,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005766978953033686
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject3_getup_3287_3392_umr_50hz.npz",
+      "output": "clips/da086cb463_x2_lafan_subject3_getup_3287_3392_umr_50hz.npz",
+      "sha256": "da086cb46390f7345d3f9752ea9d39a0d8d52a913a5d7928c501f3dd0d1083a1",
+      "frames": 176,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005471664480865002
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject4_getup_742_776_umr_50hz_mirror.npz",
+      "output": "clips/15ee1293bc_x2_lafan_subject4_getup_742_776_umr_50hz_mirror.npz",
+      "sha256": "15ee1293bc369b53b0870b77568b588542684668c8a4cb555a6f90b8d8c1551d",
+      "frames": 85,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.00524241104722023
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject4_getup_1506_1554_umr_50hz_mirror.npz",
+      "output": "clips/602f5ebaec_x2_lafan_subject4_getup_1506_1554_umr_50hz_mirror.npz",
+      "sha256": "602f5ebaece972c37db74693765347931855c44b0d6818bb11c94c311a41fc10",
+      "frames": 121,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005095621570944786
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject4_getup_2050_2086_umr_50hz_mirror.npz",
+      "output": "clips/a6198fe64b_x2_lafan_subject4_getup_2050_2086_umr_50hz_mirror.npz",
+      "sha256": "a6198fe64b777c38470fb8f2c5997a1e39ce8929632770981982f5f684f08081",
+      "frames": 91,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005133955739438534
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject3_getup_3287_3392_umr_50hz_mirror_repaired.npz",
+      "output": "clips/856bd32bd0_x2_lafan_subject3_getup_3287_3392_umr_50hz_mirror_repaired.npz",
+      "sha256": "856bd32bd05e4c9813d148b6a4f32f22fb26a29279fcd27023c47c3e51de934f",
+      "frames": 176,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005474376957863569
+    },
+    {
+      "source": "data/motions/bml_locomotion_umr_x2_v1/standing_50hz/repaired/x2_bml_standing_1_flat_50hz.npz",
+      "output": "clips/c39fc34a94_x2_bml_standing_1_flat_50hz.npz",
+      "sha256": "c39fc34a9458ecbd2f82f4d5a3a95374c4e99a6612b9a27a4ce6e614a3b30f3d",
+      "frames": 149,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005209415685385466
+    },
+    {
+      "source": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip01_pushAndStumble1_subject2_standing_01_umr_50hz.npz",
+      "output": "clips/d9f8e73681_x2_clip01_pushAndStumble1_subject2_standing_01_umr_50hz.npz",
+      "sha256": "d9f8e736818b4c5d109707b0201db4efb4c3372bd4a66aafaade1ce187372c75",
+      "frames": 94,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005957252811640501
+    },
+    {
+      "source": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip02_pushAndStumble1_subject2_standing_02_umr_50hz.npz",
+      "output": "clips/91f06ecfba_x2_clip02_pushAndStumble1_subject2_standing_02_umr_50hz.npz",
+      "sha256": "91f06ecfba88e0476df8f60452bb0002f78246242e57e769073cf0311118be1e",
+      "frames": 107,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.00573620805516839
+    },
+    {
+      "source": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip08_pushAndFall1_subject1_recovery_01_umr_50hz.npz",
+      "output": "clips/f527c512ec_x2_clip08_pushAndFall1_subject1_recovery_01_umr_50hz.npz",
+      "sha256": "f527c512ecafe918df4bf2212c9e17ea31f039d7aab7bfa56be357cbcbef99b7",
+      "frames": 177,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005659942515194416
+    },
+    {
+      "source": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip11_pushAndFall1_subject1_recovery_04_umr_50hz.npz",
+      "output": "clips/0df4faffd2_x2_clip11_pushAndFall1_subject1_recovery_04_umr_50hz.npz",
+      "sha256": "0df4faffd2e3d57ccf08228d38e36f7c0884c9502794dbaac5af61f6833218ee",
+      "frames": 129,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005547442939132452
+    },
+    {
+      "source": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip12_pushAndFall1_subject1_recovery_05_umr_50hz.npz",
+      "output": "clips/74be039a75_x2_clip12_pushAndFall1_subject1_recovery_05_umr_50hz.npz",
+      "sha256": "74be039a756eeaf766124289e3e40c9967bbb7161faf10780a3ba24c05781023",
+      "frames": 130,
+      "limit_correction_max_rad": 0.0001388405075073429,
+      "max_fk_position_change_m": 0.005895014386624098
+    },
+    {
+      "source": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip27_pushAndStumble1_subject3_standing_backward_27_umr_50hz.npz",
+      "output": "clips/f0b7ce840e_x2_clip27_pushAndStumble1_subject3_standing_backward_27_umr_50hz.npz",
+      "sha256": "f0b7ce840eb2f53ec79c65e3264070f3be3a9a55d342f8467552ad689047b249",
+      "frames": 72,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005479535553604364
+    },
+    {
+      "source": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip33_pushAndStumble1_subject2_standing_user_33_umr_50hz.npz",
+      "output": "clips/7e63f00a5a_x2_clip33_pushAndStumble1_subject2_standing_user_33_umr_50hz.npz",
+      "sha256": "7e63f00a5a91e1a4c06847e6e147ec01cd70aaef3762fdbf229f6f871ab500b9",
+      "frames": 69,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005412509199231863
+    },
+    {
+      "source": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip34_pushAndStumble1_subject2_standing_user_34_umr_50hz.npz",
+      "output": "clips/f71bb8d67c_x2_clip34_pushAndStumble1_subject2_standing_user_34_umr_50hz.npz",
+      "sha256": "f71bb8d67ca2966b98dab43edfbfa0f7a4a9613fac78084994cfe664c0b10999",
+      "frames": 576,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.0059365383349359035
+    },
+    {
+      "source": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip35_pushAndStumble1_subject2_standing_user_35_umr_50hz.npz",
+      "output": "clips/3f04cfc465_x2_clip35_pushAndStumble1_subject2_standing_user_35_umr_50hz.npz",
+      "sha256": "3f04cfc465471f78ac5884bd11da314ff30c58fb8bb017912be0d4a8c9786cd8",
+      "frames": 121,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.006003744434565306
+    },
+    {
+      "source": "data/motions/lafan_standingandrecovery/amp_pools_v1/x2_clip36_pushAndStumble1_subject2_standing_user_36_umr_50hz.npz",
+      "output": "clips/76909167a1_x2_clip36_pushAndStumble1_subject2_standing_user_36_umr_50hz.npz",
+      "sha256": "76909167a1f5b692843d9fc56d614fd28edb0b9cacbbfad8a0d05637e6aca53b",
+      "frames": 86,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005618589464575052
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_getup_139_16_umr_v1_50hz.npz",
+      "output": "clips/46d9595f93_x2_getup_139_16_umr_v1_50hz.npz",
+      "sha256": "46d9595f93e0ec2800a8caad8df14c4e2a78e0c45db2e2a1dee710dfca97115e",
+      "frames": 544,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.0056497035548090935
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_getup_139_17_umr_v1_50hz.npz",
+      "output": "clips/924350df40_x2_getup_139_17_umr_v1_50hz.npz",
+      "sha256": "924350df4087858e425af430d05b41a4a6ca1166258cec184971ef276c2686ca",
+      "frames": 599,
+      "limit_correction_max_rad": 9.822616576782295e-07,
+      "max_fk_position_change_m": 0.0058436612598598
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject2_supine_roll_getup_umr_50hz.npz",
+      "output": "clips/a26f80c641_x2_lafan_subject2_supine_roll_getup_umr_50hz.npz",
+      "sha256": "a26f80c6418157b465a63f2831728076bd0e99b08f1e2faa1a2e6cdb96c5e9ce",
+      "frames": 284,
+      "limit_correction_max_rad": 0.006689485015868968,
+      "max_fk_position_change_m": 0.007267577573657036
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_getup_139_16_umr_v1_50hz_mirror.npz",
+      "output": "clips/8b9594e786_x2_getup_139_16_umr_v1_50hz_mirror.npz",
+      "sha256": "8b9594e7869ec757a908cdc8efe6e12561b597fc8107e58b35261dcb7543e572",
+      "frames": 544,
+      "limit_correction_max_rad": 0.0,
+      "max_fk_position_change_m": 0.005664937663823366
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_getup_139_17_umr_v1_50hz_mirror.npz",
+      "output": "clips/4dda0d3088_x2_getup_139_17_umr_v1_50hz_mirror.npz",
+      "sha256": "4dda0d3088e381ace6f42316515adae4316ebba63870f54544e4a77dee96950c",
+      "frames": 599,
+      "limit_correction_max_rad": 9.822616576782295e-07,
+      "max_fk_position_change_m": 0.005790540017187595
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz",
+      "output": "clips/f5ddebfcfe_x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz",
+      "sha256": "f5ddebfcfe3e893367eda32b5ca04176d1ff19880b07818f00b6d99d62aaf3c8",
+      "frames": 340,
+      "limit_correction_max_rad": 9.822616576782295e-07,
+      "max_fk_position_change_m": 0.005902958568185568
+    },
+    {
+      "source": "data/motions/prone_getup2/x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz",
+      "output": "clips/12ff51796d_x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz",
+      "sha256": "12ff51796d186a6924a9abac344ff971ae755de43a9fc1612f66496906958eba",
+      "frames": 284,
+      "limit_correction_max_rad": 0.006689485015868968,
+      "max_fk_position_change_m": 0.005788726732134819
+    }
+  ]
+}

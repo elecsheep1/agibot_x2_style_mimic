@@ -28,10 +28,10 @@ class MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "step_dt": 0.02,
         "num_steps": 5,
         # 顺序：Recovery、Standing。
-        "task_reward_weights": (5.0, 10.0),
+        "task_reward_weights": (5.0, 15.0, 10.0),
 
         # 在风格课程权重基础上，分别调整两阶段强度。
-        "style_reward_mode_scales": (1.0, 0.8),
+        "style_reward_mode_scales": (1.0, 0.8, 0.8),
         "style_reward_mapping": "softplus",
         # 动态课程关闭时使用；启用后实际权重由课程维护。
         "style_reward_weight": 40.0,
@@ -71,6 +71,12 @@ class X2MultiMotionAMPRunnerCfg(PPORunnerCfg):
         "critic": ["policy", "privileged", "goal"],
     }
     resume = False
+
+    def __post_init__(self):
+        # Goal bits/timers are already bounded; normalize physical groups only.
+        model = "x2_style_mimic.algorithms.amp.goal_model:GoalMLPModel"
+        self.actor.class_name = model
+        self.critic.class_name = model
 
     algorithm: MultiMotionAMPAlgorithmCfg = (
         MultiMotionAMPAlgorithmCfg(

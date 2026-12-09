@@ -174,3 +174,16 @@ class ActionSecondDifferencePenalty(ManagerTermBase):
             self._history_count.add_(1).clamp_(max=2)
 
         return penalty
+
+
+def joint_target_limit_penalty(
+    env: ManagerBasedRLEnv,
+    action_name: str = "joint_pos",
+) -> torch.Tensor:
+    """惩罚裁剪前位置目标超出硬限位的部分。
+
+    返回每个环境的越界平方和。
+    不在这里乘负权重或 dt。
+    """
+    action_term = env.action_manager.get_term(action_name)
+    return action_term.target_limit_cost

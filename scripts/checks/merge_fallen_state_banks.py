@@ -13,6 +13,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--inputs',type=Path,nargs='+',required=True)
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--allow-incomplete-coverage',action='store_true',help='Allow completed collections whose train/holdout coverage is incomplete individually; the merged output must cover all groups')
     args=parser.parse_args()
     if args.output.exists() or args.output.with_suffix('.report.json').exists():
         parser.error('Output/report exists')
@@ -20,8 +21,10 @@ def main():
     first=banks[0];rows=[];seen={};offset=0;provenance=[];modes={}
     for path,bank in zip(args.inputs,banks):
         meta=bank['metadata']
-        if not meta.get('collection_report',{}).get('complete') or not meta['collection_report'].get('training_ready'):
-            raise ValueError(f'Input is incomplete or not training ready: {path}')
+        if not meta.get('collection_report',{}).get('complete'):
+            raise ValueError(f'Input collection is incomplete: {path}')
+        if not meta['collection_report'].get('training_ready') and not args.allow_incomplete_coverage:
+            raise ValueError(f'Input lacks complete coverage: {path}')
         for key in ['asset_hashes','reference_files','reference_sha256']:
             if meta.get(key)!=first['metadata'].get(key):raise ValueError(f'{key} differs: {path}')
         if bank['joint_names'].tolist()!=first['joint_names'].tolist():raise ValueError('Joint ordering differs')
@@ -45,6 +48,8 @@ def main():
     report=dict(complete=True,training_ready=all(coverage.values()) and all(near_coverage.values()),
         count=len(rows),coverage=coverage,near_coverage=near_coverage,inputs=provenance,
         split_policy='Original split membership preserved; family IDs offset by input; no holdout moved to train')
+    if args.allow_incomplete_coverage and not report['training_ready']:
+        raise ValueError('Merged collection still lacks source/motion train/holdout coverage')
     meta={k:first['metadata'][k] for k in ['asset_hashes','reference_files','reference_sha256']}
     meta.update(collection_report=report,family_collection_modes=modes,
         generator=str(Path(__file__).resolve()),generator_sha256=sha256(__file__),

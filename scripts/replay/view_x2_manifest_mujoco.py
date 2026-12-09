@@ -36,6 +36,10 @@ def main():
         p=manifest.parent/entries[state['index']]['file'];m,q,t,*_=load_input(p);d=mujoco.MjData(m);dt=float(t[1]-t[0]);state['change']=False
         with np.load(p,allow_pickle=False) as z:meta=json.loads(z['metadata_json'].item())
         offset=float(meta.get('amp_idle_trim',{}).get('original_time_start_s',0.))
+        entry=entries[state['index']]
+        version=meta.get('asset_version',p.parent.name)
+        review=f" | clip{int(entry['review_id']):02d}" if 'review_id' in entry else ''
+        label=f"{version} | {state['index']+1}/{len(entries)} | {entry.get('mode','reference')}{review}"
         print(f"PLAY {state['index']+1}/{len(entries)} {p} | trimmed {offset:.2f}s",flush=True)
         with mujoco.viewer.launch_passive(m,d,key_callback=key) as viewer:
             viewer.cam.distance=2.4;viewer.cam.azimuth=135;viewer.cam.elevation=-18
@@ -64,7 +68,7 @@ def main():
                                 mujoco.mjv_connector(g,mujoco.mjtGeom.mjGEOM_LINE,2. if major else 1.,a,b)
                                 scene.ngeom+=1
                 viewer.set_texts([(mujoco.mjtFontScale.mjFONTSCALE_100,mujoco.mjtGridPos.mjGRID_TOPLEFT,
-                    f"{p.parent.name} | {state['index']+1}/{len(entries)}  {p.name}\nFrame {frame}/{len(t)-1}  t={t[frame]:.2f}/{t[-1]:.2f}s  original t={offset+t[frame]:.2f}s\n{'PAUSED' if state['paused'] else 'PLAY'} {state['speed']:.3g}x  trimmed lead={offset:.2f}s",
+                    f"{label}\n{p.name}\nFrame {frame}/{len(t)-1}  t={t[frame]:.2f}/{t[-1]:.2f}s\n{'PAUSED' if state['paused'] else 'PLAY'} {state['speed']:.3g}x",
                     'N/P next/previous | Space pause\nLeft/Right step | R restart | [ / ] speed\n1-9 direct select | PgUp/PgDn previous/next')])
                 viewer.sync();time.sleep(1/120)
             if not state['change']:return

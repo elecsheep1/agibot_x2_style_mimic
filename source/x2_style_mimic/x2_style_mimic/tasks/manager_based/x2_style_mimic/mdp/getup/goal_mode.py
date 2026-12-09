@@ -1,15 +1,16 @@
-"""Recovery/standing modes. Stage update is a first termination term, not a reward."""
+"""Recovery/standing/balance recovery modes. Stage update is a first termination term, not a reward."""
 import math
 import torch
 from isaaclab.managers import ManagerTermBase, SceneEntityCfg
 from .getup import ground_contact_force
 
-RECOVERY, STANDING = 0, 1
+RECOVERY, STANDING, BALANCE_RECOVERY = 0, 1, 2
 
 class GoalModeState:
     def __init__(self, n, device):
         with torch.inference_mode(False):
             self.mode = torch.zeros(n, dtype=torch.long, device=device)
+            self.succeeded = torch.zeros(n, dtype=torch.bool, device=device)
             self.enter_s = torch.zeros(n, device=device)
             self.exit_s = torch.zeros(n, device=device)
             # Snapshots survive automatic reset; used by this transition's rewards/AMP.
@@ -17,6 +18,7 @@ class GoalModeState:
             self.next_mode = self.mode.clone()
             self.recovery_reward = torch.zeros(n, device=device)
             self.standing_reward = torch.zeros(n, device=device)
+            self.balance_reward = torch.zeros(n, device=device)
             self.recovery_age = torch.zeros(n, device=device)
             self.best_height = torch.full((n,), -torch.inf, device=device)
             self.idle_s = torch.zeros(n, device=device)
@@ -24,30 +26,116 @@ class GoalModeState:
     @torch.no_grad()
     def update(self, height, root_up, torso_up, supported, speed, spin, dt, cfg):
         old = self.mode.clone()
-        enter = ((height >= cfg['enter_height'])
-                & (root_up >= math.cos(math.radians(cfg['enter_tilt_deg'])))
-                & (torso_up >= math.cos(math.radians(cfg['enter_tilt_deg'])))
-                & supported & (speed <= cfg['enter_speed']) & (spin <= cfg['enter_spin']))
-        leave = ((height < cfg['exit_height'])
-                | (root_up < math.cos(math.radians(cfg['exit_tilt_deg'])))
-                | (torso_up < math.cos(math.radians(cfg['exit_tilt_deg']))))
-        # Severe instability bypasses the exit debounce timer.
-        # Missing keys retain the previous behavior for legacy configurations.
-        severe_leave = ((height < cfg.get('severe_exit_height', -math.inf))
-                | (root_up < math.cos(math.radians(cfg.get('severe_exit_tilt_deg', 180.0))))
-                | (torso_up < math.cos(math.radians(cfg.get('severe_exit_tilt_deg', 180.0)))))
-        self.enter_s.copy_(torch.where((old == RECOVERY) & enter, self.enter_s + dt, 0.))
-        self.exit_s.copy_(torch.where((old == STANDING) & leave, self.exit_s + dt, 0.))
-        new = torch.where((old == RECOVERY) & (self.enter_s + 1e-6 >= cfg['enter_duration_s']), STANDING, old)
-        new = torch.where((old == STANDING) & ((self.exit_s + 1e-6 >= cfg['exit_duration_s']) | severe_leave), RECOVERY, new)
+
+        min_up = torch.minimum(root_up, torso_up)
+
+        # 基本站稳：Recovery -> Standing。
+        enter = (
+            (height >= cfg["enter_height"])
+            & (min_up >= math.cos(math.radians(cfg["enter_tilt_deg"])))
+            & supported
+            & (speed <= cfg["enter_speed"])
+            & (spin <= cfg["enter_spin"])
+        )
+
+        # 严重失稳优先级最高。
+        severe = (
+            (height < cfg["severe_exit_height"])
+            | (
+                min_up
+                < math.cos(math.radians(cfg["severe_exit_tilt_deg"]))
+            )
+        )
+
+        # 轻中度失稳：仅允许 Standing -> BalanceRecovery。
+        disturbed = (
+            (height < cfg["balance_enter_height"])
+            | (
+                min_up
+                < math.cos(math.radians(cfg["balance_enter_tilt_deg"]))
+            )
+            | (speed > cfg["balance_enter_speed"])
+            | (spin > cfg["balance_enter_spin"])
+        )
+
+        # 受扰后恢复稳定：BalanceRecovery -> Standing。
+        balanced = (
+            (height >= cfg["balance_return_height"])
+            & (
+                min_up
+                >= math.cos(math.radians(cfg["balance_return_tilt_deg"]))
+            )
+            & supported
+            & (speed <= cfg["balance_return_speed"])
+            & (spin <= cfg["balance_return_spin"])
+        )
+
+        # enter_s：Recovery 的站立确认计时，
+        #          或 BalanceRecovery 的恢复稳定计时。
+        accumulating = (
+            ((old == RECOVERY) & enter)
+            | ((old == BALANCE_RECOVERY) & balanced)
+        )
+        self.enter_s.copy_(
+            torch.where(accumulating, self.enter_s + dt, 0.0)
+        )
+
+        # exit_s：Standing 的轻中度失稳确认计时。
+        self.exit_s.copy_(
+            torch.where(
+                (old == STANDING) & self.succeeded & disturbed,
+                self.exit_s + dt,
+                0.0,
+            )
+        )
+
+        new = old.clone()
+
+        recovered = (
+            (old == RECOVERY)
+            & enter
+            & (self.enter_s + 1e-6 >= cfg["enter_duration_s"])
+        )
+        new[recovered] = STANDING
+
+        lost_balance = (
+            (old == STANDING)
+            & self.succeeded
+            & disturbed
+            & (
+                self.exit_s + 1e-6
+                >= cfg["balance_enter_duration_s"]
+            )
+        )
+        new[lost_balance] = BALANCE_RECOVERY
+
+        regained_balance = (
+            (old == BALANCE_RECOVERY)
+            & balanced
+            & (
+                self.enter_s + 1e-6
+                >= cfg["balance_return_duration_s"]
+            )
+        )
+        new[regained_balance] = STANDING
+
+        # 最后覆盖，保证严重失稳具有最高优先级。
+        new[severe] = RECOVERY
+
         changed = new != old
         self.mode.copy_(new)
-        self.enter_s[changed] = 0.
-        self.exit_s[changed] = 0.
-        self.reward_mode.copy_(old)  # The action was selected with this goal.
+        self.enter_s[changed] = 0.0
+        self.exit_s[changed] = 0.0
+
+        # 当前动作按执行前的模式计算奖励；
+        # 下一次观测使用切换后的模式。
+        self.reward_mode.copy_(old)
         self.next_mode.copy_(new)
+
         self.recovery_reward.zero_()
         self.standing_reward.zero_()
+        self.balance_reward.zero_()
+
         rec = old == RECOVERY
         self.recovery_age.copy_(torch.where(rec, self.recovery_age + dt, 0.))
         improved = rec & (height >= self.best_height + cfg['min_progress'])
@@ -61,6 +149,7 @@ class GoalModeState:
 
     def reset(self, ids, height, standing):
         self.mode[ids] = standing.long()
+        self.succeeded[ids] = False
         self.enter_s[ids] = 0.
         self.exit_s[ids] = 0.
         self.recovery_age[ids] = 0.
@@ -88,10 +177,34 @@ def goal_state(env):
 def goal_observation(env):
     s = goal_state(env)
     c = env.cfg.goal_mode_cfg
-    # Goal + switch timers. Both actor and critic see the automaton state.
-    return torch.cat((torch.nn.functional.one_hot(s.mode, 2).float(),
-                    (s.enter_s / c['enter_duration_s']).clamp(0, 1)[:, None],
-                    (s.exit_s / c['exit_duration_s']).clamp(0, 1)[:, None]), -1)
+
+    enter_duration = torch.where(
+        s.mode == BALANCE_RECOVERY,
+        torch.full_like(
+            s.enter_s,
+            c["balance_return_duration_s"],
+        ),
+        torch.full_like(
+            s.enter_s,
+            c["enter_duration_s"],
+        ),
+    )
+
+    return torch.cat(
+        (
+            torch.nn.functional.one_hot(
+                s.mode, num_classes=3
+            ).float(),
+            (
+                s.enter_s / enter_duration
+            ).clamp(0.0, 1.0)[:, None],
+            (
+                s.exit_s / c["balance_enter_duration_s"]
+            ).clamp(0.0, 1.0)[:, None],
+            s.succeeded.float()[:, None],
+        ),
+        dim=-1,
+    )
 
 
 def recovery_clock_observation(env):
@@ -115,11 +228,14 @@ def update_goal_mode(env):
 def reset_goal_mode(env, ids):
     s = goal_state(env); c = env.cfg.goal_mode_cfg
     h, ru, tu = read_goal_geometry(env)
-    # Initialize standing RSI states immediately, avoiding forced recovery dwell.
+    # Preserve the original RSI initialization: upright reference births train
+    # Standing immediately instead of first executing the Recovery policy.
+    # Use geometry only: reset contact reports still belong to the old pose.
     upright = ((h[ids] >= c['enter_height'])
             & (ru[ids] >= math.cos(math.radians(c['enter_tilt_deg'])))
             & (tu[ids] >= math.cos(math.radians(c['enter_tilt_deg']))))
     s.reset(ids, h[ids], upright)
+
 
 
 def no_height_progress_in_recovery(env):

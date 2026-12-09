@@ -13,7 +13,6 @@ import unittest
 
 import torch
 from tensordict import TensorDict
-from rsl_rl.models import MLPModel
 from rsl_rl.storage import RolloutStorage
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,6 +30,7 @@ for name, path in [
 ]:
     module = types.ModuleType(name); module.__path__ = [str(path)]; sys.modules[name] = module
 PPO = importlib.import_module(PREFIX+'.algorithms.amp.ppo_goal_window').GoalAMPWindowPPO
+MLPModel = importlib.import_module(PREFIX+'.algorithms.amp.goal_model').GoalMLPModel
 mapping = importlib.import_module(PREFIX+'.algorithms.amp.style_rewards').style_reward_from_score
 sys.path.insert(0, str(ROOT/'scripts'))
 from common.x2_motion_utils import policy_joint_names
@@ -50,7 +50,7 @@ def config():
     })
     # Smaller storage/networks, same production feature extraction and objective code.
     c.update(buffer_capacity_per_mode=32, updates_per_iteration=4, batch_size=8,
-             task_reward_weights=(3.,7.), style_reward_mode_scales=(1.,.5))
+             task_reward_weights=(3.,7.,7.), style_reward_mode_scales=(1.,.5,.5))
     c['weight_curriculum'].update(enabled=True, min_weight=2., max_weight=4., increment=1., check_interval=1,
                                  window_size=8, min_episodes=1)
     return c
@@ -64,18 +64,21 @@ class GoalAMPTests(unittest.TestCase):
         pool_module = importlib.import_module(PREFIX + '.algorithms.amp.reference_pool')
         pool = pool_module.PhaseReference(config(), 'cpu')
         self.assertEqual(len(pool.pools[0]), 19)
-        self.assertEqual(len(pool.pools[1]), 8)
+        self.assertEqual(len(pool.pools[1]), 1)
         recovery_ids = {index for index, _ in pool.pools[0]}
         standing_ids = {index for index, _ in pool.pools[1]}
         self.assertFalse(recovery_ids & standing_ids)
+        self.assertEqual(len(pool.pools[2]), 7)
+        self.assertFalse((recovery_ids | standing_ids) & {i for i, _ in pool.pools[2]})
         for entry in pool.report:
-            other = 'standing_windows' if entry['mode'] == 'recovery' else 'recovery_windows'
-            self.assertEqual(entry[other], 0)
+            for name in ('recovery', 'standing', 'balance_recovery'):
+                if name != entry['mode']:
+                    self.assertEqual(entry[name + '_windows'], 0)
         index, starts = pool.pools[1][0]
         self.assertEqual(pool.dataset.paths[index].name, 'x2_bml_standing_1_flat_50hz.npz')
         self.assertEqual(len(starts), 145)
-        self.assertAlmostEqual(pool.weights[1][0].item(), .75, places=6)
-        for mode, original_count in ((0, 16), (1, 1)):
+        self.assertAlmostEqual(pool.weights[1][0].item(), 1., places=6)
+        for mode, original_count in ((0, 16),):
             self.assertAlmostEqual(pool.weights[mode][:original_count].sum().item(), .75, places=6)
             self.assertAlmostEqual(pool.weights[mode][original_count:].sum().item(), .25, places=6)
         self.assertFalse(any('clip10_' in p.name for p in pool.dataset.paths))
@@ -103,14 +106,14 @@ class GoalAMPTests(unittest.TestCase):
     def make_algorithm(self, mapping_name='softplus'):
         c = config(); c['style_reward_mapping'] = mapping_name
         n = 4
-        modes = torch.tensor([0,1,0,1])
+        modes = torch.tensor([0,1,2,1])
         obs = TensorDict({'policy':torch.zeros(n,6), 'privileged':torch.zeros(n,3),
-                          'goal':torch.cat((torch.nn.functional.one_hot(modes,2).float(),torch.zeros(n,2)),1),
+                          'goal':torch.cat((torch.nn.functional.one_hot(modes,3).float(),torch.zeros(n,3)),1),
                           'amp':torch.zeros(n,175)}, batch_size=[n])
         groups = dict(actor=['policy','goal'],critic=['policy','privileged','goal'])
-        actor = MLPModel(obs,groups,'actor',2,hidden_dims=[8],distribution_cfg={
+        actor = MLPModel(obs,groups,'actor',2,hidden_dims=[8],obs_normalization=True,distribution_cfg={
             'class_name':'rsl_rl.modules:GaussianDistribution','init_std':.3})
-        critic = MLPModel(obs,groups,'critic',1,hidden_dims=[8])
+        critic = MLPModel(obs,groups,'critic',1,hidden_dims=[8],obs_normalization=True)
         storage = RolloutStorage('rl',n,8,obs,[2],'cpu')
         alg = PPO(actor,critic,storage,num_learning_epochs=1,num_mini_batches=1,amp_cfg=c,device='cpu')
         alg._getup_env = types.SimpleNamespace(cfg=types.SimpleNamespace(goal_mode_cfg={},goal_tracking_cfg={}),_getup_assist=Assist())
@@ -137,7 +140,7 @@ class GoalAMPTests(unittest.TestCase):
                             succeeded=torch.ones(4,dtype=torch.bool),stable_at_end=torch.ones(4,dtype=torch.bool))}
                 modes = following.clone()
                 modes[done]=0  # next observation is reset; transition goal remains terminal.
-                obs = obs.clone();obs['goal'][:,:2]=torch.nn.functional.one_hot(modes,2).float()
+                obs = obs.clone();obs['goal'][:,:3]=torch.nn.functional.one_hot(modes,3).float()
                 alg.process_env_step(obs,torch.full((4,),.007),done,extras)
             # Recover exactly the reward actually committed to real PPO storage.
             committed = alg.storage.rewards[step,:,0]
@@ -145,7 +148,7 @@ class GoalAMPTests(unittest.TestCase):
             # done windows can be valid before history.clear; use earlier mask below.
             if not done.any():
                 style = mapping(torch.full((4,),2.),'softplus') * valid
-                expected = torch.tensor([3.,7.])[old]*.01 + 2.*torch.tensor([1.,.5])[old]*style*.02 - .003
+                expected = torch.tensor([3.,7.,7.])[old]*.01 + 2.*torch.tensor([1.,.5,.5])[old]*style*.02 - .003
                 torch.testing.assert_close(committed,expected)
                 saw_unbounded |= bool((style>1).any())
             if step == 1:self.assertEqual(int(alg.buffers[0].size),0)  # no full/cross-mode windows
@@ -158,7 +161,7 @@ class GoalAMPTests(unittest.TestCase):
         self.assertEqual(logs['amp/style_weight'],2.)
         self.assertEqual(alg.style_weight_curriculum.weight,3.)
         self.assertNotIn('amp/style_weight_next', logs)
-        self.assertAlmostEqual(alg.tensorboard_metrics['recovery_fraction'] + alg.tensorboard_metrics['standing_fraction'], 1.)
+        self.assertAlmostEqual(alg.tensorboard_metrics['recovery_fraction'] + alg.tensorboard_metrics['standing_fraction'] + alg.tensorboard_metrics['balance_recovery_fraction'], 1.)
         self.assertGreater(alg.tensorboard_metrics['switch_fraction_per_step'], 0.)
         self.assertGreater(logs['amp/discriminator_updates'],0.)
         self.assertTrue(any(not torch.equal(a,b) for a,b in zip(actor_before,alg.actor.parameters())))
@@ -170,6 +173,41 @@ class GoalAMPTests(unittest.TestCase):
         self.assertTrue(all(b.size==0 for b in alg.buffers))
         missing=deepcopy(saved);del missing['goal_amp_v1']['weight_curriculum']
         with self.assertRaisesRegex(ValueError,'curriculum'):alg.load(missing)
+
+    def test_goal_passthrough_physical_normalization_and_export(self):
+        import io
+        obs = TensorDict({
+            'policy': torch.tensor([[1.,2.],[3.,4.],[5.,6.],[7.,8.]]),
+            'goal': torch.zeros(4,6),
+            'privileged': torch.tensor([[2.],[4.],[6.],[8.]]),
+        }, batch_size=[4])
+        # Deliberately put goal in the middle; do not rely on trailing dimensions.
+        model = MLPModel(obs, {'actor':['policy','goal','privileged']}, 'actor',
+                         2, hidden_dims=[8], obs_normalization=True)
+        model.update_normalization(obs)
+        changed = obs.clone()
+        changed['goal'][:] = torch.tensor([0.,1.,0.,.4,.5,1.])
+        joined = torch.cat([changed[name] for name in model.obs_groups],-1)
+        normalized = model.obs_normalizer(joined)
+        torch.testing.assert_close(normalized[:,2:8],changed['goal'],rtol=0,atol=0)
+        self.assertLess(float(normalized[:,0].mean().abs()),1e-6)
+        self.assertFalse(torch.equal(normalized[:,:2],changed['policy']))
+        self.assertEqual(model.obs_normalizer.physical._mean.numel(),3)
+        model.update_normalization(changed)
+        torch.testing.assert_close(model.obs_normalizer(joined)[:,2:8],changed['goal'],rtol=0,atol=0)
+        model.eval()
+        expected = model(changed)
+        scripted = torch.jit.script(model.as_jit())
+        buffer = io.BytesIO(); torch.jit.save(scripted,buffer);buffer.seek(0)
+        torch.testing.assert_close(torch.jit.load(buffer)(joined),expected)
+        torch.testing.assert_close(model.as_onnx(False)(joined),expected)
+
+    def test_legacy_normalization_checkpoint_rejected(self):
+        alg, _, _ = self.make_algorithm()
+        saved=alg.save()
+        del saved['goal_amp_v1']['observation_normalization_version']
+        with self.assertRaisesRegex(ValueError,'legacy goal normalization'):
+            alg.load(saved)
 
     def test_mapping_can_be_changed_without_local_normalization(self):
         scores=torch.tensor([-2.,-1.,0.,1.,2.])
@@ -184,7 +222,7 @@ class GoalAMPTests(unittest.TestCase):
                     'goal_next_mode':modes,'goal_task_reward':torch.full((4,),.01),
                     'getup_progress':dict(birth_types=torch.full((4,),2),zero_assist_episode=torch.ones(4,dtype=torch.bool))})
         self.assertEqual(len(alg.style_weight_curriculum.records),0)
-        expected=torch.tensor([3.,7.,3.,7.])*.01 + 2.*torch.tensor([1.,.5,1.,.5])*.75*.02-.003
+        expected=torch.tensor([3.,7.,7.,7.])*.01 + 2.*torch.tensor([1.,.5,.5,.5])*.75*.02-.003
         torch.testing.assert_close(alg.storage.rewards[3,:,0],expected)
 
     def test_knee_gate_optional_but_other_conditions_still_apply(self):

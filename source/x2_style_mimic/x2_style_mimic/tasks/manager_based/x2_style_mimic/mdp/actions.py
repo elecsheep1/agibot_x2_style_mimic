@@ -20,6 +20,12 @@ class LimitedJointPositionAction(JointPositionAction):
 
         self._processed_actions.copy_(self._previous_target)
 
+        # 每个环境一个代价值，单位 rad²。
+        # 记录本步新下发命令的越界量，不等待通信延迟执行。
+        self._target_limit_cost = self._previous_target.new_zeros(
+            self.num_envs
+        )
+
         delay_min = cfg.communication_delay_min_steps
         delay_max = cfg.communication_delay_max_steps
 
@@ -58,9 +64,36 @@ class LimitedJointPositionAction(JointPositionAction):
             device=self.device,
         )
 
+    @property
+    def target_limit_cost(self) -> torch.Tensor:
+        """本步新下发位置目标超出硬限位的平方和。"""
+        return self._target_limit_cost
+
     def process_actions(self, actions):
         # 保留原始动作，并执行 scale 和默认姿态偏移。
         super().process_actions(actions)
+
+        # 此时已经完成 scale 和 offset，
+        # 尚未进入本类的通信延迟、硬限位裁剪和目标限速。
+        #
+        # 用原始动作和父类实际使用的 scale/offset 构造请求目标，
+        # 避免父类未来配置 clip 后丢失越界部分。
+        requested_target = (
+            self._raw_actions * self._scale + self._offset
+        )
+
+        target_limits = self._asset.data.joint_pos_limits.torch[
+            :, self._joint_ids
+        ]
+
+        legal_target = requested_target.clamp(
+            min=target_limits[..., 0],
+            max=target_limits[..., 1],
+        )
+
+        self._target_limit_cost.copy_(
+            (requested_target - legal_target).square().sum(dim=-1)
+        )
 
         # 保存本步新下发的位置目标。
         write_index = self._delay_write_index       # 取出当前要写入历史队列的位置
@@ -125,6 +158,7 @@ class LimitedJointPositionAction(JointPositionAction):
 
         self._previous_target[ids] = target
         self._processed_actions[ids] = target
+        self._target_limit_cost[ids] = 0.0
 
         # 只清空本次重置的环境。
         # 延迟队列全部填入新出生姿态，防止执行上回合残留命令。

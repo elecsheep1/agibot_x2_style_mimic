@@ -1,0 +1,192 @@
+{
+  "evidence_file": "/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic/logs/migration_v140/asset_check.json",
+  "before_sha256": "4fac809e0edb625a9a3c7dbdee233692308d766f36986c220acb8aba4b0618e1",
+  "after_sha256": "c9413725b3841b0bd72b31b61d5962c27fe8161d29eb0bfa63e3adb7ceae0b28",
+  "pairs": [
+    {
+      "body_a": "pelvis",
+      "body_b": "left_hip_roll_link",
+      "observed_cases": 13,
+      "examples": [
+        {
+          "case": "left_hip_pitch_joint=-2.70526",
+          "force_n": 1302.5009765625
+        },
+        {
+          "case": "left_hip_pitch_joint=-1.82823",
+          "force_n": 12082.1376953125
+        },
+        {
+          "case": "left_hip_pitch_joint=-0.95120",
+          "force_n": 14369.158203125
+        },
+        {
+          "case": "left_hip_pitch_joint=0.80285",
+          "force_n": 9950.29296875
+        }
+      ]
+    },
+    {
+      "body_a": "pelvis",
+      "body_b": "right_hip_roll_link",
+      "observed_cases": 205,
+      "examples": [
+        {
+          "case": "zero",
+          "force_n": 7378.37939453125
+        },
+        {
+          "case": "default",
+          "force_n": 5112.904296875
+        },
+        {
+          "case": "left_hip_pitch_joint=-2.70526",
+          "force_n": 5303.0185546875
+        },
+        {
+          "case": "left_hip_pitch_joint=-1.82823",
+          "force_n": 6974.099609375
+        }
+      ]
+    },
+    {
+      "body_a": "left_knee_link",
+      "body_b": "left_ankle_roll_link",
+      "observed_cases": 219,
+      "examples": [
+        {
+          "case": "zero",
+          "force_n": 66794.703125
+        },
+        {
+          "case": "default",
+          "force_n": 43479.34375
+        },
+        {
+          "case": "left_hip_pitch_joint=-2.70526",
+          "force_n": 59841.87890625
+        },
+        {
+          "case": "left_hip_pitch_joint=-1.82823",
+          "force_n": 49814.76171875
+        }
+      ]
+    },
+    {
+      "body_a": "right_knee_link",
+      "body_b": "right_ankle_roll_link",
+      "observed_cases": 219,
+      "examples": [
+        {
+          "case": "zero",
+          "force_n": 64181.1640625
+        },
+        {
+          "case": "default",
+          "force_n": 42414.328125
+        },
+        {
+          "case": "left_hip_pitch_joint=-2.70526",
+          "force_n": 63703.90625
+        },
+        {
+          "case": "left_hip_pitch_joint=-1.82823",
+          "force_n": 61849.859375
+        }
+      ]
+    },
+    {
+      "body_a": "waist_yaw_link",
+      "body_b": "torso_link",
+      "observed_cases": 219,
+      "examples": [
+        {
+          "case": "zero",
+          "force_n": 68623.2421875
+        },
+        {
+          "case": "default",
+          "force_n": 66600.2421875
+        },
+        {
+          "case": "left_hip_pitch_joint=-2.70526",
+          "force_n": 68479.8203125
+        },
+        {
+          "case": "left_hip_pitch_joint=-1.82823",
+          "force_n": 66423.34375
+        }
+      ]
+    },
+    {
+      "body_a": "torso_link",
+      "body_b": "head_pitch_link",
+      "observed_cases": 219,
+      "examples": [
+        {
+          "case": "zero",
+          "force_n": 117750.6796875
+        },
+        {
+          "case": "default",
+          "force_n": 116112.4609375
+        },
+        {
+          "case": "left_hip_pitch_joint=-2.70526",
+          "force_n": 114816.0078125
+        },
+        {
+          "case": "left_hip_pitch_joint=-1.82823",
+          "force_n": 108495.609375
+        }
+      ]
+    },
+    {
+      "body_a": "left_wrist_yaw_link",
+      "body_b": "left_wrist_roll_link",
+      "observed_cases": 219,
+      "examples": [
+        {
+          "case": "zero",
+          "force_n": 33859.2109375
+        },
+        {
+          "case": "default",
+          "force_n": 37747.89453125
+        },
+        {
+          "case": "left_hip_pitch_joint=-2.70526",
+          "force_n": 33828.515625
+        },
+        {
+          "case": "left_hip_pitch_joint=-1.82823",
+          "force_n": 33729.4921875
+        }
+      ]
+    },
+    {
+      "body_a": "right_wrist_yaw_link",
+      "body_b": "right_wrist_roll_link",
+      "observed_cases": 219,
+      "examples": [
+        {
+          "case": "zero",
+          "force_n": 42828.08203125
+        },
+        {
+          "case": "default",
+          "force_n": 41445.78125
+        },
+        {
+          "case": "left_hip_pitch_joint=-2.70526",
+          "force_n": 42002.23828125
+        },
+        {
+          "case": "left_hip_pitch_joint=-1.82823",
+          "force_n": 40029.82421875
+        }
+      ]
+    }
+  ],
+  "note": "Measured short-chain assembly interference; non-neighbour collisions remain enabled"
+}

@@ -72,6 +72,10 @@ class GetUpProgress(GetUpSuccess):
             elapsed[first_success]
         )
         self.succeeded |= reached
+        # Live episode state for policy observations and the next mode update.
+        # Terminal snapshots below remain independent across automatic resets.
+        from .goal_mode import goal_state
+        goal_state(env).succeeded.copy_(self.succeeded)
 
         current_hold = self._hold_steps * env.step_dt
         self.max_hold_seconds.copy_(

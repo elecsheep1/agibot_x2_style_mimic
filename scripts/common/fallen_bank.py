@@ -124,7 +124,7 @@ def reset_from_bank_for_eval(
 ):
     """Fixed bank evaluation, independent of mixed training birth probabilities."""
     import torch
-    from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup import (
+    from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.getup import (
         reset_from_motion_dataset, _write_reference_state,
     )
     if env_ids is None:

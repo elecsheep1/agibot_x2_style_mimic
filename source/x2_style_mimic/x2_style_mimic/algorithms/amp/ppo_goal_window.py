@@ -1,4 +1,4 @@
-"""PPO with one goal-conditioned AMP discriminator and two negative replay pools."""
+"""PPO with one goal-conditioned AMP discriminator and three negative replay pools."""
 from copy import deepcopy
 import math
 import torch
@@ -34,8 +34,8 @@ class GoalAMPWindowPPO(PPO):
             "style_reward_mode_scales",
         ):
             values = self.amp_cfg[name]
-            if len(values) != 2:
-                raise ValueError(f"{name} 必须包含 Recovery、Standing 两个值")
+            if len(values) != 3:
+                raise ValueError(f"{name} 必须包含 Recovery、Standing、BalanceRecovery 三个值")
             if not all(
                 math.isfinite(float(x)) and float(x) >= 0.0
                 for x in values
@@ -46,25 +46,25 @@ class GoalAMPWindowPPO(PPO):
             torch.zeros(1, device=self.device), mapping=c["style_reward_mapping"]
         )
         self.reference=PhaseReference(c,self.device)
-        initial=torch.cat([self.reference.sample(i,2048) for i in (0,1)],0).flatten(0,1)
+        initial=torch.cat([self.reference.sample(i,2048) for i in (0,1,2)],0).flatten(0,1)
         self.discriminator=GoalAMPDiscriminator(reference_states=initial,num_steps=c['num_steps'],
             learning_rate=c['learning_rate'],gradient_penalty=c['gradient_penalty'],
             trunk_weight_decay=c['trunk_weight_decay'],head_weight_decay=c['head_weight_decay'],
             normalization_clip=c['normalization_clip'])
         self.buffers=[AMPWindowReplayBuffer(capacity=c['buffer_capacity_per_mode'],state_dim=initial.shape[-1],
-                    num_steps=c['num_steps'],device=self.device) for _ in (0,1)]
+                    num_steps=c['num_steps'],device=self.device) for _ in (0,1,2)]
         self.history=None;self.mode_history=None;self.waiting=False;self.update_credit=0.
         self._clear_metrics()
         print('[Goal AMP reference pools]',self.reference.report)
 
     def _clear_metrics(self):
-        self.metrics={};self.metric_count=0;self.new_windows=[0,0];self.opportunities=0
+        self.metrics={};self.metric_count=0;self.new_windows=[0,0,0];self.opportunities=0
 
     def act(self,obs):
         if self.waiting:raise RuntimeError('act called twice')
         current=obs['amp'].to(self.device)
-        # Goal group: one-hot(2), enter timer, exit timer. Keep separate from history.
-        mode=obs['goal'][:,:2].argmax(-1).long().to(self.device)
+        # Goal group: one-hot(3), enter timer, exit timer. Keep separate from history.
+        mode=obs['goal'][:,:3].argmax(-1).long().to(self.device)
         if self.history is None:
             with torch.inference_mode(False):
                 self.history=AMPHistory(len(current),current.shape[-1],self.amp_cfg['num_steps'],self.device)
@@ -104,7 +104,7 @@ class GoalAMPWindowPPO(PPO):
                 raw[valid] = style_reward_from_score(
                     scores, mapping=self.amp_cfg["style_reward_mapping"]
                 ).to(raw.dtype)
-        for mode in (0,1):
+        for mode in (0,1,2):
             selected=valid&(modes==mode);self.buffers[mode].add(windows,selected)
             self.new_windows[mode]+=int(selected.sum())
         self.opportunities+=len(done)
@@ -112,7 +112,7 @@ class GoalAMPWindowPPO(PPO):
         task=extras['goal_task_reward'].to(rewards.device)
         if task.shape!=rewards.shape:raise ValueError('Task snapshot shape mismatch')
         # RewardManager already integrated task and penalties by dt.
-        # Remove only the two weight=1 task terms, keep physical regularizers untouched.
+        # Remove only the three weight=1 task terms, keep physical regularizers untouched.
         regularization=rewards-task
         c = self.amp_cfg
         action_mode = self.action_mode.to(rewards.device)
@@ -133,6 +133,7 @@ class GoalAMPWindowPPO(PPO):
         for key, value in {
             "recovery_fraction": (following_mode == 0).float(),
             "standing_fraction": (following_mode == 1).float(),
+            "balance_recovery_fraction": (following_mode == 2).float(),
             "switch_fraction_per_step": (following_mode != action_mode).float(),
         }.items():
             self.metrics[key] = self.metrics.get(key, 0.) + value.mean().item()
@@ -143,7 +144,7 @@ class GoalAMPWindowPPO(PPO):
         if self.waiting:raise RuntimeError('Unfinished transition')
         result=super().update();c=self.amp_cfg;totals={};completed=0
         # Sample equal modes, and matching positive/negative mode counts.
-        available=[i for i in (0,1) if self.buffers[i].size and self.new_windows[i]>0]
+        available=[i for i in (0,1,2) if self.buffers[i].size and self.new_windows[i]>0]
         target_updates=int(c['updates_per_iteration'])*sum(self.new_windows)/max(self.opportunities,1)
         updates=0
         if available:
@@ -160,9 +161,9 @@ class GoalAMPWindowPPO(PPO):
                 completed+=1
         for k,v in totals.items():result['amp/'+k]=v/completed
         for k,v in self.metrics.items():
-            if k not in ('task', 'recovery_fraction', 'standing_fraction', 'switch_fraction_per_step'):
+            if k not in ('task', 'recovery_fraction', 'standing_fraction', 'balance_recovery_fraction', 'switch_fraction_per_step'):
                 result['amp/'+k]=v/max(self.metric_count,1)
-        for mode,name in enumerate(('recovery','standing')):
+        for mode,name in enumerate(('recovery','standing','balance_recovery')):
             result[f'amp/{name}/buffer_size']=self.buffers[mode].size
         result['amp/discriminator_updates']=completed
         result["amp/style_weight"] = float(self.style_weight_curriculum.weight)
@@ -173,7 +174,7 @@ class GoalAMPWindowPPO(PPO):
         # Rollout rewards/logs above use the old weight; apply any change next rollout.
         self.tensorboard_metrics = {
             k: self.metrics[k] / max(self.metric_count, 1)
-            for k in ("recovery_fraction", "standing_fraction", "switch_fraction_per_step")
+            for k in ("recovery_fraction", "standing_fraction", "balance_recovery_fraction", "switch_fraction_per_step")
             if k in self.metrics
         }
         self.style_weight_curriculum.advance()
@@ -187,6 +188,7 @@ class GoalAMPWindowPPO(PPO):
             tracking_settings=deepcopy(self._getup_env.cfg.goal_tracking_cfg),
             discriminator=self.discriminator.state_dict(),optimizer=self.discriminator.optimizer.state_dict())
         saved["goal_amp_v1"]["reward_fusion_version"] = "independent_weights_v1"
+        saved["goal_amp_v1"]["observation_normalization_version"] = "physical_only_goal_raw_v1"
         saved["goal_amp_v1"]["weight_curriculum"] = self.style_weight_curriculum.state_dict()
         saved['assist_curriculum']=self._getup_env._getup_assist.state_dict()
         return saved
@@ -194,6 +196,8 @@ class GoalAMPWindowPPO(PPO):
     def load(self,loaded_dict,load_cfg=None,strict=True):
         state=loaded_dict.get('goal_amp_v1')
         if state is None:raise ValueError('Old AMP checkpoints cannot be resumed as goal AMP; start a fresh run')
+        if state.get("observation_normalization_version") != "physical_only_goal_raw_v1":
+            raise ValueError("Checkpoint used legacy goal normalization; start a fresh run with GoalMLPModel")
         if (state['settings']!=self.amp_cfg or state['reference_sha256']!=self.reference.sha256
             or state['goal_settings']!=self._getup_env.cfg.goal_mode_cfg
             or state['tracking_settings']!=self._getup_env.cfg.goal_tracking_cfg):raise ValueError('Goal AMP settings/reference mismatch')

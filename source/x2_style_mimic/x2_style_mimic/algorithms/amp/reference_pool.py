@@ -9,7 +9,7 @@ from ...tasks.manager_based.x2_style_mimic.mdp.motion_dataset import MotionDatas
 
 
 class PhaseReference:
-    MODE_IDS = {"recovery": 0, "standing": 1}
+    MODE_IDS = {"recovery": 0, "standing": 1, "balance_recovery": 2}
 
     def __init__(self, cfg, device):
         self.cfg = cfg
@@ -23,7 +23,7 @@ class PhaseReference:
         for entry in entries:
             if entry.get("mode") not in self.MODE_IDS:
                 raise ValueError(
-                    f"{entry.get('file')}: explicit mode must be recovery or standing"
+                    f"{entry.get('file')}: explicit mode must be recovery, standing or balance_recovery"
                 )
             weight = float(entry.get("weight", 1.0))
             if not math.isfinite(weight) or weight < 0.0:
@@ -33,9 +33,9 @@ class PhaseReference:
             cfg["manifest_file"], cfg["robot_joint_names"], cfg["joint_names"],
             device, cfg["step_dt"],
         )
-        self.pools = [[], []]
+        self.pools = [[], [], []]
         self.report = []
-        weights = [[], []]
+        weights = [[], [], []]
         digest = hashlib.sha256()
         for path in [manifest, *self.dataset.paths]:
             blob = path.read_bytes()
@@ -52,7 +52,7 @@ class PhaseReference:
             if count <= 0:
                 raise ValueError(f"{path.name}: too few frames for AMP windows")
             starts = torch.arange(count, device=device, dtype=torch.long)
-            counts = [0, 0]
+            counts = [0, 0, 0]
             if weight > 0.0:
                 self.pools[mode].append((index, starts))
                 weights[mode].append(weight)
@@ -60,18 +60,19 @@ class PhaseReference:
             self.report.append(dict(
                 file=str(path), mode=mode_name,
                 recovery_windows=counts[0], standing_windows=counts[1],
+                balance_recovery_windows=counts[2],
             ))
 
         self.weights = []
-        for mode in (0, 1):
+        for mode in (0, 1, 2):
             if not self.pools[mode]:
                 raise ValueError(f"Reference pool {mode} is empty; check explicit modes and weights")
             w = torch.tensor(weights[mode], device=device, dtype=torch.float)
             self.weights.append(w / w.sum())
 
     def sample(self, mode, batch):
-        if mode not in (0, 1) or batch < 1:
-            raise ValueError("Expected mode 0/1 and positive batch size")
+        if mode not in (0, 1, 2) or batch < 1:
+            raise ValueError("Expected mode 0/1/2 and positive batch size")
         chosen = torch.multinomial(self.weights[mode], batch, replacement=True)
         output = torch.empty(
             batch, self.steps, self.dataset.amp_states[0].shape[-1], device=self.device,

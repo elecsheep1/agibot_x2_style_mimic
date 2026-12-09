@@ -134,6 +134,7 @@ def main():
     from isaaclab_tasks.utils import add_launcher_args, launch_simulation, resolve_task_config, setup_preset_cli
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--task', default='X2-Prone-MultiMotion-v0')
     parser.add_argument('--num-envs', type=int, default=16)
     parser.add_argument('--near-count', type=int, default=1024)
     parser.add_argument('--fall-count', type=int, default=1024)
@@ -185,10 +186,10 @@ def main():
     import x2_style_mimic.tasks
     from x2_style_mimic.tasks.manager_based.x2_style_mimic.joint_names import POLICY_JOINT_NAMES
     from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.motion_dataset import MotionDataset
-    from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup import _write_reference_state
-    from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env_cfg import MOTION_MANIFEST
-    from x2_style_mimic.assets.x2_ultra_cfg import X2_ULTRA_USD
-    cfg, _ = resolve_task_config('X2-Prone-MultiMotion-v0', '')
+    from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.getup import _write_reference_state
+    cfg, _ = resolve_task_config(args.task, '')
+    MOTION_MANIFEST = Path(cfg.events.reset_from_reference.params['manifest_file'])
+    X2_ULTRA_USD = Path(cfg.scene.robot.spawn.usd_path)
     if args.device is not None: cfg.sim.device = args.device
     cfg.scene.num_envs = args.num_envs
     cfg.scene.env_spacing = 4.

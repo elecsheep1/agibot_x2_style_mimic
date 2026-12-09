@@ -196,8 +196,9 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         state = goal_state(self)
         extras["goal_next_mode"] = state.next_mode.clone()
         extras["goal_task_reward"] = self.step_dt * (
-            state.recovery_reward + state.standing_reward
+            state.recovery_reward + state.standing_reward + state.balance_reward
         )
+        log["Goal/balance_recovery_fraction"] = (state.next_mode == 2).float().mean().item()
         log["Goal/standing_fraction"] = (
             state.next_mode == 1
         ).float().mean().item()
