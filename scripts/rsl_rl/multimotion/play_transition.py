@@ -161,6 +161,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
         # Evaluation always uses zero force, irrespective of training curriculum stage.
         env_cfg.assist_curriculum_enabled = False
+        if getattr(env_cfg, "push_curriculum_cfg", None):
+            env_cfg.push_curriculum_cfg = {**env_cfg.push_curriculum_cfg, "enabled": False}
         env_cfg.assist_force_levels = (float(args_cli.assist_force), 0.0)
         env_cfg.assist_initial_stage = 0
         env_cfg.assist_zero_probability = 0.0 if args_cli.assist_force > 0 else 1.0

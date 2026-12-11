@@ -55,6 +55,8 @@ def main():
     cfg.scene.num_envs=min(args.num_envs,len(selected));cfg.seed=args.seed
     if args.device is not None:cfg.sim.device=args.device;agent.device=args.device
     cfg.assist_curriculum_enabled=False
+    if getattr(cfg, 'push_curriculum_cfg', None):
+        cfg.push_curriculum_cfg = {**cfg.push_curriculum_cfg, 'enabled': False}
     cfg.assist_initial_stage=len(cfg.assist_force_levels)-1
     cfg.assist_zero_probability=1.
     params=dict(cfg.events.reset_from_reference.params)

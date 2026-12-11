@@ -13,6 +13,7 @@ from .mdp.amp import (
 )
 from .mdp.getup.getup_assist import GetUpAssist
 from .mdp.getup.goal_mode import goal_state, reset_goal_mode
+from .mdp.getup.push_curriculum import get_push_curriculum
 from .joint_names import POLICY_JOINT_NAMES
 from .mdp.self_contact import (
     reset_ground_contact_sensors,
@@ -115,6 +116,9 @@ class X2AMPGetUpEnv(ManagerBasedRLEnv):
 class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
     def step(self, action):
         goal_state(self)
+        push_course = get_push_curriculum(self)
+        if push_course is not None:
+            push_course.before_step()
 
         # 必须在 step 前保存：自动重置会换成下一回合的动作编号。
         motion_ids = (
@@ -203,6 +207,10 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
             state.next_mode == 1
         ).float().mean().item()
 
+        if push_course is not None:
+            push_course.after_step(terminated | truncated, snapshot, state.next_mode)
+            log.update(push_course.metrics())
+
         return (
             observations,
             rewards,
@@ -254,6 +262,12 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                 self._getup_recovery_row_ids[env_ids].clone()
             )
 
+        push_course = get_push_curriculum(self)
+        if episode_stats is not None and push_course is not None:
+            push_course.finish_episodes(
+                env_ids, episode_stats, goal_state(self).next_mode[env_ids]
+            )
+
         if episode_stats is not None:
             self._getup_assist.finish_episodes(
                 env_ids,
@@ -273,8 +287,23 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
 
         self._getup_assist.reset(env_ids)
 
+        if push_course is not None:
+            push_course.reset(env_ids)
+
+        log = self.extras.setdefault("log", {})
+        if push_course is not None:
+            log.update(push_course.metrics())
+
         if episode_stats is None:
             return
+
+        # 站姿出生不能抬高起身成功率或辅助课程指标。
+        getup_episode = episode_stats["birth_types"] != 5
+        if not bool(getup_episode.any()):
+            return
+        episode_stats = {
+            key: value[getup_episode] for key, value in episode_stats.items()
+        }
 
         # 父类重置会重建 extras["log"]，所以在它之后写入。
         log = self.extras.setdefault("log", {})

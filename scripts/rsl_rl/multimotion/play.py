@@ -156,6 +156,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
         # Evaluation always uses zero force, irrespective of training curriculum stage.
         env_cfg.assist_curriculum_enabled = False
+        if getattr(env_cfg, "push_curriculum_cfg", None):
+            env_cfg.push_curriculum_cfg = {**env_cfg.push_curriculum_cfg, "enabled": False}
         env_cfg.assist_initial_stage = len(env_cfg.assist_force_levels) - 1
         env_cfg.assist_zero_probability = 1.0
         print("[多动作验收] 全程零辅助力；自动课程关闭；成功后继续运行。", flush=True)

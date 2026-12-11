@@ -305,21 +305,8 @@ class GetUpEventsCfg:
         },
     )
 
-    # standing_perturbation = EventTerm(
-    #     func=getup_mdp.perturb_standing_velocity,
-    #     mode="interval",
-    #     interval_range_s=(4.0, 7.0),
-    #     is_global_time=False,
-    #     params={
-    #         "probability": 0.35,
-    #         "min_delta_v": 0.15,
-    #         "max_delta_v": 0.35,
-    #         "ground_sensor_cfgs": (
-    #             SceneEntityCfg("left_foot_ground_contact"),
-    #             SceneEntityCfg("right_foot_ground_contact"),
-    #         ),
-    #     },
-    # )
+    # 推扰只由独立课程调度，避免旧interval推扰叠加。
+    standing_perturbation = None
 
 @configclass
 class GetUpRewardsCfg:

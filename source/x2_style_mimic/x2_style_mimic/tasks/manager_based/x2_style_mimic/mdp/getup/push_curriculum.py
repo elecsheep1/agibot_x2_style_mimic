@@ -2,7 +2,10 @@
 
 from collections import deque
 from copy import deepcopy
+import hashlib
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -12,6 +15,7 @@ class PushCurriculum:
     def __init__(self, env):
         self.env = env
         self.cfg = deepcopy(env.cfg.push_curriculum_cfg)
+        self._validate_config()
 
         self.active = False
         self.level = 0
@@ -19,6 +23,7 @@ class PushCurriculum:
         self.new_gate_episodes = 0
         self.new_push_results = 0
         self.total_pushes = 0
+        self.generation = 0
 
         self.getup_results = deque(
             maxlen=self.cfg["getup_window"]
@@ -40,6 +45,8 @@ class PushCurriculum:
                 dtype=torch.long,
                 device=env.device,
             )
+            self.pending_generation = torch.zeros_like(self.pending_level)
+            self.balance_seen = torch.zeros_like(self.pending)
             self.direction = torch.zeros_like(
                 self.pending_level
             )
@@ -56,16 +63,20 @@ class PushCurriculum:
 
             robot = env.scene["robot"]
 
+            reference_path = Path(self.cfg["standing_motion_file"])
+            self.standing_sha256 = hashlib.sha256(reference_path.read_bytes()).hexdigest()
             with np.load(
-                self.cfg["standing_motion_file"],
+                reference_path,
                 allow_pickle=False,
             ) as data:
                 names = data["joint_names"].tolist()
+                if len(names) != len(set(names)) or set(names) != set(robot.joint_names):
+                    raise ValueError("站姿参考与机器人关节集合不一致")
                 order = [
                     names.index(name)
                     for name in robot.joint_names
                 ]
-                meta = __import__("json").loads(
+                meta = json.loads(
                     str(data["metadata_json"].item())
                 )
 
@@ -76,8 +87,14 @@ class PushCurriculum:
                     )
                 ).copy()
 
+                joints = np.asarray(data["joint_pos"][0, order])
+                ground_z = float(meta["ground_z"])
+                if (root.shape != (7,) or joints.shape != (len(order),)
+                    or not np.isfinite(root).all() or not np.isfinite(joints).all()
+                    or not math.isfinite(ground_z) or np.linalg.norm(root[3:7]) < 1e-8):
+                    raise ValueError("站姿参考包含无效位姿或关节状态")
                 root[:2] = 0.0
-                root[2] -= float(meta.get("ground_z", 0.0))
+                root[2] -= ground_z
                 root[3:7] /= np.linalg.norm(root[3:7])
 
                 self.standing_root = torch.tensor(
@@ -86,10 +103,39 @@ class PushCurriculum:
                     device=env.device,
                 )
                 self.standing_joints = torch.tensor(
-                    data["joint_pos"][0, order],
+                    joints,
                     dtype=torch.float32,
                     device=env.device,
                 )
+                limits = robot.data.joint_pos_limits.torch
+                if bool(((self.standing_joints < limits[..., 0] - 1e-4)
+                         | (self.standing_joints > limits[..., 1] + 1e-4)).any()):
+                    raise ValueError("站姿参考超出当前机器人硬限位")
+
+    def _validate_config(self):
+        c = self.cfg
+        for key in ("getup_window", "gate_check_episodes", "enable_checks", "push_window",
+                    "push_check_samples", "min_direction_samples"):
+            if isinstance(c[key], bool) or not isinstance(c[key], int) or c[key] <= 0:
+                raise ValueError(f"{key} 必须为正整数")
+        for key in ("enable_success_rate", "enable_stable_rate", "standing_probability",
+                    "raise_recovery_rate", "lower_recovery_rate"):
+            if not math.isfinite(c[key]) or not 0 <= c[key] <= 1:
+                raise ValueError(f"{key} 必须位于[0, 1]")
+        if c["lower_recovery_rate"] >= c["raise_recovery_rate"]:
+            raise ValueError("推扰升降级阈值需要滞回区间")
+        if c["push_window"] < 4 * c["min_direction_samples"]:
+            raise ValueError("推扰窗口不足以覆盖四个方向的最少样本")
+        for key in ("recovery_timeout", "recovery_hold"):
+            if not math.isfinite(c[key]) or c[key] <= 0:
+                raise ValueError(f"{key} 必须为正有限数")
+        if c["recovery_hold"] >= c["recovery_timeout"]:
+            raise ValueError("恢复保持时间必须小于恢复超时")
+        if not c["velocity_levels"]:
+            raise ValueError("推扰难度列表不能为空")
+        for low, high in (*c["velocity_levels"], c["push_interval"]):
+            if not math.isfinite(low) or not math.isfinite(high) or not 0 <= low <= high:
+                raise ValueError("推扰幅度/间隔范围无效")
 
     def choose_standing_births(self, count):
         """只在课程开启后，替换约20%的新回合出生。"""
@@ -111,8 +157,9 @@ class PushCurriculum:
         self.push_age[env_ids] = 0.0
         self.stable_time[env_ids] = 0.0
         self.next_push_time[env_ids] = 0.0
+        self.balance_seen[env_ids] = False
 
-    def finish_episodes(self, env_ids, stats):
+    def finish_episodes(self, env_ids, stats, next_mode):
         """自动reset前调用：统计真实终止回合。"""
         ids = torch.as_tensor(
             env_ids,
@@ -120,16 +167,12 @@ class PushCurriculum:
             device=self.env.device,
         )
 
-        # 尚未完成恢复就结束回合，计为本次推扰失败。
-        unfinished = ids[self.pending[ids]]
+        # 终止步也先检查是否刚好完成恢复，避免最后一帧成功被误记失败。
+        selected = self.pending[ids]
+        unfinished = ids[selected]
         if unfinished.numel():
-            self._finish_pushes(
-                unfinished,
-                torch.zeros(
-                    unfinished.numel(),
-                    dtype=torch.bool,
-                    device=self.env.device,
-                ),
+            self._observe_pushes(
+                unfinished, stats["hold_seconds"][selected], next_mode[selected], terminal=True,
             )
 
         # 开启指标只来自：
@@ -269,16 +312,25 @@ class PushCurriculum:
         velocity[:, 0] += magnitude * angle.cos()
         velocity[:, 1] += magnitude * angle.sin()
 
+        # 供SuperMimic采集器记录实际施加的速度增量。
+        delta_velocity = torch.zeros_like(velocity)
+        delta_velocity[:, 0] = magnitude * angle.cos()
+        delta_velocity[:, 1] = magnitude * angle.sin()
         robot.write_root_link_velocity_to_sim_index(
             root_velocity=velocity,
             env_ids=ids,
         )
+        if getattr(env, "_wm_capture_active", False):
+            env._wm_interval_delta_velocity[ids] += delta_velocity
+            env._wm_interval_push_mask[ids] = True
 
         self.pending[ids] = True
         self.pending_level[ids] = self.level
+        self.pending_generation[ids] = self.generation
         self.direction[ids] = direction
         self.push_age[ids] = 0.0
         self.stable_time[ids] = 0.0
+        self.balance_seen[ids] = False
         self.total_pushes += ids.numel()
 
     @torch.no_grad()
@@ -291,13 +343,18 @@ class PushCurriculum:
         if ids.numel() == 0:
             return
 
+        self._observe_pushes(ids, snapshot["hold_seconds"][ids], next_mode[ids])
+
+    def _observe_pushes(self, ids, hold_seconds, modes, terminal=False):
+
         self.push_age[ids] += self.env.step_dt
 
         # hold_seconds>0 表示当前步满足正式站稳条件。
         stable_now = (
-            (next_mode[ids] == 1)
-            & (snapshot["hold_seconds"][ids] > 0.0)
+            (modes == 1)
+            & (hold_seconds > 0.0)
         )
+        self.balance_seen[ids] |= modes == 2
 
         self.stable_time[ids] = torch.where(
             stable_now,
@@ -307,15 +364,13 @@ class PushCurriculum:
 
         recovered = (
             self.stable_time[ids]
-            >= self.cfg["recovery_hold"]
+            + 1e-6 >= self.cfg["recovery_hold"]
         )
 
         failed = (
-            (next_mode[ids] == 0)
-            | (
-                self.push_age[ids]
-                >= self.cfg["recovery_timeout"]
-            )
+            (modes == 0)
+            | ((self.push_age[ids] + 1e-6 >= self.cfg["recovery_timeout"]) & ~recovered)
+            | (terminal & ~recovered)
         )
 
         finished = recovered | failed
@@ -327,16 +382,17 @@ class PushCurriculum:
             )
 
     def _finish_pushes(self, ids, successes):
-        levels = self.pending_level[ids].tolist()
+        generations = self.pending_generation[ids].tolist()
         directions = self.direction[ids].tolist()
+        balance_seen = self.balance_seen[ids].tolist()
 
-        for level, direction, success in zip(
-            levels, directions, successes.tolist()
+        for generation, direction, success, saw_balance in zip(
+            generations, directions, successes.tolist(), balance_seen,
         ):
             # 不用旧难度下尚未完成的推扰推动新难度。
-            if level == self.level:
+            if generation == self.generation:
                 self.push_results.append(
-                    (direction, bool(success))
+                    (direction, bool(success), bool(saw_balance))
                 )
                 self.new_push_results += 1
 
@@ -368,7 +424,7 @@ class PushCurriculum:
         for direction in range(4):
             rows = [
                 success
-                for d, success in self.push_results
+                for d, success, _ in self.push_results
                 if d == direction
             ]
             if len(rows) < self.cfg["min_direction_samples"]:
@@ -388,6 +444,7 @@ class PushCurriculum:
             self.level = max(self.level - 1, 0)
 
         if self.level != previous:
+            self.generation += 1
             self.push_results.clear()
             self.new_push_results = 0
 
@@ -401,7 +458,17 @@ class PushCurriculum:
             "Push/total_pushes": float(
                 self.total_pushes
             ),
+            "Push/eligible_episode_count": float(len(self.getup_results)),
+            "Push/result_count": float(len(self.push_results)),
+            "Push/pending_count": float(self.pending.sum().item()),
+            "Push/delta_v_max": float(self.cfg["velocity_levels"][self.level][1]),
         }
+        births = getattr(self.env, "_getup_birth_types", None)
+        if births is not None:
+            values["Push/standing_birth_fraction"] = (births == 5).float().mean().item()
+        if self.push_results:
+            values["Push/recovery_rate"] = sum(r[1] for r in self.push_results) / len(self.push_results)
+            values["Push/balance_entry_rate"] = sum(r[2] for r in self.push_results) / len(self.push_results)
 
         if self.getup_results:
             values["Push/gate_success_rate"] = sum(
@@ -416,7 +483,7 @@ class PushCurriculum:
         ):
             rows = [
                 success
-                for d, success in self.push_results
+                for d, success, _ in self.push_results
                 if d == direction
             ]
             if rows:
@@ -430,19 +497,40 @@ class PushCurriculum:
         return {
             "version": 1,
             "cfg": deepcopy(self.cfg),
+            "standing_sha256": self.standing_sha256,
             "active": self.active,
             "level": self.level,
             "gate_checks_passed": self.gate_checks_passed,
             "new_gate_episodes": self.new_gate_episodes,
             "new_push_results": self.new_push_results,
             "total_pushes": self.total_pushes,
+            "generation": self.generation,
             "getup_results": list(self.getup_results),
             "push_results": list(self.push_results),
         }
 
-    def load_state_dict(self, state):
-        if state["version"] != 1 or state["cfg"] != self.cfg:
+    def validate_state_dict(self, state):
+        if (state.get("version") != 1 or state.get("cfg") != self.cfg
+            or state.get("standing_sha256") != self.standing_sha256):
             raise ValueError("推扰课程checkpoint配置不一致")
+        if not isinstance(state["active"], bool):
+            raise ValueError("推扰课程active状态无效")
+        for key in ("level", "gate_checks_passed", "new_gate_episodes", "new_push_results",
+                    "total_pushes", "generation"):
+            if isinstance(state[key], bool) or not isinstance(state[key], int) or state[key] < 0:
+                raise ValueError(f"推扰课程checkpoint {key} 无效")
+        if state["level"] >= len(self.cfg["velocity_levels"]):
+            raise ValueError("推扰课程level超出范围")
+        if len(state["getup_results"]) > self.cfg["getup_window"] or len(state["push_results"]) > self.cfg["push_window"]:
+            raise ValueError("推扰课程checkpoint统计窗口无效")
+        if any(len(row) != 2 or any(not isinstance(v, bool) for v in row) for row in state["getup_results"]):
+            raise ValueError("起身课程checkpoint回合结果无效")
+        if any(len(row) != 3 or type(row[0]) is not int or row[0] not in range(4)
+            or any(not isinstance(v, bool) for v in row[1:]) for row in state["push_results"]):
+            raise ValueError("推扰课程checkpoint回合结果无效")
+
+    def load_state_dict(self, state):
+        self.validate_state_dict(state)
 
         for name in (
             "active",
@@ -451,6 +539,7 @@ class PushCurriculum:
             "new_gate_episodes",
             "new_push_results",
             "total_pushes",
+            "generation",
         ):
             setattr(self, name, state[name])
 
@@ -458,6 +547,8 @@ class PushCurriculum:
         self.getup_results.extend(state["getup_results"])
         self.push_results.clear()
         self.push_results.extend(state["push_results"])
+        # 仿真回合没有随checkpoint恢复，不能延续上一进程的在途推扰。
+        self.reset(torch.arange(self.env.num_envs, device=self.env.device))
 
 
 def get_push_curriculum(env):

@@ -18,6 +18,18 @@ EPISODE_TAGS = {
     'GetUp/final_hold_seconds': 'Summary/GetUp/final_hold_seconds',
     'Assist/stage': 'Summary/Assist/stage',
     'Assist/force_cap_n': 'Summary/Assist/force_cap_n',
+    'Push/active': 'Summary/Push/active',
+    'Push/level': 'Summary/Push/level',
+    'Push/gate_success_rate': 'Summary/Push/gate_success_rate',
+    'Push/gate_stable_rate': 'Summary/Push/gate_stable_rate',
+    'Push/eligible_episode_count': 'Summary/Push/eligible_episode_count',
+    'Push/standing_birth_fraction': 'Summary/Push/standing_birth_fraction',
+    'Push/total_pushes': 'Summary/Push/total_pushes',
+    'Push/delta_v_max': 'Summary/Push/delta_v_max',
+    'Push/recovery_rate': 'Summary/Push/recovery_rate',
+    'Push/balance_entry_rate': 'Summary/Push/balance_entry_rate',
+    **{f'Push/{d}_recovery_rate': f'Summary/Push/{d}_recovery_rate'
+       for d in ('forward', 'left', 'backward', 'right')},
 }
 
 

@@ -158,6 +158,13 @@ class GetUpAssist:
                 device=self.env.device,
             ),
         )
+
+        # 推扰训练必须完全依靠机器人自身控制。
+        standing_birth = (
+            self.env._getup_birth_types[ids] == 5
+        )
+        self.episode_force[ids[standing_birth]] = 0.0
+
         self.episode_stage[ids] = self.stage                # 记录当前阶段索引，便于课程学习统计每条动作的成功率。
         self.applied_force[ids] = 0.0                       # 新回合开始时，当前施加的辅助力为零。
         no_assist = self.episode_force[ids] == 0.0          # 标记本回合是否为零辅助力。

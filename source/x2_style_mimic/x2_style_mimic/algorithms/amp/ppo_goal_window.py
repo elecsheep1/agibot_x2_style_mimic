@@ -83,7 +83,7 @@ class GoalAMPWindowPPO(PPO):
             progress = extras["getup_progress"]
             birth_types = progress["birth_types"].to(self.device).long()
             zero_assist = progress["zero_assist_episode"].to(self.device).bool()
-            eligible = done & zero_assist & (birth_types != 2)
+            eligible = done & zero_assist & (birth_types != 2) & (birth_types != 5)
             if bool(eligible.any()):
                 success = progress["succeeded"].to(self.device).bool()
                 stable = progress["stable_at_end"].to(self.device).bool()
@@ -191,6 +191,9 @@ class GoalAMPWindowPPO(PPO):
         saved["goal_amp_v1"]["observation_normalization_version"] = "physical_only_goal_raw_v1"
         saved["goal_amp_v1"]["weight_curriculum"] = self.style_weight_curriculum.state_dict()
         saved['assist_curriculum']=self._getup_env._getup_assist.state_dict()
+        push_course = getattr(self._getup_env, '_push_curriculum', None)
+        if push_course is not None:
+            saved["push_curriculum"] = push_course.state_dict()
         return saved
 
     def load(self,loaded_dict,load_cfg=None,strict=True):
@@ -207,6 +210,10 @@ class GoalAMPWindowPPO(PPO):
         if self.style_weight_curriculum.enabled and curriculum_state is None:
             raise ValueError("Checkpoint is missing the style-weight curriculum")
         restore=load_cfg is None or load_cfg.get('optimizer',False)
+        push_course = getattr(self._getup_env, '_push_curriculum', None)
+        push_state = loaded_dict.get('push_curriculum')
+        if restore and push_course is not None and push_state is not None:
+            push_course.validate_state_dict(push_state)
         controller=self._getup_env._getup_assist
         if controller.curriculum_enabled and 'assist_curriculum' not in loaded_dict:raise ValueError('Missing assist curriculum')
         iteration=super().load(loaded_dict,load_cfg,strict)
@@ -220,4 +227,15 @@ class GoalAMPWindowPPO(PPO):
         for buffer in self.buffers:buffer.clear()
         if self.history is not None:self.history.clear();self.mode_history.fill_(-1)
         self.waiting=False;self.update_credit=0.;self._clear_metrics()
+        # restore 在当前load函数中已经定义：
+        # 是否恢复优化器状态，即是否按训练续训处理。
+        if restore and push_course is not None:
+            if push_state is not None:
+                push_course.load_state_dict(push_state)
+            else:
+                print(
+                    "[Push curriculum] 旧checkpoint没有推扰课程，"
+                    "本次从未开启状态开始收集指标。",
+                    flush=True,
+                )
         return iteration

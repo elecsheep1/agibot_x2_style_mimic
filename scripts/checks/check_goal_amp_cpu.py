@@ -122,6 +122,22 @@ class GoalAMPTests(unittest.TestCase):
             alg.discriminator.network[-1].bias.fill_(2.)
         return alg, obs, modes
 
+    def test_standing_birth_does_not_raise_style_curriculum(self):
+        alg, obs, modes = self.make_algorithm()
+        for birth, expected in ((5, 0), (0, 1)):
+            with torch.inference_mode():
+                alg.act(obs)
+                done = torch.tensor([True, False, False, False])
+                alg.process_env_step(obs, torch.zeros(4), done, {
+                    'amp_next_state': torch.zeros(4, 175), 'amp_terminal_mask': done,
+                    'goal_next_mode': modes, 'goal_task_reward': torch.zeros(4),
+                    'getup_progress': dict(birth_types=torch.tensor([birth, 1, 2, 3]),
+                        zero_assist_episode=torch.ones(4, dtype=torch.bool),
+                        succeeded=torch.ones(4, dtype=torch.bool),
+                        stable_at_end=torch.ones(4, dtype=torch.bool)),
+                })
+            self.assertEqual(len(alg.style_weight_curriculum.records), expected)
+
     def test_rollout_mix_modes_curriculum_update_and_resume(self):
         alg, obs, modes = self.make_algorithm()
         saw_unbounded = False
