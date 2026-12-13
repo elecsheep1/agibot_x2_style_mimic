@@ -33,18 +33,52 @@ EPISODE_TAGS = {
 }
 
 
+class ActionMetrics:
+    """Reduce over all environments, controls and joints in one rollout."""
+
+    def __init__(self):
+        self.steps = []
+
+    def record(self, raw, excess):
+        import torch
+        magnitude = raw.detach().abs()
+        over = excess.detach().abs()
+        self.steps.append(torch.stack((
+            magnitude.mean(), magnitude.amax(), (over > 0).float().mean(), over.mean(),
+        )))
+
+    def flush(self):
+        if not self.steps:
+            return {}
+        import torch
+        samples = torch.stack(self.steps)
+        self.steps.clear()
+        values = samples.mean(0)
+        values[1] = samples[:, 1].amax()
+        # Excess is radians averaged over all commands, including legal ones.
+        return dict(zip(("raw_abs_mean", "raw_abs_max", "target_limit_fraction",
+                         "target_limit_excess"), values.tolist()))
+
+
 def install_goal_tensorboard_summary(runner):
     """Add concise aliases using the existing writer, without changing optimization."""
     logger = runner.logger
     if getattr(logger, '_goal_summary_installed', False):
         return
     original = logger.log
+    metrics = ActionMetrics()
+    env = getattr(runner.alg, "_getup_env", None)
+    if env is not None and "joint_pos" in env.action_manager.active_terms:
+        term = env.action_manager.get_term("joint_pos")
+        if hasattr(term, "action_metrics"):
+            term.action_metrics = metrics
 
     @wraps(original)
     def log_with_summary(*args, **kwargs):
         # RSL-RL invokes Logger.log with keywords. Preserve positional callers too.
         import inspect
         values = inspect.signature(original).bind(*args, **kwargs).arguments
+        action_values = metrics.flush()
         writer = logger.writer
         if writer is not None:
             it = values['it']
@@ -53,6 +87,8 @@ def install_goal_tensorboard_summary(runner):
                 number = float(value)
                 if math.isfinite(number):
                     writer.add_scalar(tag, number, it)
+            for key, value in action_values.items():
+                write("Action/" + key, value)
             for key, tag in LOSS_TAGS.items():
                 if key in losses:
                     write(tag, losses[key])

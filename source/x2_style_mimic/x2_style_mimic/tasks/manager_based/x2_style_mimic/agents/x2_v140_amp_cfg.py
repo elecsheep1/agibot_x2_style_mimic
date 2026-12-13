@@ -28,10 +28,10 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "step_dt": 0.02,
         "num_steps": 5,
         # 顺序：Recovery、Standing、BalanceRecovery。
-        "task_reward_weights": (8.0, 12.0, 10.0),
+        "task_reward_weights": (8.0, 12, 10.0),
 
         # 在风格课程权重基础上，分别调整三阶段强度。
-        "style_reward_mode_scales": (1.0, 1.0, 0.8),
+        "style_reward_mode_scales": (1.0, 1.25, 0.8),
         "style_reward_mapping": "softplus",
         # 动态课程关闭时使用；启用后实际权重由课程维护。
         "style_reward_weight": 40.0,
@@ -57,7 +57,7 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "normalization_clip": 10.0,
 
         "buffer_capacity_per_mode": 250_000,
-        "updates_per_iteration": 20,
+        "updates_per_iteration": 5,
         "batch_size": 4096,
     }
 
@@ -67,16 +67,22 @@ class X2V140MultiMotionAMPRunnerCfg(PPORunnerCfg):
     experiment_name = "x2_prone_multimotion"
     run_name = "goalamp_x2_v140"
     obs_groups = {
-        "actor": ["policy", "goal"],
+        "actor": ["policy"],
         "critic": ["policy", "privileged", "goal"],
     }
     resume = False
 
     def __post_init__(self):
-        # Goal bits/timers are already bounded; normalize physical groups only.
-        model = "x2_style_mimic.algorithms.amp.goal_model:GoalMLPModel"
-        self.actor.class_name = model
-        self.critic.class_name = model
+        # Actor 只有身体观测，全部使用普通经验归一化。
+        self.actor.class_name = "rsl_rl.models:MLPModel"
+
+        # Critic 保留 goal，只归一化身体和 privileged 观测。
+        self.critic.class_name = (
+            "x2_style_mimic.algorithms.amp.goal_model:GoalMLPModel"
+        )
+
+        self.actor.obs_normalization = True
+        self.critic.obs_normalization = True
 
     algorithm: V140MultiMotionAMPAlgorithmCfg = (
         V140MultiMotionAMPAlgorithmCfg(

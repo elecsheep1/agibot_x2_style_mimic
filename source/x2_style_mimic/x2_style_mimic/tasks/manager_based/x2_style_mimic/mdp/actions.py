@@ -13,6 +13,7 @@ class LimitedJointPositionAction(JointPositionAction):
             raise ValueError("target_velocity_fraction 必须在 (0, 1] 内")
 
         self._control_dt = env.step_dt
+        self.action_metrics = None
 
         self._previous_target = (
             self._asset.data.joint_pos.torch[:, self._joint_ids].clone()
@@ -91,9 +92,10 @@ class LimitedJointPositionAction(JointPositionAction):
             max=target_limits[..., 1],
         )
 
-        self._target_limit_cost.copy_(
-            (requested_target - legal_target).square().sum(dim=-1)
-        )
+        excess = requested_target - legal_target
+        self._target_limit_cost.copy_(excess.square().sum(dim=-1))
+        if self.action_metrics is not None:
+            self.action_metrics.record(self._raw_actions, excess)
 
         # 保存本步新下发的位置目标。
         write_index = self._delay_write_index       # 取出当前要写入历史队列的位置

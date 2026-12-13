@@ -349,7 +349,7 @@ class GetUpRewardsCfg:
 
     joint_target_limits = RewTerm(
         func=joint_target_limit_penalty,
-        weight=-0.01,
+        weight=-0.10,
         params={
             "action_name": "joint_pos",
         },
@@ -357,7 +357,7 @@ class GetUpRewardsCfg:
 
     joint_pos_limits = RewTerm(
         func=mdp.joint_pos_limits,
-        weight=-0.5,
+        weight=-0.75,
         params={
             "asset_cfg": SceneEntityCfg(
                 "robot",
