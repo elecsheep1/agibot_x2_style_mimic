@@ -26,6 +26,7 @@ from . import mdp
 from .mdp.rewards import (
     ActionSecondDifferencePenalty,
     joint_target_limit_penalty,
+    joint_torque_limit_penalty,
 )
 from .mdp import getup as getup_mdp
 from .mdp.amp import (
@@ -126,6 +127,11 @@ class GetUpSceneCfg(InteractiveSceneCfg):
         debug_vis=False,
     )
 
+def last_sent_action(env, action_name: str = "joint_pos"):
+    """读取发送目标，避免 Kit 启动前导入关节执行器。"""
+    return env.action_manager.get_term(action_name).sent_action
+
+
 @configclass
 class GetUpObservationsCfg:
 
@@ -153,7 +159,10 @@ class GetUpObservationsCfg:
                 ),
             },
         )
-        last_action = ObsTerm(func=mdp.last_action)
+        last_action = ObsTerm(
+            func=last_sent_action,
+            params={"action_name": "joint_pos"},
+        )
 
         def __post_init__(self):
             self.concatenate_terms = True
@@ -249,14 +258,14 @@ class GetUpEventsCfg:
             # 首帧、近邻、RSI、仿真摔倒、动态恢复。
             "birth_probabilities": (0.30, 0.10, 0.50, 0.09, 0.01),
             "transition_frame_ranges": (
-                (0, 543),  # x2_getup_139_16_umr_v1_50hz.npz
-                (0, 598),  # x2_getup_139_17_umr_v1_50hz.npz
+                (0, 350),  # x2_getup_139_16_umr_v1_50hz.npz
+                (0, 516),  # x2_getup_139_17_umr_v1_50hz.npz
                 (0, 339),  # x2_lafan_subject2_prone_getup_umr_50hz.npz
-                (0, 283),  # x2_lafan_subject2_supine_roll_getup_umr_50hz.npz
-                (0, 543),  # x2_getup_139_16_umr_v1_50hz_mirror.npz
-                (0, 598),  # x2_getup_139_17_umr_v1_50hz_mirror.npz
+                (0, 230),  # x2_lafan_subject2_supine_roll_getup_umr_50hz.npz
+                (0, 350),  # x2_getup_139_16_umr_v1_50hz_mirror.npz
+                (0, 516),  # x2_getup_139_17_umr_v1_50hz_mirror.npz
                 (0, 339),  # x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz
-                (0, 283),  # x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz
+                (0, 230),  # x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz
             ),
         },
     )
@@ -344,12 +353,12 @@ class GetUpRewardsCfg:
 
     action_second_difference = RewTerm(
         func=ActionSecondDifferencePenalty,
-        weight=-0.001,
+        weight=-0.002,
     )
 
     joint_target_limits = RewTerm(
         func=joint_target_limit_penalty,
-        weight=-0.10,
+        weight=-0.30,
         params={
             "action_name": "joint_pos",
         },
@@ -357,8 +366,21 @@ class GetUpRewardsCfg:
 
     joint_pos_limits = RewTerm(
         func=mdp.joint_pos_limits,
-        weight=-0.75,
+        weight=-1.0,
         params={
+            "asset_cfg": SceneEntityCfg(
+                "robot",
+                joint_names=POLICY_JOINT_NAMES,
+                preserve_order=True,
+            ),
+        },
+    )
+
+    joint_torque_limits = RewTerm(
+        func=joint_torque_limit_penalty,
+        weight=-0.30,
+        params={
+            "soft_ratio": 0.90,
             "asset_cfg": SceneEntityCfg(
                 "robot",
                 joint_names=POLICY_JOINT_NAMES,

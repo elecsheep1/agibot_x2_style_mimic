@@ -19,7 +19,8 @@ motion-id 为 0～7；站立出生改成 `--init stand`。无窗口增加 `--hea
 ## 对齐与结果
 
 - ONNX 内含 Actor 归一化，465 维输入、29 维动作，不输入 goal。
-- 五帧历史按 term 展开，最旧在前；last_action 是原动作；位置目标硬限位后按训练相同速度限幅。
+- 五帧历史按 term 展开，最旧在前。导出时从检查点同目录的 `params/env.yaml` 识别观测，并写入 `deployment.json` 的 `last_action_mode`。
+- `sent_residual` 使用限位、限速后且通信延迟前的目标残差 `(q_sent - q_default) / action_scale`，重置时使用限位后的出生关节角。旧包缺少该字段时按 `raw` 处理，初值为零。
 - 20ms 控制、2ms 物理、原生仿射 PD + implicitfast、机载 PD、armature 0.03、关节 frictionloss 0.3。
 - 名义静/动摩擦由 PhysX 单值向 MuJoCo frictionloss 近似，不声称求解器等价。基线无额外通信延时，未覆盖训练 0/20ms 延时范围。
 - 资产使用当前 v140 proxy，40 个碰撞形状（方盒按准确八顶点凸包导出），复制实际 USD 质量、COM、主惯量和碰撞排除。

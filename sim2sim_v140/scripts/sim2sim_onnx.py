@@ -165,6 +165,11 @@ def main():
     hold = maximum_hold = 0.; succeeded = False; first_success = None; traces = []; reason = 'duration'
     maxima = dict(ground_body_force_n=0., self_pair_force_n=0., root_speed_m_s=0., root_omega_rad_s=0.,
                   joint_limit_violation_rad=0., torque_clip_fraction=0.)
+    request_peak = np.zeros_like(robot.effort)
+    output_peak = request_peak.copy()
+    over98 = request_peak.copy()
+    saturated = request_peak.copy()
+    any_sat = 0
     peaks = {}; step = 0; cfg = meta['success']; limits = np.asarray(meta['position_limits'])
     if not args.headless:
         from mujoco import viewer as mj_viewer
@@ -184,6 +189,12 @@ def main():
                     # pd 模式保持本次出生位置；不把默认站姿强行施加到倒地状态。
                 unclipped, _ = robot.apply_pd(data)
                 mujoco.mj_step(model, data); step += 1
+                request = np.abs(unclipped)
+                np.maximum(request_peak, request, out=request_peak)
+                np.maximum(output_peak, np.abs(data.actuator_force[robot.actuators]), out=output_peak)
+                over98 += request > .98 * robot.effort
+                saturated += request > robot.effort
+                any_sat += int(np.any(request > robot.effort))
                 if not np.isfinite(data.qpos).all() or not np.isfinite(data.qvel).all():
                     reason = 'nonfinite'; break
                 ground, pairs, separation = contact_metrics(model, data)
@@ -252,6 +263,10 @@ def main():
         contact_history_length=history_length, contact_history_sample_dt=meta['control_dt'],
         succeeded=succeeded, stable_at_end=hold + 1e-8 >= cfg['hold_time'], first_success_s=first_success,
         maximum_hold_s=maximum_hold, final_hold_s=hold, maxima=maxima, peaks=peaks,
+        any_saturation_ms=any_sat * args.dt * 1000,
+        torque=dict(request_peak_nm=request_peak.tolist(), output_peak_nm=output_peak.tolist(),
+                    limit_nm=robot.effort.tolist(), over98_ms=(over98 * args.dt * 1000).tolist(),
+                    saturated_ms=(saturated * args.dt * 1000).tolist()),
         joint_names=meta['joint_names'], traces=traces, residual_differences=meta['residual_differences'])
     report.write_text(json.dumps(result, indent=2))
     print(json.dumps({k: v for k, v in result.items() if k not in ('traces', 'joint_names')}, indent=2))

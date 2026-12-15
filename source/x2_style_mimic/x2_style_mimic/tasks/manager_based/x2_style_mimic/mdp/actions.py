@@ -70,6 +70,15 @@ class LimitedJointPositionAction(JointPositionAction):
         """本步新下发位置目标超出硬限位的平方和。"""
         return self._target_limit_cost
 
+    @property
+    def sent_action(self) -> torch.Tensor:
+        """
+        限位、限速之后，通信延迟之前的位置目标残差。
+        - _previous_target 保存上一控制步发送的位置目标。
+        - _offset 是默认关节位置。
+        """
+        return (self._previous_target - self._offset) / self._scale
+
     def process_actions(self, actions):
         # 保留原始动作，并执行 scale 和默认姿态偏移。
         super().process_actions(actions)
@@ -97,13 +106,52 @@ class LimitedJointPositionAction(JointPositionAction):
         if self.action_metrics is not None:
             self.action_metrics.record(self._raw_actions, excess)
 
-        # 保存本步新下发的位置目标。
-        write_index = self._delay_write_index       # 取出当前要写入历史队列的位置
-        self._delay_targets[write_index].copy_(     # 把本控制步刚处理好的位置目标保存到队列中。
-            self._processed_actions
+        # ==================== 关节位置限位 ====================
+        lower = target_limits[..., 0]
+        upper = target_limits[..., 1]
+
+        desired = self._processed_actions.clamp(
+            min=lower,
+            max=upper,
         )
 
-        # delay=0 使用本步命令；delay=1 使用上一个控制步命令。
+        previous = self._previous_target.clamp(
+            min=lower,
+            max=upper,
+        )
+
+        # ==================== 关节目标限速 ====================
+        # 基于上一控制步发送的位置目标进行限速。
+        max_delta = (
+            self._asset.data.joint_vel_limits.torch[:, self._joint_ids]
+            * self.cfg.target_velocity_fraction
+            * self._control_dt
+        )
+
+        delta = (desired - previous).clamp(
+            min=-max_delta,
+            max=max_delta,
+        )
+
+        # 保存本步经过限位、限速后的发送目标。
+        # 同时作为下一步限速以及 last_action 的数据来源。
+        self._previous_target.copy_(
+            (previous + delta).clamp(
+                min=lower,
+                max=upper,
+            )
+        )
+
+        # ==================== 通信延迟 ====================
+        write_index = self._delay_write_index
+
+        # 将已经限位、限速的位置目标写入通信队列。
+        self._delay_targets[write_index].copy_(
+            self._previous_target
+        )
+
+        # delay=0 使用当前发送目标。
+        # delay=1 使用上一控制步发送目标。
         read_indices = (
             write_index - self._communication_delay_steps
         ) % self._delay_queue_size
@@ -113,36 +161,12 @@ class LimitedJointPositionAction(JointPositionAction):
             self._delay_env_ids,
         ]
 
+        # PD 控制器使用通信延迟后的目标位置。
         self._processed_actions.copy_(delayed_targets)
 
         self._delay_write_index = (
             write_index + 1
         ) % self._delay_queue_size
-
-        limits = self._asset.data.joint_pos_limits.torch[
-            :, self._joint_ids
-        ]
-        lower = limits[..., 0]
-        upper = limits[..., 1]
-
-        # 约束的是最终关节目标，单位 rad。
-        desired = self._processed_actions.clamp(min=lower, max=upper)
-        previous = self._previous_target.clamp(min=lower, max=upper)
-
-        # 各关节分别使用自身速度上限，换算为每个控制步的最大变化量。
-        # 速度上限 * 比例 * 控制周期
-        max_delta = (
-            self._asset.data.joint_vel_limits.torch[:, self._joint_ids]
-            * self.cfg.target_velocity_fraction
-            * self._control_dt
-        )
-
-        delta = (desired - previous).clamp(min=-max_delta, max=max_delta)
-
-        self._processed_actions.copy_(
-            (previous + delta).clamp(min=lower, max=upper)
-        )
-        self._previous_target.copy_(self._processed_actions)
 
     def reset(self, env_ids=None):
         super().reset(env_ids)
@@ -174,4 +198,13 @@ class LimitedJointPositionAction(JointPositionAction):
             device=self.device,
         )
 
+
+def last_sent_action(
+    env,
+    action_name: str = "joint_pos",
+) -> torch.Tensor:
+    """返回上一控制步发送的位置目标残差。"""
+    action_term = env.action_manager.get_term(action_name)
+
+    return action_term.sent_action
 

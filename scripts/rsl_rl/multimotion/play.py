@@ -73,6 +73,8 @@ parser.add_argument("--diagnostic-interval", type=float, default=10.0)
 parser.add_argument("--diagnostic-report", type=str, default=None)
 parser.add_argument("--amp-window-report", type=str, default=None,
                     help="Capture AMP windows and reference-normalized feature errors with the checkpoint discriminator.")
+parser.add_argument("--legacy-raw-action", action="store_true",
+                    help="Use raw last_action for older V140 checkpoints.")
 parser.add_argument("--policy-only", action="store_true",
                     help="Load policy/critic without the AMP discriminator; for inference across reference/config changes.")
 parser.add_argument("--amp-gradient-report", type=str, default=None,
@@ -117,6 +119,12 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         # grab task name for checkpoint path
         task_name = args_cli.task.split(":")[-1]
         train_task_name = task_name.replace("-Play", "")
+
+        if args_cli.legacy_raw_action:
+            from isaaclab.envs import mdp
+            env_cfg.observations.policy.last_action.func = mdp.last_action
+            env_cfg.observations.policy.last_action.params = {}
+            print("[验收] last_action = raw", flush=True)
 
         # override configurations with non-hydra CLI arguments
         agent_cfg = cli_args.update_rsl_rl_cfg(agent_cfg, args_cli)

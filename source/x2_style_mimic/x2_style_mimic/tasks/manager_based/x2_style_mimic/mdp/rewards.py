@@ -187,3 +187,55 @@ def joint_target_limit_penalty(
     """
     action_term = env.action_manager.get_term(action_name)
     return action_term.target_limit_cost
+
+
+def joint_torque_limit_penalty(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    soft_ratio: float = 0.90,
+) -> torch.Tensor:
+    """惩罚超过软力矩上限的 PD 请求力矩。
+
+    使用裁剪前的 PD 请求力矩，按照关节各自的
+    模型力矩上限归一化。
+
+    返回每个环境的超限平方和。
+    不在这里乘负权重或 dt。
+    """
+    if not 0.0 < soft_ratio <= 1.0:
+        raise ValueError("soft_ratio 必须在 (0, 1] 内")
+
+    robot = env.scene[asset_cfg.name]
+    data = robot.data
+    joint_ids = asset_cfg.joint_ids
+
+    # 当前关节状态
+    joint_pos = data.joint_pos.torch[:, joint_ids]
+    joint_vel = data.joint_vel.torch[:, joint_ids]
+
+    # 实际传递给执行器的目标
+    target_pos = data.joint_pos_target.torch[:, joint_ids]
+    target_vel = data.joint_vel_target.torch[:, joint_ids]
+
+    # 当前仿真使用的 PD 参数
+    stiffness = data.joint_stiffness.torch[:, joint_ids]
+    damping = data.joint_damping.torch[:, joint_ids]
+
+    # 裁剪前的 PD 请求力矩
+    requested_torque = (
+        stiffness * (target_pos - joint_pos)
+        + damping * (target_vel - joint_vel)
+    )
+
+    # 各关节的模型力矩上限
+    effort_limits = data.joint_effort_limits.torch[
+        :, joint_ids
+    ].clamp_min(1.0e-6)
+
+    # 归一化力矩利用率
+    torque_ratio = requested_torque.abs() / effort_limits
+
+    # 只惩罚超过软阈值的部分
+    excess = (torque_ratio - soft_ratio).clamp_min(0.0)
+
+    return excess.square().sum(dim=-1)

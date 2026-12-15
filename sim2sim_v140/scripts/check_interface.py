@@ -21,7 +21,7 @@ def main():
     session = ort.InferenceSession(str(args.bundle / 'policy.onnx'), providers=['CPUExecutionProvider'])
     input_name = session.get_inputs()[0].name
     samples = np.load(args.bundle / 'alignment_samples.npz', allow_pickle=False)
-    maxima = dict(observation=0., action=0., target=0., root_velocity=0., fk_position_m=0., fk_angle_rad=0.)
+    maxima = dict(last_action=0., observation=0., action=0., target=0., root_velocity=0., fk_position_m=0., fk_angle_rad=0.)
     previous_sequence = None
     body_ids = [lookup(model, mujoco.mjtObj.mjOBJ_BODY, 'pelvis' if n == 'base_link' else n)
                 for n in meta['body_names']]
@@ -34,9 +34,10 @@ def main():
             previous_sequence = int(sequence)
         actual_obs = robot.observation(data)
         action = session.run(None, {input_name: actual_obs})[0]
-        actual_target, raw = robot.limiter.process(action[0]); robot.last_action = raw
+        feedback_error = np.max(np.abs(robot.last_action - samples['last_action'][i]))
+        actual_target, robot.last_action = robot.limiter.process(action[0])
         rotation, omega, origin_vel, _ = robot.root_motion(data)
-        error = dict(observation=np.max(np.abs(actual_obs[0] - samples['observation'][i])),
+        error = dict(last_action=feedback_error, observation=np.max(np.abs(actual_obs[0] - samples['observation'][i])),
             action=np.max(np.abs(action[0] - samples['action'][i])),
             target=np.max(np.abs(actual_target - samples['target_after'][i])),
             root_velocity=np.max(np.abs(np.r_[origin_vel, omega] - samples['root_velocity'][i])))
@@ -54,7 +55,7 @@ def main():
     actual = np.concatenate([session.run(None, {input_name: x[None, :]})[0]
                              for x in samples['random_observations']])
     maxima['random_action'] = float(np.max(np.abs(actual - expected)))
-    thresholds = dict(observation=2e-5, action=2e-4, target=2e-5,
+    thresholds = dict(last_action=2e-5, observation=2e-5, action=2e-4, target=2e-5,
         root_velocity=2e-5, fk_position_m=.005, fk_angle_rad=np.deg2rad(.5), random_action=5e-4)
     passed = {key: bool(maxima[key] <= value) for key, value in thresholds.items()}
     result = dict(complete=True, passed=all(passed.values()), checks=passed, maxima=maxima,

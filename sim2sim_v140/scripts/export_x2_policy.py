@@ -37,6 +37,23 @@ def main():
     from isaaclab_rl.rsl_rl import handle_deprecated_rsl_rl_cfg
     from importlib.metadata import version
     agent = handle_deprecated_rsl_rl_cfg(agent, version('rsl-rl-lib'))
+    # 两种观测维度相同，按训练时保存的函数选择语义。
+    import yaml
+    from isaaclab.envs import mdp
+    env_file = args.checkpoint.resolve().parent / "params/env.yaml"
+    if not env_file.is_file():
+        parser.error("缺少训练目录的 params/env.yaml，无法判断 last_action 语义")
+    saved = yaml.load(env_file.read_text(), Loader=yaml.BaseLoader)
+    func = saved["observations"]["policy"]["last_action"]["func"].split(":")[-1]
+    feedback = cfg.observations.policy.last_action
+    if func == "last_action":
+        feedback.func = mdp.last_action
+        feedback.params = {}
+        mode = "raw"
+    elif func == "last_sent_action" and feedback.func.__name__ == func:
+        mode = "sent_residual"
+    else:
+        parser.error(f"不支持的 last_action 观测 {func}")
     cfg.scene.num_envs = 1; cfg.seed = args.seed
     cfg.events.randomize_material = None
     cfg.events.randomize_mass = None
@@ -82,7 +99,7 @@ def main():
             runner.export_policy_to_jit(path=str(args.output), filename='policy.pt')
             limits = array('joint_pos_limits'); velocity_limits = array('joint_vel_limits')
             default_pos, default_vel = array('default_joint_pos'), array('default_joint_vel')
-            meta = dict(schema='x2_sim2sim_v1', checkpoint=str(args.checkpoint.resolve()),
+            meta = dict(schema='x2_sim2sim_v1', last_action_mode=mode, checkpoint=str(args.checkpoint.resolve()),
                 checkpoint_sha256=digest(args.checkpoint), normalization_inside_model=True,
                 observation_dim=465, history_length=5, history_order='term_major_oldest_first',
                 observation_terms=expected_terms, joint_names=names, policy_joint_names=policy_names,
@@ -140,7 +157,8 @@ def main():
                         pose = array('root_link_pose_w').copy(); pose[:3] -= env.scene.env_origins[0].cpu().numpy()
                         before = dict(sequence=sequence, root_pose=pose, root_velocity=array('root_link_vel_w'),
                             joint_pos=array('joint_pos'), joint_vel=array('joint_vel'),
-                            last_action=env.action_manager.action[0].cpu().numpy().copy(),
+                            last_action=(term.sent_action if mode == 'sent_residual' else
+                                         env.action_manager.action)[0].cpu().numpy().copy(),
                             observation=obs['policy'][0].cpu().numpy().copy(),
                             target_before=term._previous_target[0].cpu().numpy().copy(),
                             body_pose=array('body_link_pose_w').copy())

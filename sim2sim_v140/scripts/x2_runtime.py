@@ -74,7 +74,16 @@ class TargetLimiter:
         self.limits = np.asarray(meta["policy_position_limits"])
         self.max_delta = (np.asarray(meta["policy_velocity_limits"])
                           * meta["target_velocity_fraction"] * meta["control_dt"])
+        self.feedback_mode = meta.get("last_action_mode", "raw")
+        if self.feedback_mode not in ("raw", "sent_residual"):
+            raise ValueError(f"未知 last_action_mode {self.feedback_mode}")
         self.previous = None
+
+    def feedback(self, action=None):
+        if self.feedback_mode == "raw":
+            return np.zeros(29, dtype=np.float32) if action is None else action.copy()
+        return ((self.previous - np.asarray(self.meta["policy_default_pos"]))
+                / self.meta["action_scale"]).astype(np.float32)
 
     def reset(self, q):
         self.previous = np.clip(np.asarray(q), self.limits[:, 0], self.limits[:, 1]).copy()
@@ -93,8 +102,8 @@ class TargetLimiter:
         previous = np.clip(self.previous, self.limits[:, 0], self.limits[:, 1])
         self.previous = np.clip(previous + np.clip(desired - previous, -self.max_delta, self.max_delta),
                                 self.limits[:, 0], self.limits[:, 1])
-        # last_action 保存原始动作（经 wrapper 裁剪后），不是限速后的位置目标。
-        return self.previous.copy(), action.copy()
+        # 反馈发送端限速目标，旧包继续反馈原动作。
+        return self.previous.copy(), self.feedback(action)
 
 
 class RobotInterface:
@@ -153,7 +162,7 @@ class RobotInterface:
         if reset_controller:
             self.limiter.reset(q[self.policy_ids])
             self.history.reset()
-            self.last_action.fill(0.)
+            self.last_action = self.limiter.feedback()
 
     def root_motion(self, data):
         rotation = data.xmat[self.root_body].reshape(3, 3)
