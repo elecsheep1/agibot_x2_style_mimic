@@ -1,4 +1,4 @@
-"""PPO with one goal-conditioned AMP discriminator and three negative replay pools."""
+"""PPO with one goal-conditioned AMP discriminator and mode-specific negative replay pools."""
 from copy import deepcopy
 import math
 import torch
@@ -10,11 +10,87 @@ from .reference_pool import PhaseReference
 from .history import AMPHistory
 from .replay_buffer import AMPWindowReplayBuffer
 
+def mode_budget(reference, supply, fresh, budget, uniform, reuse_cap):
+    """Capped proportional allocation, one budget for the whole PPO iteration."""
+    caps = [int(n * reuse_cap) for n in fresh]
+    ids = [i for i, cap in enumerate(caps) if cap]
+    counts = [0] * len(caps)
+    if not ids:
+        return counts
+    mass = {i: math.sqrt(reference[i] * supply[i]) for i in ids}
+    total = sum(mass.values())
+    weights = {i: (1-uniform)*mass[i]/total + uniform/len(ids) for i in ids}
+    while ids and budget:
+        norm = sum(weights[i] for i in ids)
+        shares = {i: budget * weights[i] / norm for i in ids}
+        full = [i for i in ids if shares[i] >= caps[i]]
+        if full:
+            for i in full:
+                counts[i] = caps[i]
+                budget -= caps[i]
+                ids.remove(i)
+            continue
+        for i in ids:
+            counts[i] = int(shares[i])
+            budget -= counts[i]
+        for i in sorted(ids, key=lambda i: shares[i]-counts[i], reverse=True)[:budget]:
+            counts[i] += 1
+        break
+    return counts
+
+
+class TransitionStats:
+    """Aggregate transitions, not averages of per-step fractions."""
+    def __init__(self, device):
+        self.age = None
+        with torch.inference_mode(False):
+            self.totals = torch.zeros(4, device=device, dtype=torch.long)
+            self.windows = torch.zeros((3, 2), device=device, dtype=torch.float64)
+
+    def record(self, old, new, done, history, valid, reward):
+        if self.age is None:
+            with torch.inference_mode(False):
+                self.age = torch.zeros_like(old)
+        # Count actual actions in Balance, including its last action before reset.
+        active = old == 2
+        self.age.add_(active.long())
+        end = active & ((new != 2) | done)
+        self.totals.add_(torch.stack((
+            end.sum(), (end & (new == 1)).sum(), (end & (new == 0)).sum(),
+            (self.age * end).sum(),
+        )))
+        self.age.masked_fill_(end | done, 0)
+        # -1 denotes unfilled history after reset. A real change takes precedence.
+        switched = ((history >= 0) & (history != new[:, None])).any(1)
+        masks = torch.stack((switched, valid, ~valid & ~switched))
+        self.windows[:, 0].add_(masks.sum(1))
+        self.windows[:, 1].add_((masks * reward.detach()).sum(1))
+
+    def flush(self, dt):
+        count, returned, fallen, steps = self.totals.tolist()
+        result = {"balance/completed": count}
+        if count:
+            result.update({"balance/mean_duration_s": steps * dt / count,
+                           "balance/return_rate": returned / count,
+                           "balance/fall_rate": fallen / count,
+                           "balance/truncated_rate": (count-returned-fallen) / count})
+        for key, (n, total) in zip(("switch", "steady", "initial"), self.windows.tolist()):
+            result[f"amp/{key}_steps"] = n
+            if n:
+                result[f"amp/{key}_reward"] = total / n
+        self.totals.zero_()
+        self.windows.zero_()
+        return result
+
+
 class GoalAMPWindowPPO(PPO):
     @staticmethod
     def construct_algorithm(obs, env, cfg, device):
         c=cfg['algorithm']['amp_cfg']
         if abs(env.unwrapped.step_dt-c['step_dt'])>1e-8:raise ValueError('AMP dt mismatch')
+        if c.get("balance_routing"):
+            for key in ("severe_exit_height", "severe_exit_tilt_deg"):
+                c["balance_routing"][key] = env.unwrapped.cfg.goal_mode_cfg[key]
         algorithm=PPO.construct_algorithm(obs,env,cfg,device)
         algorithm._getup_env=env.unwrapped
         return algorithm
@@ -29,13 +105,17 @@ class GoalAMPWindowPPO(PPO):
             self.amp_cfg["weight_curriculum"],
             fixed_weight=self.amp_cfg["style_reward_weight"],
         )
+        self.num_modes = len(c["task_reward_weights"])
+        if self.num_modes not in (3, 4):
+            raise ValueError("Expected three or four goal modes")
+        self.mode_names = tuple(PhaseReference.MODE_IDS)[:self.num_modes]
         for name in (
             "task_reward_weights",
             "style_reward_mode_scales",
         ):
             values = self.amp_cfg[name]
-            if len(values) != 3:
-                raise ValueError(f"{name} 必须包含 Recovery、Standing、BalanceRecovery 三个值")
+            if len(values) != self.num_modes:
+                raise ValueError(f"{name} 必须匹配 {self.mode_names}")
             if not all(
                 math.isfinite(float(x)) and float(x) >= 0.0
                 for x in values
@@ -45,26 +125,35 @@ class GoalAMPWindowPPO(PPO):
         style_reward_from_score(
             torch.zeros(1, device=self.device), mapping=c["style_reward_mapping"]
         )
+        self.window_ema = [0.] * self.num_modes
+        self.sampling = c.get("mode_sampling")
+        if self.sampling and not (0 <= self.sampling["uniform"] <= 1 and
+                                  0 <= self.sampling["ema"] < 1 and self.sampling["reuse_cap"] >= 1):
+            raise ValueError("Invalid mode sampling parameters")
         self.reference=PhaseReference(c,self.device)
-        initial=torch.cat([self.reference.sample(i,2048) for i in (0,1,2)],0).flatten(0,1)
-        self.discriminator=GoalAMPDiscriminator(reference_states=initial,num_steps=c['num_steps'],
+        initial=torch.cat([self.reference.sample(i,2048) for i in range(self.num_modes)],0).flatten(0,1)
+        self.discriminator=GoalAMPDiscriminator(num_modes=self.num_modes,reference_states=initial,num_steps=c['num_steps'],
             learning_rate=c['learning_rate'],gradient_penalty=c['gradient_penalty'],
             trunk_weight_decay=c['trunk_weight_decay'],head_weight_decay=c['head_weight_decay'],
             normalization_clip=c['normalization_clip'])
         self.buffers=[AMPWindowReplayBuffer(capacity=c['buffer_capacity_per_mode'],state_dim=initial.shape[-1],
-                    num_steps=c['num_steps'],device=self.device) for _ in (0,1,2)]
+                    num_steps=c['num_steps'],device=self.device) for _ in range(self.num_modes)]
+        self.transitions = TransitionStats(self.device) if c.get("balance_routing") else None
         self.history=None;self.mode_history=None;self.waiting=False;self.update_credit=0.
         self._clear_metrics()
         print('[Goal AMP reference pools]',self.reference.report)
 
     def _clear_metrics(self):
-        self.metrics={};self.metric_count=0;self.new_windows=[0,0,0];self.opportunities=0
+        self.sample_sums = {}
+        self.metrics={};self.metric_count=0;self.new_windows=[0]*self.num_modes;self.opportunities=0
 
     def act(self,obs):
         if self.waiting:raise RuntimeError('act called twice')
         current=obs['amp'].to(self.device)
-        # Goal group: one-hot(3), enter timer, exit timer. Keep separate from history.
-        mode=obs['goal'][:,:3].argmax(-1).long().to(self.device)
+        # Goal group: one-hot, enter timer, exit timer, success. Keep separate from history.
+        if obs['goal'].shape[-1] != self.num_modes + 3:
+            raise ValueError("Goal observation and AMP mode count disagree")
+        mode=obs['goal'][:,:self.num_modes].argmax(-1).long().to(self.device)
         if self.history is None:
             with torch.inference_mode(False):
                 self.history=AMPHistory(len(current),current.shape[-1],self.amp_cfg['num_steps'],self.device)
@@ -104,15 +193,14 @@ class GoalAMPWindowPPO(PPO):
                 raw[valid] = style_reward_from_score(
                     scores, mapping=self.amp_cfg["style_reward_mapping"]
                 ).to(raw.dtype)
-        for mode in (0,1,2):
+        for mode in range(self.num_modes):
             selected=valid&(modes==mode);self.buffers[mode].add(windows,selected)
             self.new_windows[mode]+=int(selected.sum())
         self.opportunities+=len(done)
-        self.mode_history[done]=-1
         task=extras['goal_task_reward'].to(rewards.device)
         if task.shape!=rewards.shape:raise ValueError('Task snapshot shape mismatch')
         # RewardManager already integrated task and penalties by dt.
-        # Remove only the three weight=1 task terms, keep physical regularizers untouched.
+        # Remove only the weight=1 task terms, keep physical regularizers untouched.
         regularization=rewards-task
         c = self.amp_cfg
         action_mode = self.action_mode.to(rewards.device)
@@ -126,6 +214,15 @@ class GoalAMPWindowPPO(PPO):
             * style_scales * raw.to(rewards.device) * float(c["step_dt"])
         )
         mixed=task_part+style_part+regularization
+        # Per-rollout sums avoid dilution by idle environments and empty steps.
+        for key in ("walk_sample", "frequency_sample"):
+            if key in extras:
+                sample = extras[key]
+                total = (sample * sample[:, :1]).sum(0)
+                self.sample_sums[key] = self.sample_sums.get(key, 0.) + total
+        if self.transitions is not None:
+            self.transitions.record(action_mode, following_mode, done, self.mode_history, valid, mixed)
+        self.mode_history[done] = -1
         if not torch.isfinite(mixed).all():raise ValueError('Nonfinite mixed reward')
         for key,value in dict(task=task,task_scaled=task_part,style_raw=raw,style_scaled=style_part,regularization=regularization,valid_window=valid.float()).items():
             self.metrics[key]=self.metrics.get(key,0.)+value.float().mean().item()
@@ -134,6 +231,7 @@ class GoalAMPWindowPPO(PPO):
             "recovery_fraction": (following_mode == 0).float(),
             "standing_fraction": (following_mode == 1).float(),
             "balance_recovery_fraction": (following_mode == 2).float(),
+            **({"walk_fraction": (following_mode == 3).float()} if self.num_modes == 4 else {}),
             "switch_fraction_per_step": (following_mode != action_mode).float(),
         }.items():
             self.metrics[key] = self.metrics.get(key, 0.) + value.mean().item()
@@ -143,28 +241,72 @@ class GoalAMPWindowPPO(PPO):
     def update(self):
         if self.waiting:raise RuntimeError('Unfinished transition')
         result=super().update();c=self.amp_cfg;totals={};completed=0
-        # Sample equal modes, and matching positive/negative mode counts.
-        available=[i for i in (0,1,2) if self.buffers[i].size and self.new_windows[i]>0]
+        scores_by_mode = torch.zeros(3, self.num_modes, device=self.device)
+        draws = [0] * self.num_modes
+        if self.sampling:
+            decay = self.sampling["ema"]
+            self.window_ema = [decay * old + (1-decay) * n
+                               for old, n in zip(self.window_ema, self.new_windows)]
+        available=[i for i in range(self.num_modes) if self.buffers[i].size and self.new_windows[i]>0]
         target_updates=int(c['updates_per_iteration'])*sum(self.new_windows)/max(self.opportunities,1)
         updates=0
         if available:
             budget=self.update_credit+target_updates
             updates=min(int(c['updates_per_iteration']),int(budget+1e-9))
             self.update_credit=max(0.,budget-updates)
-            for _ in range(updates):
-                per_mode=max(1,int(c['batch_size'])//len(available))
-                positive=torch.cat([self.reference.sample(i,per_mode) for i in available])
-                negative=torch.cat([self.buffers[i].sample(per_mode) for i in available])
-                modes=torch.cat([torch.full((per_mode,),i,dtype=torch.long,device=self.device) for i in available])
+            batch = int(c["batch_size"])
+            if self.sampling:
+                draws = mode_budget(self.reference.effective_windows, self.window_ema, self.new_windows,
+                                    batch * updates, self.sampling["uniform"], self.sampling["reuse_cap"])
+            else:
+                for i in available:
+                    draws[i] = updates * (batch // len(available))
+            for u in range(updates):
+                # Split contiguous quotas round-robin so each minibatch stays balanced in size.
+                offset = 0
+                quota = {}
+                for i in available:
+                    n = draws[i] // updates + int((u-offset) % updates < draws[i] % updates)
+                    offset += draws[i]
+                    if n:
+                        quota[i] = n
+                if not quota:
+                    continue
+                positive = torch.cat([self.reference.sample(i,n) for i,n in quota.items()])
+                negative = torch.cat([self.buffers[i].sample(n) for i,n in quota.items()])
+                modes = torch.cat([torch.full((n,), i, dtype=torch.long, device=self.device)
+                                   for i,n in quota.items()])
                 values=self.discriminator.update(positive,negative,modes)
+                scores_by_mode += self.discriminator.last_mode_scores
                 for k,v in values.items():totals[k]=totals.get(k,0.)+v
                 completed+=1
         for k,v in totals.items():result['amp/'+k]=v/completed
+        if self.transitions is not None:
+            result.update(self.transitions.flush(c["step_dt"]))
         for k,v in self.metrics.items():
             if k not in ('task', 'recovery_fraction', 'standing_fraction', 'balance_recovery_fraction', 'switch_fraction_per_step'):
                 result['amp/'+k]=v/max(self.metric_count,1)
-        for mode,name in enumerate(('recovery','standing','balance_recovery')):
+        score_rows = scores_by_mode.T.tolist()
+        for mode,name in enumerate(self.mode_names):
+            count, ref, policy = score_rows[mode]
+            if count:
+                result[f'amp/{name}/reference_score'] = ref/count
+                result[f'amp/{name}/policy_score'] = policy/count
+            result[f'amp/{name}/new_windows'] = self.new_windows[mode]
+            result[f'amp/{name}/draws_per_new'] = draws[mode] / max(1, self.new_windows[mode])
             result[f'amp/{name}/buffer_size']=self.buffers[mode].size
+        for key, fields in (
+            ("walk_sample", ("walk/command_vx", "walk/actual_vx", "walk/xy_error_mps",
+                             "walk/yaw_error_rad_s", "walk/single_support_fraction",
+                             "walk/recent_single_fraction", "walk/double_support_fraction")),
+            ("frequency_sample", ("action/raw_25hz_pp", "action/sent_25hz_pp_rad",
+                                  "action/sent_reversal_fraction")),
+        ):
+            if key in self.sample_sums:
+                count, *values = self.sample_sums[key].tolist()
+                result[key + "_count"] = count
+                if count:
+                    result.update({name: value/count for name, value in zip(fields, values, strict=True)})
         result['amp/discriminator_updates']=completed
         result["amp/style_weight"] = float(self.style_weight_curriculum.weight)
         success_rate, stable_rate = self.style_weight_curriculum.rates()
@@ -174,7 +316,7 @@ class GoalAMPWindowPPO(PPO):
         # Rollout rewards/logs above use the old weight; apply any change next rollout.
         self.tensorboard_metrics = {
             k: self.metrics[k] / max(self.metric_count, 1)
-            for k in ("recovery_fraction", "standing_fraction", "balance_recovery_fraction", "switch_fraction_per_step")
+            for k in ("recovery_fraction", "standing_fraction", "balance_recovery_fraction", "walk_fraction", "switch_fraction_per_step")
             if k in self.metrics
         }
         self.style_weight_curriculum.advance()
@@ -226,6 +368,8 @@ class GoalAMPWindowPPO(PPO):
             self.style_weight_curriculum.load_state_dict(curriculum_state)
         for buffer in self.buffers:buffer.clear()
         if self.history is not None:self.history.clear();self.mode_history.fill_(-1)
+        if self.transitions is not None:
+            self.transitions = TransitionStats(self.device)
         self.waiting=False;self.update_credit=0.;self._clear_metrics()
         # restore 在当前load函数中已经定义：
         # 是否恢复优化器状态，即是否按训练续训处理。

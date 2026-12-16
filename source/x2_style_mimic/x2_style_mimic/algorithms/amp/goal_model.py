@@ -37,14 +37,14 @@ class GoalMLPModel(MLPModel):
 
     def __init__(self, obs, obs_groups, obs_set, output_dim, **kwargs):
         super().__init__(obs, obs_groups, obs_set, output_dim, **kwargs)
-        if "goal" not in self.obs_groups:
-            raise ValueError("GoalMLPModel requires the goal observation group")
+        if not {"goal", "velocity_command"}.intersection(self.obs_groups):
+            raise ValueError("GoalMLPModel requires goal or velocity_command")
         if self.obs_normalization:
             columns = []
             offset = 0
             for name in self.obs_groups:
                 width = obs[name].shape[-1]
-                if name == "goal":
+                if name in ("goal", "velocity_command"):
                     columns.extend(range(offset, offset + width))
                 offset += width
             self.obs_normalizer = GoalPassthroughNormalization(self.obs_dim, columns)

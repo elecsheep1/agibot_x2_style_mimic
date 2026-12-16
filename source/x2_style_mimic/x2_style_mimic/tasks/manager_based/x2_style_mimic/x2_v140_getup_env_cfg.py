@@ -1,10 +1,13 @@
 """Independent v1.4 task configuration; v1.3 entry points remain unchanged."""
+import math
 from pathlib import Path
 import isaaclab.sim as sim_utils
 from isaaclab.envs import ManagerBasedRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.assets import AssetBaseCfg, ArticulationCfg
 from x2_style_mimic.assets.x2_ultra_v140_cfg import X2_ULTRA_V140_CFG as X2_ULTRA_CFG
+from .mdp.joint_dynamics import randomize_joint_dynamics
+from .mdp.walk import walk as walk_mdp
 from .mdp.getup import goal_mode as goal_mdp
 from .mdp.getup.getup_progress import GetUpProgress
 
@@ -44,9 +47,9 @@ PROJECT_DIR = Path(__file__).resolve().parents[6]
 MOTION_MANIFEST = (
     PROJECT_DIR / "data" / "motions" / "x2_v140_proxy" / "motions_birth.json"
 )
-# AMP 严格分池：Recovery 保留 75/25，Standing 静站，BalanceRecovery 受扰恢复；不影响出生采样。
+# AMP 严格分池：Recovery 保留 75/25，Standing 静站，BalanceRecovery 受扰恢复，Walk 前行；不影响出生采样。
 AMP_MOTION_MANIFEST = (
-    PROJECT_DIR / "data" / "motions" / "x2_v140_proxy" / "motions_three_modes.json"
+    PROJECT_DIR / "data" / "motions" / "x2_v140_proxy" / "motions_four_modes.json"
 )
 _ROBOT_PATH = "{ENV_REGEX_NS}/Robot/Geometry/pelvis"
 _TORSO_PATH = _ROBOT_PATH + "/waist_yaw_link/waist_pitch_link/torso_link"
@@ -67,7 +70,7 @@ class GetUpSceneCfg(InteractiveSceneCfg):
     ground = AssetBaseCfg(
         prim_path="/World/ground",
         spawn=sim_utils.GroundPlaneCfg(
-            size=(100.0, 100.0),
+            size=(320.0, 320.0),
         ),
     )
 
@@ -133,7 +136,47 @@ def last_sent_action(env, action_name: str = "joint_pos"):
 
 
 @configclass
+class CommandsCfg:
+
+    base_velocity = isaac_mdp.UniformVelocityCommandCfg(
+        asset_name="robot",
+
+        # 重采样间隔超过 24 秒的回合时长，每回合只采样一次。
+        resampling_time_range=(25.0, 25.0),
+
+        rel_standing_envs=0.0,
+        rel_heading_envs=0.0,
+
+        heading_command=False,
+
+        debug_vis=False,
+
+        ranges=isaac_mdp.UniformVelocityCommandCfg.Ranges(
+            lin_vel_x=(0.6, 1.2),
+            lin_vel_y=(0.0, 0.0),
+            ang_vel_z=(-0.2, 0.2),
+        ),
+    )
+
+
+@configclass
 class GetUpObservationsCfg:
+
+    @configclass
+    class VelocityCommandCfg(ObsGroup):
+
+        velocity = ObsTerm(
+            func=walk_mdp.velocity_command_observation,
+        )
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+            self.enable_corruption = False
+            self.history_length = 0
+
+    velocity_command: VelocityCommandCfg = (
+        VelocityCommandCfg()
+    )
 
     @configclass
     class PolicyCfg(ObsGroup):
@@ -298,6 +341,17 @@ class GetUpEventsCfg:
         },
     )
 
+    # Per-environment startup draw, fixed for the lifetime of the environment.
+    randomize_dynamics = EventTerm(
+        func=randomize_joint_dynamics, mode="startup",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=POLICY_JOINT_NAMES, preserve_order=True),
+            "armature_range": (0.003, 0.045),
+            "friction_range": (0.03, 0.45),
+            "low_probability": 0.20,
+        },
+    )
+
     randomize_gains = EventTerm(
         func=isaac_mdp.randomize_actuator_gains,
         mode="startup",
@@ -330,8 +384,28 @@ class GetUpRewardsCfg:
     )
 
     balance_tracking = RewTerm(
-        func=getup_mdp.goal_balance_tracking_reward,
+        func=getup_mdp.goal_balance_pose_reward,
         weight=1.0,
+    )
+
+    walk_tracking = RewTerm(
+        func=walk_mdp.walk_velocity_tracking_reward,
+        weight=1.0,
+        params={
+            "command_name": "base_velocity",
+            "linear_std": 0.7,
+            "contact_weight": 0.125,  # 12 × 0.125 = 1.5
+            "contact_window_s": 0.20,
+            "stand_threshold": 0.10,
+            "angular_std": 0.5,
+            "linear_weight": 0.65,
+            "angular_weight": 0.15,
+            "pose_weight": 0.20,
+            "contact_threshold": 5.0,
+            "slip_allowance": 0.08,
+            "slip_sigma": 0.30,
+            "slip_weight": 0.10,
+        },
     )
 
     head_contact = RewTerm(
@@ -353,7 +427,7 @@ class GetUpRewardsCfg:
 
     action_second_difference = RewTerm(
         func=ActionSecondDifferencePenalty,
-        weight=-0.002,
+        weight=-0.008,
     )
 
     joint_target_limits = RewTerm(
@@ -378,7 +452,7 @@ class GetUpRewardsCfg:
 
     joint_torque_limits = RewTerm(
         func=joint_torque_limit_penalty,
-        weight=-0.30,
+        weight=-0.40,
         params={
             "soft_ratio": 0.90,
             "asset_cfg": SceneEntityCfg(
@@ -407,6 +481,11 @@ class GetUpRewardsCfg:
         params={"sensor_cfg": SceneEntityCfg("self_contact")},
     )
 
+STANDING_HEIGHT = 0.58
+SEVERE_HEIGHT = 0.50
+SEVERE_TILT_DEG = 42.0
+
+
 @configclass
 class GetUpTerminationsCfg:
     # Must run before every other termination/reward; always returns False.
@@ -419,25 +498,18 @@ class GetUpTerminationsCfg:
         time_out=True,
     )
 
-    out_of_bounds = DoneTerm(
-        func=getup_mdp.out_of_bounds,
-        params={
-            "max_distance": 3.0,
-        },
-    )
-
     # GetUpProgress 更新成功统计，但成功不会结束回合。
     progress = DoneTerm(
         func=GetUpProgress,
         params={
-            "minimum_height": 0.50,
+            "minimum_height": STANDING_HEIGHT,
             "maximum_tilt": 0.35,
             "maximum_linear_speed": 0.20,
             "maximum_angular_speed": 0.50,
             "maximum_knee_angle": None,
             "hold_time": 3.00,
             "force_threshold": 5.0,
-            "maximum_torso_tilt": 0.55,
+            "maximum_torso_tilt": math.radians(25.0),
             "torso_cfg": SceneEntityCfg(
                 "robot",
                 body_names=["torso_link"],
@@ -472,6 +544,7 @@ class GetUpActionsCfg:
         scale=0.25,
         use_default_offset=True,
         target_velocity_fraction=0.5,
+        track_substep_torque=True,
 
         communication_delay_min_steps=0,
         communication_delay_max_steps=1,
@@ -485,7 +558,9 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     scene: GetUpSceneCfg = GetUpSceneCfg(
         num_envs=1,
         env_spacing=3.0,
+        filter_collisions=True,
     )
+    commands: CommandsCfg = CommandsCfg()
     observations: GetUpObservationsCfg = GetUpObservationsCfg()
     rewards: GetUpRewardsCfg = GetUpRewardsCfg()
     terminations: GetUpTerminationsCfg = GetUpTerminationsCfg()
@@ -526,7 +601,10 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
             (0.10, 0.20),
             (0.20, 0.30),
             (0.30, 0.40),
-            (0.40, 0.50),
+            (0.40, 0.55),
+            (0.55, 0.70),
+            (0.70, 0.85),
+            (0.85, 1.00),
         ),
 
         # 恢复后间隔多久才允许下一次推扰。
@@ -541,46 +619,79 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "lower_recovery_rate": 0.60,
     }
 
-    # exit_height/exit_tilt_deg/exit_duration_s 为旧二模式存档兼容字段。
-    # 当前三模式退出使用 severe_exit_* 和 balance_enter_*，不读取上述三项。
+    # 状态切换阈值：高度 m，倾角 deg，线速度 m/s，角速度 rad/s，时间 s。
+    # 倾角使用根部和躯干中较大的倾角；普通失稳角速度排除绕重力轴的分量。
     goal_mode_cfg: dict = {
-        "enter_height": 0.58, "exit_height": 0.45,
-        "severe_exit_height": 0.50, "severe_exit_tilt_deg": 42.0,
-        "enter_tilt_deg": 25.0, "exit_tilt_deg": 55.0,
-        "enter_duration_s": 0.20, "exit_duration_s": 0.30,
-        "enter_speed": 0.50, "enter_spin": 0.80,
-        "min_progress": 0.02, "grace_time": 8.0, "patience": 6.0,
+        # Standing -> Walk：站稳后按概率尝试行走。
+        "walk_probability": 0.40,
+        "natural_push_probability": 0.15,
+        "walk_hold_s": 3.0,
+        "walk_min_remaining_s": 6.0,
+        "walk_accel_s": 0.5,
+        "walk_decel_s": 0.6,
+        "walk_stop_hold_s": 0.2,
+        "walk_stop_timeout_s": 1.0,
+        "walk_final_standing_s": 5.0,
+        "walk_exit_height": 0.53,
+        "walk_exit_tilt_deg": 36.0,
+        "walk_exit_spin": 1.80,
+        "walk_exit_duration_s": 0.12,
 
-        # Standing -> BalanceRecovery：短暂确认轻中度失稳。
+        # Recovery -> Standing：满足全部条件并持续指定时间，且双脚有支撑。
+        "enter_height": STANDING_HEIGHT,          # 根部高度下限
+        "enter_tilt_deg": 25.0,        # 倾角上限
+        "enter_speed": 0.50,           # 线速度上限
+        "enter_spin": 0.80,            # 角速度上限
+        "enter_duration_s": 0.20,
+
+        # 严重失稳：高度低于下限或倾角超过上限时，立即进入 Recovery。
+        "severe_exit_height": SEVERE_HEIGHT,
+        "severe_exit_tilt_deg": SEVERE_TILT_DEG,
+
+        # Recovery 进度监测：宽限期后，长时间没有足够的高度进展则终止。
+        "min_progress": 0.02,
+        "grace_time": 8.0,
+        "patience": 6.0,
+
+        # Standing -> BalanceRecovery：任一阈值被突破并持续指定时间。
         "balance_enter_height": 0.56,
         "balance_enter_tilt_deg": 28.0,
-        "balance_enter_speed": 0.55,
-        "balance_enter_spin": 0.90,
-        "balance_enter_duration_s": 0.06,
+        "balance_enter_speed": 0.65,
+        "balance_enter_spin": 1.20,
+        "balance_enter_duration_s": 0.04,
 
-        # BalanceRecovery -> Standing：更严格且持续的稳定条件。
-        "balance_return_height": 0.60,
+        # BalanceRecovery -> Standing：全部条件满足并持续指定时间，且双脚有支撑。
+        "balance_return_height": STANDING_HEIGHT,
         "balance_return_tilt_deg": 25.0,
         "balance_return_speed": 0.20,
         "balance_return_spin": 0.40,
         "balance_return_duration_s": 0.50,
+
+        # 仅用于旧二模式存档兼容；当前状态切换不读取这些字段。
+        "exit_height": 0.45,
+        "exit_tilt_deg": 55.0,
+        "exit_duration_s": 0.30,
     }
+    # 目标跟踪奖励：高度及其尺度为 m，倾角尺度为 rad，速度尺度为 m/s 或 rad/s。
     goal_tracking_cfg: dict = {
-        "target_root_height": 0.64, "height_sigma": 0.20,
-        "root_tilt_sigma": 0.60, "torso_tilt_sigma": 0.70,
-        "linear_sigma": 0.25, "angular_sigma": 0.60,
+        # Walk 使用单独的目标姿态和误差尺度。
+        "walk": {
+            "target_root_height": 0.66,
+            "height_sigma": 0.25,
+            "root_tilt_sigma": 0.75,
+            "torso_tilt_sigma": 0.90,
+        },
 
-        # BalanceRecovery：允许恢复过程中存在必要运动。
-        "balance_linear_allowance": 0.35,
-        "balance_angular_allowance": 0.80,
+        # 默认目标姿态；sigma 越小，相同偏差造成的降分越大。
+        "target_root_height": 0.64,
+        "height_sigma": 0.20,
+        "root_tilt_sigma": 0.60,
+        "torso_tilt_sigma": 0.70,
 
-        # 超过允许速度后的降分宽度。
-        "balance_linear_sigma": 0.60,
-        "balance_angular_sigma": 1.20,
+        # Standing 稳定性奖励的线速度和角速度尺度。
+        "linear_sigma": 0.25,
+        "angular_sigma": 0.60,
 
-        # 避免短暂离地或较大运动让整个任务信号归零。
-        "balance_support_floor": 0.50,
-        "balance_motion_floor": 0.50,
     }
 
     def __post_init__(self):
@@ -592,9 +703,8 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         else:
             self.sim.physics.solver_type = 0
 
-        self.commands = None
 
         self.sim.dt = 0.002
         self.decimation = 10
         self.sim.render_interval = self.decimation
-        self.episode_length_s = 20.0
+        self.episode_length_s = 24.0

@@ -3,8 +3,10 @@
 from isaaclab.utils.configclass import configclass
 from isaaclab_rl.rsl_rl import RslRlPpoAlgorithmCfg
 
+from isaaclab_rl.rsl_rl.symmetry_cfg import RslRlSymmetryCfg
+from .symmetry import mirror_actor
 from .rsl_rl_ppo_cfg import PPORunnerCfg
-from ..x2_v140_getup_env_cfg import AMP_MOTION_MANIFEST
+from ..x2_v140_getup_env_cfg import AMP_MOTION_MANIFEST, SEVERE_HEIGHT, SEVERE_TILT_DEG
 from ..joint_names import POLICY_JOINT_NAMES
 
 @configclass
@@ -27,11 +29,16 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
 
         "step_dt": 0.02,
         "num_steps": 5,
-        # 顺序：Recovery、Standing、BalanceRecovery。
-        "task_reward_weights": (8.0, 12, 10.0),
+        "balance_routing": {
+            "severe_exit_height": SEVERE_HEIGHT,
+            "severe_exit_tilt_deg": SEVERE_TILT_DEG,
+            "recovery_share": 0.04,
+        },
+        # 顺序：Recovery、Standing、BalanceRecovery、Walk。
+        "task_reward_weights": (8.0, 12.0, 5.0, 12.0),
 
-        # 在风格课程权重基础上，分别调整三阶段强度。
-        "style_reward_mode_scales": (1.0, 1.25, 0.8),
+        # 在风格课程权重基础上，分别调整四阶段强度。
+        "style_reward_mode_scales": (1.2, 1.25, 1.125, 1.25),
         "style_reward_mapping": "softplus",
         # 动态课程关闭时使用；启用后实际权重由课程维护。
         "style_reward_weight": 40.0,
@@ -59,6 +66,15 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "buffer_capacity_per_mode": 250_000,
         "updates_per_iteration": 5,
         "batch_size": 4096,
+        # AMP 判别器训练时，各模式的采样预算分配。
+        "mode_sampling": {
+            # 权重中 20% 均分给有新窗口的模式，其余按参考窗口数与窗口供给量分配。
+            "uniform": 0.20,
+            # 新窗口数量的指数移动平均：90% 旧值 + 10% 本轮新窗口数。
+            "ema": 0.90,
+            # 每个模式本轮采样总数不超过该模式本轮新窗口数的 2 倍。
+            "reuse_cap": 2.0,
+        },
     }
 
 
@@ -67,14 +83,14 @@ class X2V140MultiMotionAMPRunnerCfg(PPORunnerCfg):
     experiment_name = "x2_prone_multimotion"
     run_name = "goalamp_x2_v140"
     obs_groups = {
-        "actor": ["policy"],
-        "critic": ["policy", "privileged", "goal"],
+        "actor": ["policy", "velocity_command"],
+        "critic": ["policy", "velocity_command", "privileged", "goal"],
     }
     resume = False
 
     def __post_init__(self):
-        # Actor 只有身体观测，全部使用普通经验归一化。
-        self.actor.class_name = "rsl_rl.models:MLPModel"
+        # 速度指令保留原始尺度。
+        self.actor.class_name = "x2_style_mimic.algorithms.amp.goal_model:GoalMLPModel"
 
         # Critic 保留 goal，只归一化身体和 privileged 观测。
         self.critic.class_name = (
@@ -98,5 +114,12 @@ class X2V140MultiMotionAMPRunnerCfg(PPORunnerCfg):
             lam=0.95,
             desired_kl=0.01,
             max_grad_norm=1.0,
+            # 左右镜像对称损失。
+            symmetry_cfg=RslRlSymmetryCfg(
+                use_data_augmentation=False,
+                use_mirror_loss=True,
+                data_augmentation_func=mirror_actor,
+                mirror_loss_coeff=0.05,
+            ),
         )
     )

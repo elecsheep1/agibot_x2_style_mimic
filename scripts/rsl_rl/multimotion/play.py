@@ -76,7 +76,7 @@ parser.add_argument("--amp-window-report", type=str, default=None,
 parser.add_argument("--legacy-raw-action", action="store_true",
                     help="Use raw last_action for older V140 checkpoints.")
 parser.add_argument("--policy-only", action="store_true",
-                    help="Load policy/critic without the AMP discriminator; for inference across reference/config changes.")
+                    help="Load only the actor and its observation normalizer; for inference across reference/config changes.")
 parser.add_argument("--amp-gradient-report", type=str, default=None,
                     help="Read-only stochastic PPO/AMP gradient audit; writes JSON, never updates weights.")
 parser.add_argument("--motion-manifest", type=str, default=None,
@@ -222,12 +222,17 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         else:
             raise ValueError(f"Unsupported runner class: {agent_cfg.class_name}")
         if args_cli.policy_only:
-            print("[纯策略回放] 不加载 AMP 判别器；仅验收策略动作与起身成功率。", flush=True)
-        runner.load(resume_path, map_location=agent_cfg.device, load_cfg={
-            "actor": True, "critic": True, "optimizer": False,
-            "iteration": False, "rnd": False, "amp": not args_cli.policy_only,
-            "assist_curriculum": False,
-        })
+            # Legacy GoalAMPWindowPPO.load validates the discriminator even with amp=False.
+            checkpoint = torch.load(resume_path, map_location="cpu", weights_only=False)
+            runner.alg.actor.load_state_dict(checkpoint["actor_state_dict"], strict=True)
+            del checkpoint
+            print("[纯策略回放] 已严格加载 Actor 和观测归一化参数。", flush=True)
+        else:
+            runner.load(resume_path, map_location=agent_cfg.device, load_cfg={
+                "actor": True, "critic": True, "optimizer": False,
+                "iteration": False, "rnd": False, "amp": True,
+                "assist_curriculum": False,
+            })
 
         if args_cli.amp_gradient_report:
             from amp_gradient_audit import run_audit

@@ -3,6 +3,29 @@ import torch
 from isaaclab.envs.mdp.actions.joint_actions import JointPositionAction
 
 
+class ActionFrequencyMonitor:
+    """Ten 50 Hz samples per window. Odd/even mean difference is 25 Hz peak-to-peak."""
+    def __init__(self, target):
+        self.ring = target.new_zeros((10, len(target), 2, target.shape[1]))
+        self.count = torch.zeros(len(target), dtype=torch.long, device=target.device)
+        self.cursor = 0
+
+    def reset(self, ids):
+        self.count[ids] = 0
+
+    def push(self, raw, sent):
+        ring, i = self.ring, self.cursor
+        a = sent - ring[i-1, :, 1]
+        b = ring[i-1, :, 1] - ring[i-2, :, 1]
+        reversal = ((a*b < 0) & (a.abs() > .03) & (b.abs() > .03)).float().mean(1)
+        ring[i, :, 0].copy_(raw)
+        ring[i, :, 1].copy_(sent)
+        self.cursor = (i+1) % 10
+        self.count.add_(1).clamp_max_(10)
+        pp = ((ring[::2] - ring[1::2]).mean(0)).abs().mean(-1)
+        return torch.stack(((self.count == 10).float(), pp[:, 0], pp[:, 1], reversal), 1)
+
+
 class LimitedJointPositionAction(JointPositionAction):
     """限制最终位置目标的范围和每个控制步的变化量。"""
 
@@ -14,12 +37,21 @@ class LimitedJointPositionAction(JointPositionAction):
 
         self._control_dt = env.step_dt
         self.action_metrics = None
+        self.torque_history = None
+        if cfg.track_substep_torque:
+            self.torque_history = self._asset.data.joint_pos.torch.new_zeros(
+                (int(env.cfg.decimation), env.num_envs, len(self._joint_names)))
+            self.torque_groups = {
+                group: [i for i, name in enumerate(self._joint_names) if group in name]
+                for group in ("wrist", "waist")
+            }
 
         self._previous_target = (
             self._asset.data.joint_pos.torch[:, self._joint_ids].clone()
         )
 
         self._processed_actions.copy_(self._previous_target)
+        self.frequency = ActionFrequencyMonitor(self._previous_target) if cfg.track_substep_torque else None
 
         # 每个环境一个代价值，单位 rad²。
         # 记录本步新下发命令的越界量，不等待通信延迟执行。
@@ -79,7 +111,20 @@ class LimitedJointPositionAction(JointPositionAction):
         """
         return (self._previous_target - self._offset) / self._scale
 
+    def apply_actions(self):
+        super().apply_actions()
+        if self.torque_history is None:
+            return
+        # Sample at the entrance to each physics step, after command delay.
+        d, j = self._asset.data, self._joint_ids
+        request = (d.joint_stiffness.torch[:, j] * (self.processed_actions - d.joint_pos.torch[:, j])
+                   + d.joint_damping.torch[:, j] * (d.joint_vel_target.torch[:, j] - d.joint_vel.torch[:, j]))
+        ratio = request.abs() / d.joint_effort_limits.torch[:, j].clamp_min(1e-6)
+        self.torque_history[self.torque_samples].copy_(ratio)
+        self.torque_samples += 1
+
     def process_actions(self, actions):
+        self.torque_samples = 0
         # 保留原始动作，并执行 scale 和默认姿态偏移。
         super().process_actions(actions)
 
@@ -142,6 +187,9 @@ class LimitedJointPositionAction(JointPositionAction):
             )
         )
 
+        if self.frequency is not None:
+            self.frequency_sample = self.frequency.push(self._raw_actions, self._previous_target)
+
         # ==================== 通信延迟 ====================
         write_index = self._delay_write_index
 
@@ -173,6 +221,8 @@ class LimitedJointPositionAction(JointPositionAction):
 
         ids = slice(None) if env_ids is None else env_ids
 
+        if self.frequency is not None:
+            self.frequency.reset(ids)
         position = self._asset.data.joint_pos.torch[:, self._joint_ids]
         limits = self._asset.data.joint_pos_limits.torch[:, self._joint_ids]
 

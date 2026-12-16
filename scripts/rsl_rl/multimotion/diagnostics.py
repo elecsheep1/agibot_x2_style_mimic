@@ -10,6 +10,7 @@ CONDITION_LABELS = {
     "height": "高度", "pelvis_tilt": "骨盆倾角", "torso_tilt": "躯干倾角",
     "linear_speed": "线速度", "angular_speed": "角速度",
     "knees": "膝角", "feet_contact": "双脚接触",
+    "standing_mode": "Standing 模式门控",
 }
 
 
@@ -26,8 +27,14 @@ def standing_conditions(env, params):
         q = data.body_link_pose_w.torch[:, torso.body_ids, 3:7]
         torso_ok = (1 - 2 * (q[..., 0].square() + q[..., 1].square()) >
                     math.cos(params.get("maximum_torso_tilt", .55))).all(dim=-1)
+    # Match GetUpSuccess at termination time, before auto-reset changes the mode.
+    height = data.root_pos_w.torch[:, 2] - env.scene.env_origins[:, 2]
+    standing_mode = torch.ones_like(upright)
+    if "walk_probability" in getattr(env.cfg, "goal_mode_cfg", {}):
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.goal_mode import STANDING, goal_state
+        standing_mode = goal_state(env).mode == STANDING
     return {
-        "height": data.root_pos_w.torch[:, 2] - env.scene.env_origins[:, 2] > params["minimum_height"],
+        "height": height >= params["minimum_height"],
         "pelvis_tilt": upright,
         "torso_tilt": torso_ok,
         "linear_speed": torch.linalg.vector_norm(data.root_lin_vel_w.torch, dim=-1) < params["maximum_linear_speed"],
@@ -41,6 +48,7 @@ def standing_conditions(env, params):
             ground_contact_force(env, cfg) > params["force_threshold"]
             for cfg in params["ground_sensor_cfgs"]
         ], dim=-1).all(dim=-1),
+        "standing_mode": standing_mode,
     }
 
 

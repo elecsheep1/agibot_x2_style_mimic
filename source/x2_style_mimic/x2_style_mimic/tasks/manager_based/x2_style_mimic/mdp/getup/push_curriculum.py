@@ -186,6 +186,8 @@ class PushCurriculum:
             )
         )
 
+        if "quiet" in stats:
+            eligible &= stats["quiet"]
         hold_required = float(
             self.env.cfg.terminations.progress.params[
                 "hold_time"
@@ -262,7 +264,7 @@ class PushCurriculum:
         remaining = env.cfg.episode_length_s - elapsed
 
         eligible = (
-            (env._getup_birth_types == 5)
+            ((env._getup_birth_types == 5) | (state.natural_push & ~state.push_sent))
             & state.succeeded
             & (state.mode == STANDING)
             & (snapshot["hold_seconds"] >= 1.0)
@@ -324,6 +326,7 @@ class PushCurriculum:
             env._wm_interval_delta_velocity[ids] += delta_velocity
             env._wm_interval_push_mask[ids] = True
 
+        state.push_sent[ids] = True
         self.pending[ids] = True
         self.pending_level[ids] = self.level
         self.pending_generation[ids] = self.generation
@@ -467,6 +470,10 @@ class PushCurriculum:
         if births is not None:
             values["Push/standing_birth_fraction"] = (births == 5).float().mean().item()
         if self.push_results:
+            entered = [r[1] for r in self.push_results if r[2]]
+            if entered:
+                values["Push/recovered_after_balance"] = sum(entered) / len(entered)
+            values["Push/resisted_without_balance"] = sum(r[1] and not r[2] for r in self.push_results) / len(self.push_results)
             values["Push/recovery_rate"] = sum(r[1] for r in self.push_results) / len(self.push_results)
             values["Push/balance_entry_rate"] = sum(r[2] for r in self.push_results) / len(self.push_results)
 

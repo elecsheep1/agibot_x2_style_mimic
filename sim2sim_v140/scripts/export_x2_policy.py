@@ -58,6 +58,8 @@ def main():
     cfg.events.randomize_material = None
     cfg.events.randomize_mass = None
     cfg.events.randomize_gains = None
+    if hasattr(cfg.events, "randomize_dynamics"):
+        cfg.events.randomize_dynamics = None
     cfg.observations.policy.enable_corruption = False
     cfg.actions.joint_pos.communication_delay_min_steps = 0
     cfg.actions.joint_pos.communication_delay_max_steps = 0

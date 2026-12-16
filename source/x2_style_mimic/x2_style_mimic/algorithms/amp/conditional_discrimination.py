@@ -4,17 +4,18 @@ from torch import nn
 from .discriminator import AMPWindowDiscriminator
 
 class GoalAMPDiscriminator(AMPWindowDiscriminator):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, num_modes=3, **kwargs):
+        self.num_modes = num_modes
         super().__init__(*args, **kwargs)
-        self.network[0] = nn.Linear(self.num_steps * self.state_dim + 3, 1024).to(self.state_mean.device)
+        self.network[0] = nn.Linear(self.num_steps * self.state_dim + self.num_modes, 1024).to(self.state_mean.device)
         self.configure_optimizer(kwargs.get('learning_rate', 1e-4),
                                 kwargs.get('trunk_weight_decay', 1e-3),
                                 kwargs.get('head_weight_decay', 1e-1))
 
     def _labels(self, mode, n):
-        if mode.shape != (n,) or mode.dtype != torch.long or bool(((mode < 0) | (mode > 2)).any()):
-            raise ValueError('mode must be int64 [batch] in {0,1,2}')
-        return torch.nn.functional.one_hot(mode, 3).to(self.state_mean.dtype)
+        if mode.shape != (n,) or mode.dtype != torch.long or bool(((mode < 0) | (mode >= self.num_modes)).any()):
+            raise ValueError('mode must be int64 [batch] within configured pools')
+        return torch.nn.functional.one_hot(mode, self.num_modes).to(self.state_mean.dtype)
 
     def forward(self, windows, mode):
         x = self.normalize(windows)
@@ -36,5 +37,6 @@ class GoalAMPDiscriminator(AMPWindowDiscriminator):
         self.optimizer.zero_grad(set_to_none=True);loss.backward()
         nn.utils.clip_grad_norm_(self.network.parameters(), 1.);self.optimizer.step()
         self.update_normalization(reference_windows, policy_windows)
+        self.last_mode_scores = torch.stack((labels.sum(0), labels.T @ rs.detach(), labels.T @ ps.detach()))
         return dict(loss=loss.item(), classification_loss=classification.item(), gradient_penalty=gp.item(),
                     reference_score=rs.detach().mean().item(), policy_score=ps.detach().mean().item())

@@ -499,10 +499,10 @@ def head_contact_penalty(
 
 
 # Goal-conditioned task tracking rewards.
-def goal_pose_score(env):
+def goal_pose_score(env, *, pose_cfg=None):
     from .goal_mode import read_goal_geometry
     h, ru, tu = read_goal_geometry(env)
-    cfg = env.cfg.goal_tracking_cfg
+    cfg = env.cfg.goal_tracking_cfg if pose_cfg is None else pose_cfg
     # Bidirectional height error, yaw-free tilt. Long-tail is deliberate and must be audited.
     e = ((h - cfg['target_root_height']) / cfg['height_sigma']).square()
     er = (ru.clamp(-1, 1).acos() / cfg['root_tilt_sigma']).square()
@@ -534,6 +534,15 @@ def goal_standing_tracking_reward(env):
     )
     value = quality * (s.reward_mode == STANDING)
     s.standing_reward.copy_(value)
+    return value
+
+
+def goal_balance_pose_reward(env):
+    """V140 受扰恢复只跟踪与起身相同的根高、根部和胸部直立度。"""
+    from .goal_mode import goal_state, BALANCE_RECOVERY
+    s = goal_state(env)
+    value = goal_pose_score(env) * (s.reward_mode == BALANCE_RECOVERY)
+    s.balance_reward.copy_(value)
     return value
 
 
@@ -819,7 +828,7 @@ class GetUpSuccess(ManagerTermBase):
         #
         # 只有 valid 连续保持 hold_time 秒，最终才会判定为起身成功。
         valid = (
-            (height > minimum_height)
+            (height >= minimum_height)
             & upright
             & torso_upright
             & (linear_speed < maximum_linear_speed)
@@ -827,6 +836,10 @@ class GetUpSuccess(ManagerTermBase):
             & knees_straight
             & feet_contact
         )
+
+        if "walk_probability" in getattr(env.cfg, "goal_mode_cfg", {}):
+            from .goal_mode import goal_state, STANDING
+            valid &= goal_state(env).mode == STANDING
 
         # 同一环境步被重复查询时，不重复累计。
         new_step = (

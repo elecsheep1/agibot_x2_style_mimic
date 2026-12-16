@@ -173,6 +173,21 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         extras["self_contact"] = contact_metrics
 
         log = extras.setdefault("log", {})
+        if "walk_probability" in self.cfg.goal_mode_cfg:
+            term = self.action_manager.get_term("joint_pos")
+            if term.frequency is not None:
+                extras["frequency_sample"] = term.frequency_sample
+            if hasattr(self, "_walk_sample"):
+                extras["walk_sample"] = self._walk_sample
+            history = term.torque_history
+            if history is not None:
+                # Mean across environments of each environment's worst joint/substep.
+                peak = history.amax(0)
+                log["Torque/peak_requested_ratio"] = peak.amax(-1).mean()
+                log["Torque/mean_requested_ratio"] = history.mean()
+                log["Torque/saturation_fraction"] = (history >= 1.).float().mean()
+                for group, columns in term.torque_groups.items():
+                    log[f"Torque/{group}_peak_ratio"] = peak[:, columns].amax(-1).mean()
         # Detailed per-step diagnostics remain in extras["self_contact"].
         for name in ("pair_count", "peak_pair_force_n", "persistent_pair_count"):
             log[f"SelfContact/{name}"] = contact_metrics[name].mean().item()
@@ -200,8 +215,10 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         state = goal_state(self)
         extras["goal_next_mode"] = state.next_mode.clone()
         extras["goal_task_reward"] = self.step_dt * (
-            state.recovery_reward + state.standing_reward + state.balance_reward
+            state.recovery_reward + state.standing_reward + state.balance_reward + state.walk_reward
         )
+        if "walk_probability" in self.cfg.goal_mode_cfg:
+            log["Goal/walk_fraction"] = (state.next_mode == 3).float().mean().item()
         log["Goal/balance_recovery_fraction"] = (state.next_mode == 2).float().mean().item()
         log["Goal/standing_fraction"] = (
             state.next_mode == 1
@@ -247,6 +264,14 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                 key: value[env_ids].clone()
                 for key, value in snapshot.items()
             }
+            if "walk_probability" in self.cfg.goal_mode_cfg:
+                state = goal_state(self)
+                c = self.cfg.goal_mode_cfg
+                # Reserve an unbiased control cohort, including unsuccessful attempts.
+                episode_stats["quiet"] = state.walk_draw[env_ids] >= (
+                    c["walk_probability"] + c["natural_push_probability"])
+                episode_stats["natural_push"] = state.natural_push[env_ids].clone()
+                episode_stats["walk_started"] = goal_state(self).walk_started[env_ids].clone()
             episode_stats["motion_ids"] = (
                 self._getup_reference_motion_ids[
                     env_ids
@@ -349,6 +374,15 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         log["GetUp/stable_at_end_rate"] = (
             (final_hold + 1e-6 >= required_hold).float().mean().item()
         )
+        if "walk_started" in episode_stats:
+            walked = episode_stats["walk_started"]
+            pushed = episode_stats["natural_push"]
+            for label, mask in (("walk", walked), ("natural_push", pushed), ("quiet", episode_stats["quiet"])):
+                if mask.any():
+                    log[f"GetUp/{label}/success_rate"] = succeeded[mask].float().mean().item()
+                    log[f"GetUp/{label}/stable_at_end_rate"] = (
+                        final_hold[mask] + 1e-6 >= required_hold
+                    ).float().mean().item()
         birth_names = (
             "reference_initial",
             "perturbed_initial",

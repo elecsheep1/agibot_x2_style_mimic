@@ -189,6 +189,11 @@ def joint_target_limit_penalty(
     return action_term.target_limit_cost
 
 
+def torque_window_cost(history, soft_ratio):
+    excess = (history - soft_ratio).clamp_min(0.).square()
+    return (0.7 * excess.mean(0) + 0.3 * excess.amax(0)).sum(-1)
+
+
 def joint_torque_limit_penalty(
     env: ManagerBasedRLEnv,
     asset_cfg: SceneEntityCfg,
@@ -208,6 +213,15 @@ def joint_torque_limit_penalty(
     robot = env.scene[asset_cfg.name]
     data = robot.data
     joint_ids = asset_cfg.joint_ids
+
+    action = env.action_manager.get_term("joint_pos")
+    history = getattr(action, "torque_history", None)
+    if history is not None:
+        if action.torque_samples != history.shape[0]:
+            raise RuntimeError("Incomplete torque window")
+        if list(asset_cfg.joint_names) != list(action.cfg.joint_names):
+            raise ValueError("Torque cost expects the controlled joints in policy order")
+        return torque_window_cost(history, soft_ratio)
 
     # 当前关节状态
     joint_pos = data.joint_pos.torch[:, joint_ids]
