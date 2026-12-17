@@ -68,8 +68,16 @@ X2_ULTRA_V140_CFG = ArticulationCfg(
             ],
             effort_limit_sim=120.0,
             velocity_limit_sim=11.93808,
-            stiffness=80.0,
-            damping=4.5,
+            stiffness={
+                ".*_hip_.*_joint": 80.0,
+                ".*_knee_joint": 80.0,
+                "waist_yaw_joint": 40.1792,
+            },
+            damping={
+                ".*_hip_.*_joint": 4.5,
+                ".*_knee_joint": 4.5,
+                "waist_yaw_joint": 2.5579,
+            },
         ),
 
         # 左右踝 pitch。
@@ -110,8 +118,8 @@ X2_ULTRA_V140_CFG = ArticulationCfg(
             ],
             effort_limit_sim=36.0,
             velocity_limit_sim={'waist_pitch_joint': 14.6608, 'waist_roll_joint': 14.661},
-            stiffness=60.0,
-            damping=4.5,
+            stiffness=200.0,
+            damping=5.0,
         ),
 
         # 双侧肩 pitch 和 roll。

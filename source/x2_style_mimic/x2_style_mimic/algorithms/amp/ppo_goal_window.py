@@ -108,7 +108,7 @@ class GoalAMPWindowPPO(PPO):
         self.num_modes = len(c["task_reward_weights"])
         if self.num_modes not in (3, 4):
             raise ValueError("Expected three or four goal modes")
-        self.mode_names = tuple(PhaseReference.MODE_IDS)[:self.num_modes]
+        self.multi_head = c.get("multi_head", False)
         for name in (
             "task_reward_weights",
             "style_reward_mode_scales",
@@ -131,27 +131,39 @@ class GoalAMPWindowPPO(PPO):
                                   0 <= self.sampling["ema"] < 1 and self.sampling["reuse_cap"] >= 1):
             raise ValueError("Invalid mode sampling parameters")
         self.reference=PhaseReference(c,self.device)
+        self.mode_names = tuple(self.reference.MODE_IDS)[:self.num_modes]
         initial=torch.cat([self.reference.sample(i,2048) for i in range(self.num_modes)],0).flatten(0,1)
-        self.discriminator=GoalAMPDiscriminator(num_modes=self.num_modes,reference_states=initial,num_steps=c['num_steps'],
+        self.discriminator=GoalAMPDiscriminator(multi_head=self.multi_head, num_modes=self.num_modes,reference_states=initial,num_steps=c['num_steps'],
             learning_rate=c['learning_rate'],gradient_penalty=c['gradient_penalty'],
             trunk_weight_decay=c['trunk_weight_decay'],head_weight_decay=c['head_weight_decay'],
             normalization_clip=c['normalization_clip'])
-        self.buffers=[AMPWindowReplayBuffer(capacity=c['buffer_capacity_per_mode'],state_dim=initial.shape[-1],
-                    num_steps=c['num_steps'],device=self.device) for _ in range(self.num_modes)]
+        capacity = c["buffer_capacity_per_mode"]
+        if isinstance(capacity, int):
+            capacity = [capacity] * self.num_modes
+        if len(capacity) != self.num_modes or min(capacity) < 1:
+            raise ValueError("每个模式必须配置正数容量")
+        self.buffers = [
+            AMPWindowReplayBuffer(
+                capacity=size, state_dim=initial.shape[-1],
+                num_steps=c["num_steps"], device=self.device,
+            )
+            for size in capacity
+        ]
         self.transitions = TransitionStats(self.device) if c.get("balance_routing") else None
         self.history=None;self.mode_history=None;self.waiting=False;self.update_credit=0.
         self._clear_metrics()
-        print('[Goal AMP reference pools]',self.reference.report)
+        print('[Goal AMP] Reference clips per pool', dict(zip(self.mode_names, map(len, self.reference.pools))))
 
     def _clear_metrics(self):
         self.sample_sums = {}
+        self.online = {}
         self.metrics={};self.metric_count=0;self.new_windows=[0]*self.num_modes;self.opportunities=0
 
     def act(self,obs):
         if self.waiting:raise RuntimeError('act called twice')
         current=obs['amp'].to(self.device)
         # Goal group: one-hot, enter timer, exit timer, success. Keep separate from history.
-        if obs['goal'].shape[-1] != self.num_modes + 3:
+        if obs['goal'].shape[-1] != self.num_modes + (6 if self.multi_head else 3):
             raise ValueError("Goal observation and AMP mode count disagree")
         mode=obs['goal'][:,:self.num_modes].argmax(-1).long().to(self.device)
         if self.history is None:
@@ -172,7 +184,7 @@ class GoalAMPWindowPPO(PPO):
             progress = extras["getup_progress"]
             birth_types = progress["birth_types"].to(self.device).long()
             zero_assist = progress["zero_assist_episode"].to(self.device).bool()
-            eligible = done & zero_assist & (birth_types != 2) & (birth_types != 5)
+            eligible = done & zero_assist & (birth_types != 2) & (birth_types < 5)
             if bool(eligible.any()):
                 success = progress["succeeded"].to(self.device).bool()
                 stable = progress["stable_at_end"].to(self.device).bool()
@@ -187,9 +199,11 @@ class GoalAMPWindowPPO(PPO):
         valid &= (self.mode_history==following_mode[:,None]).all(-1)
         modes=following_mode.clone()
         raw=torch.zeros(len(done),device=self.device)
+        online_scores = torch.zeros_like(raw)
         if bool(valid.any()):
             with torch.no_grad():
                 scores=self.discriminator(windows[valid],modes[valid])
+                online_scores[valid] = scores
                 raw[valid] = style_reward_from_score(
                     scores, mapping=self.amp_cfg["style_reward_mapping"]
                 ).to(raw.dtype)
@@ -215,7 +229,20 @@ class GoalAMPWindowPPO(PPO):
         )
         mixed=task_part+style_part+regularization
         # Per-rollout sums avoid dilution by idle environments and empty steps.
-        for key in ("walk_sample", "frequency_sample"):
+        # 分数仅统计有效窗口，实际收益包含切换时的零奖励。
+        groups = {name: action_mode == i for i, name in enumerate(self.mode_names)}
+        if "walk_sample" in extras:
+            groups["locomotion/walk"] = extras["walk_sample"][:, 0].bool()
+            groups["locomotion/stand"] = extras["stand_sample"][:, 0].bool()
+        for name, mask in groups.items():
+            sums = torch.stack((
+                mask.sum(), (mask & valid).sum(), (mask * online_scores).sum(),
+                (mask * style_part).sum(), (mask * task_part).sum(),
+                (mask * regularization).sum(), (mask * style_part.square()).sum(),
+            ))
+            self.online[name] = self.online.get(name, 0) + sums
+
+        for key in ("walk_sample", "walk_rsi_sample", "stand_sample", "slip_sample", "frequency_sample"):
             if key in extras:
                 sample = extras[key]
                 total = (sample * sample[:, :1]).sum(0)
@@ -286,6 +313,19 @@ class GoalAMPWindowPPO(PPO):
         for k,v in self.metrics.items():
             if k not in ('task', 'recovery_fraction', 'standing_fraction', 'balance_recovery_fraction', 'switch_fraction_per_step'):
                 result['amp/'+k]=v/max(self.metric_count,1)
+        for name, sums in self.online.items():
+            count, valid_count, score, style, task, reg, second = sums.tolist()
+            prefix = f"amp/{name}/"
+            if valid_count:
+                result[prefix + "online_score"] = score / valid_count
+            if count:
+                result[prefix + "style_reward"] = style / count
+                result[prefix + "style_std"] = math.sqrt(max(0., second/count - (style/count)**2))
+                result[prefix + "task_reward"] = task / count
+                result[prefix + "regularization"] = reg / count
+            if name.startswith("locomotion/"):
+                result[name + "_active_fraction"] = count / max(self.opportunities, 1)
+
         score_rows = scores_by_mode.T.tolist()
         for mode,name in enumerate(self.mode_names):
             count, ref, policy = score_rows[mode]
@@ -296,9 +336,14 @@ class GoalAMPWindowPPO(PPO):
             result[f'amp/{name}/draws_per_new'] = draws[mode] / max(1, self.new_windows[mode])
             result[f'amp/{name}/buffer_size']=self.buffers[mode].size
         for key, fields in (
+            ("stand_sample", ("locomotion/stand_velocity",)),
+            ("slip_sample", ("locomotion/foot_slip_speed",)),
             ("walk_sample", ("walk/command_vx", "walk/actual_vx", "walk/xy_error_mps",
                              "walk/yaw_error_rad_s", "walk/single_support_fraction",
                              "walk/recent_single_fraction", "walk/double_support_fraction")),
+            ("walk_rsi_sample", ("walk_rsi/command_vx", "walk_rsi/actual_vx", "walk_rsi/xy_error_mps",
+                                 "walk_rsi/yaw_error_rad_s", "walk_rsi/single_support_fraction",
+                                 "walk_rsi/recent_single_fraction", "walk_rsi/double_support_fraction")),
             ("frequency_sample", ("action/raw_25hz_pp", "action/sent_25hz_pp_rad",
                                   "action/sent_reversal_fraction")),
         ):
@@ -309,16 +354,19 @@ class GoalAMPWindowPPO(PPO):
                     result.update({name: value/count for name, value in zip(fields, values, strict=True)})
         result['amp/discriminator_updates']=completed
         result["amp/style_weight"] = float(self.style_weight_curriculum.weight)
-        success_rate, stable_rate = self.style_weight_curriculum.rates()
-        result["amp/curriculum_success_rate"] = success_rate
-        result["amp/curriculum_stable_at_end_rate"] = stable_rate
-        result["amp/curriculum_episode_count"] = float(len(self.style_weight_curriculum.records))
+        if self.style_weight_curriculum.enabled:
+            success_rate, stable_rate = self.style_weight_curriculum.rates()
+            result["amp/curriculum_success_rate"] = success_rate
+            result["amp/curriculum_stable_at_end_rate"] = stable_rate
+            result["amp/curriculum_episode_count"] = float(len(self.style_weight_curriculum.records))
         # Rollout rewards/logs above use the old weight; apply any change next rollout.
         self.tensorboard_metrics = {
             k: self.metrics[k] / max(self.metric_count, 1)
             for k in ("recovery_fraction", "standing_fraction", "balance_recovery_fraction", "walk_fraction", "switch_fraction_per_step")
             if k in self.metrics
         }
+        if self.multi_head:
+            self.tensorboard_metrics["locomotion_fraction"] = self.tensorboard_metrics.pop("standing_fraction")
         self.style_weight_curriculum.advance()
         self._clear_metrics()
         return result
@@ -336,6 +384,9 @@ class GoalAMPWindowPPO(PPO):
         push_course = getattr(self._getup_env, '_push_curriculum', None)
         if push_course is not None:
             saved["push_curriculum"] = push_course.state_dict()
+        course = getattr(self._getup_env, "_walk_rsi", None)
+        if course is not None:
+            saved["walk_rsi"] = course.state_dict()
         return saved
 
     def load(self,loaded_dict,load_cfg=None,strict=True):
@@ -358,6 +409,11 @@ class GoalAMPWindowPPO(PPO):
             push_course.validate_state_dict(push_state)
         controller=self._getup_env._getup_assist
         if controller.curriculum_enabled and 'assist_curriculum' not in loaded_dict:raise ValueError('Missing assist curriculum')
+        course = getattr(self._getup_env, "_walk_rsi", None)
+        if restore and course is not None:
+            if "walk_rsi" not in loaded_dict:
+                raise ValueError("Missing Walk RSI curriculum; start a new run")
+            course.load_state_dict(loaded_dict["walk_rsi"])
         iteration=super().load(loaded_dict,load_cfg,strict)
         self.discriminator.load_state_dict(state['discriminator'],strict=True)
         if restore:

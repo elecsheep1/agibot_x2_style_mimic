@@ -26,6 +26,8 @@ class PhaseReference:
     MODE_IDS = {"recovery": 0, "standing": 1, "balance_recovery": 2, "walk": 3}
 
     def __init__(self, cfg, device):
+        if cfg.get("multi_head"):
+            self.MODE_IDS = {"recovery": 0, "locomotion": 1, "balance_recovery": 2}
         self.cfg = cfg
         self.num_modes = len(cfg.get("task_reward_weights", (1, 1, 1)))
         self.device = device
@@ -90,7 +92,7 @@ class PhaseReference:
                     counts[mode] = len(starts)
             self.report.append(dict(
                 file=str(path), mode=mode_name, excluded_windows=excluded,
-                recovery_windows=counts[0], standing_windows=counts[1],
+                recovery_windows=counts[0], **{list(self.MODE_IDS)[1] + "_windows": counts[1]},
                 balance_recovery_windows=counts[2], walk_windows=counts[3] if self.num_modes == 4 else 0,
             ))
 

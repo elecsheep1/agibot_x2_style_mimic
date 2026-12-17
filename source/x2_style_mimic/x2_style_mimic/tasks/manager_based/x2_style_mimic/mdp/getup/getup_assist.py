@@ -161,7 +161,7 @@ class GetUpAssist:
 
         # 推扰训练必须完全依靠机器人自身控制。
         standing_birth = (
-            self.env._getup_birth_types[ids] == 5
+            self.env._getup_birth_types[ids] >= 5
         )
         self.episode_force[ids[standing_birth]] = 0.0
 

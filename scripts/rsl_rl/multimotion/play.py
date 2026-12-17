@@ -12,6 +12,7 @@ import importlib.metadata as metadata
 import os
 import sys
 import time
+from pathlib import Path
 
 import gymnasium as gym
 import torch
@@ -42,6 +43,7 @@ from isaaclab_tasks.utils import (
 from isaaclab_tasks.utils.hydra import hydra_task_config
 
 # local imports
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import cli_args  # isort: skip
 
 import x2_style_mimic.tasks  # noqa: F401
@@ -159,6 +161,22 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
         log_dir = os.path.dirname(resume_path)
 
+        # 相同 468 维输入可能对应不同的均值网络和腰部增益。
+        actor_state = None
+        if train_task_name == "X2-V140-Prone-MultiMotion-v0":
+            import yaml
+            from common.replay_cfg import (
+                restore_training_gains, select_actor,
+            )
+            actor_state = torch.load(resume_path, map_location="cpu", weights_only=False)["actor_state_dict"]
+            select_actor(agent_cfg, actor_state)
+            env_file = os.path.join(log_dir, "params", "env.yaml")
+            if os.path.isfile(env_file):
+                with open(env_file) as stream:
+                    restore_training_gains(env_cfg, yaml.load(stream, Loader=yaml.BaseLoader))
+            else:
+                print("[回放] 缺少 params/env.yaml，使用当前配置的 PD，无法验证训练增益。")
+
         # set the log directory for the environment
         env_cfg.log_dir = log_dir
 
@@ -223,9 +241,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             raise ValueError(f"Unsupported runner class: {agent_cfg.class_name}")
         if args_cli.policy_only:
             # Legacy GoalAMPWindowPPO.load validates the discriminator even with amp=False.
-            checkpoint = torch.load(resume_path, map_location="cpu", weights_only=False)
-            runner.alg.actor.load_state_dict(checkpoint["actor_state_dict"], strict=True)
-            del checkpoint
+            if actor_state is None:
+                actor_state = torch.load(resume_path, map_location="cpu", weights_only=False)["actor_state_dict"]
+            runner.alg.actor.load_state_dict(actor_state, strict=True)
+            del actor_state
             print("[纯策略回放] 已严格加载 Actor 和观测归一化参数。", flush=True)
         else:
             runner.load(resume_path, map_location=agent_cfg.device, load_cfg={

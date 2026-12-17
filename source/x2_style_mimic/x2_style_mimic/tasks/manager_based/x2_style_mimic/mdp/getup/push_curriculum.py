@@ -1,13 +1,8 @@
-"""起身能力达标后，开启少量站姿出生与推扰课程。"""
+"""起身能力达标后，在静止和运动任务中独立分配推扰。"""
 
 from collections import deque
 from copy import deepcopy
-import hashlib
-import json
 import math
-from pathlib import Path
-
-import numpy as np
 import torch
 
 
@@ -61,56 +56,7 @@ class PushCurriculum:
                 self.push_age
             )
 
-            robot = env.scene["robot"]
-
-            reference_path = Path(self.cfg["standing_motion_file"])
-            self.standing_sha256 = hashlib.sha256(reference_path.read_bytes()).hexdigest()
-            with np.load(
-                reference_path,
-                allow_pickle=False,
-            ) as data:
-                names = data["joint_names"].tolist()
-                if len(names) != len(set(names)) or set(names) != set(robot.joint_names):
-                    raise ValueError("站姿参考与机器人关节集合不一致")
-                order = [
-                    names.index(name)
-                    for name in robot.joint_names
-                ]
-                meta = json.loads(
-                    str(data["metadata_json"].item())
-                )
-
-                root = np.concatenate(
-                    (
-                        data["root_pos_w"][0],
-                        data["root_quat_xyzw"][0],
-                    )
-                ).copy()
-
-                joints = np.asarray(data["joint_pos"][0, order])
-                ground_z = float(meta["ground_z"])
-                if (root.shape != (7,) or joints.shape != (len(order),)
-                    or not np.isfinite(root).all() or not np.isfinite(joints).all()
-                    or not math.isfinite(ground_z) or np.linalg.norm(root[3:7]) < 1e-8):
-                    raise ValueError("站姿参考包含无效位姿或关节状态")
-                root[:2] = 0.0
-                root[2] -= ground_z
-                root[3:7] /= np.linalg.norm(root[3:7])
-
-                self.standing_root = torch.tensor(
-                    root,
-                    dtype=torch.float32,
-                    device=env.device,
-                )
-                self.standing_joints = torch.tensor(
-                    joints,
-                    dtype=torch.float32,
-                    device=env.device,
-                )
-                limits = robot.data.joint_pos_limits.torch
-                if bool(((self.standing_joints < limits[..., 0] - 1e-4)
-                         | (self.standing_joints > limits[..., 1] + 1e-4)).any()):
-                    raise ValueError("站姿参考超出当前机器人硬限位")
+            self.walk_push = torch.zeros_like(self.pending)
 
     def _validate_config(self):
         c = self.cfg
@@ -118,7 +64,7 @@ class PushCurriculum:
                     "push_check_samples", "min_direction_samples"):
             if isinstance(c[key], bool) or not isinstance(c[key], int) or c[key] <= 0:
                 raise ValueError(f"{key} 必须为正整数")
-        for key in ("enable_success_rate", "enable_stable_rate", "standing_probability",
+        for key in ("enable_success_rate", "enable_stable_rate", "push_probability",
                     "raise_recovery_rate", "lower_recovery_rate"):
             if not math.isfinite(c[key]) or not 0 <= c[key] <= 1:
                 raise ValueError(f"{key} 必须位于[0, 1]")
@@ -136,20 +82,6 @@ class PushCurriculum:
         for low, high in (*c["velocity_levels"], c["push_interval"]):
             if not math.isfinite(low) or not math.isfinite(high) or not 0 <= low <= high:
                 raise ValueError("推扰幅度/间隔范围无效")
-
-    def choose_standing_births(self, count):
-        """只在课程开启后，替换约20%的新回合出生。"""
-        if not self.active:
-            return torch.zeros(
-                count,
-                dtype=torch.bool,
-                device=self.env.device,
-            )
-
-        return (
-            torch.rand(count, device=self.env.device)
-            < self.cfg["standing_probability"]
-        )
 
     def reset(self, env_ids):
         """只清理本回合缓存，不清理全局课程进度。"""
@@ -246,7 +178,7 @@ class PushCurriculum:
 
     @torch.no_grad()
     def before_step(self):
-        """控制步开始前，给符合条件的站姿分支施加推扰。"""
+        """控制步开始前，每个获选回合最多推扰一次。"""
         if not self.active:
             return
 
@@ -263,14 +195,22 @@ class PushCurriculum:
         elapsed = env.episode_length_buf * env.step_dt
         remaining = env.cfg.episode_length_s - elapsed
 
+        # 行走推扰只在完成加速、跟踪正常且截止前有足够恢复时间时触发。
+        from ..locomotion.locomotion import command_gain
+
+        cfg = env.cfg.goal_mode_cfg
+        moving = state.walk_started
+        cruise = command_gain(state, cfg, env.step_dt) >= 1.0
+        time_left = state.walk_end * env.step_dt - cfg["walk_decel_s"]
+        walking_ready = (
+            cruise & self._tracking(env.command_manager.get_command("base_velocity"))
+            & (time_left >= self.cfg["recovery_timeout"])
+        )
         eligible = (
-            ((env._getup_birth_types == 5) | (state.natural_push & ~state.push_sent))
-            & state.succeeded
-            & (state.mode == STANDING)
-            & (snapshot["hold_seconds"] >= 1.0)
-            & ~self.pending
-            & (elapsed >= self.next_push_time)
-            # 留足恢复观察时间，避免回合超时截断评估。
+            state.natural_push & ~state.push_sent & state.succeeded
+            & (state.mode == STANDING) & (state.exit_s == 0)
+            & torch.where(moving, walking_ready, snapshot["hold_seconds"] >= 1.0)
+            & ~self.pending & (elapsed >= self.next_push_time)
             & (remaining >= self.cfg["recovery_timeout"])
         )
 
@@ -326,6 +266,7 @@ class PushCurriculum:
             env._wm_interval_delta_velocity[ids] += delta_velocity
             env._wm_interval_push_mask[ids] = True
 
+        self.walk_push[ids] = moving[ids]
         state.push_sent[ids] = True
         self.pending[ids] = True
         self.pending_level[ids] = self.level
@@ -348,14 +289,32 @@ class PushCurriculum:
 
         self._observe_pushes(ids, snapshot["hold_seconds"][ids], next_mode[ids])
 
+    def _tracking(self, target):
+        """跟踪原指令，不能用 Balance 暂停期间的零指令冒充行走恢复。"""
+        data = self.env.scene["robot"].data
+        error = (data.root_lin_vel_b.torch[:, :2] - target[:, :2]).norm(dim=1)
+        yaw = (data.root_ang_vel_b.torch[:, 2] - target[:, 2]).abs()
+        return (error <= self.cfg["tracking_tolerance"]) & (yaw <= 0.5)
+
     def _observe_pushes(self, ids, hold_seconds, modes, terminal=False):
 
         self.push_age[ids] += self.env.step_dt
 
-        # hold_seconds>0 表示当前步满足正式站稳条件。
-        stable_now = (
-            (modes == 1)
-            & (hold_seconds > 0.0)
+        from .goal_mode import goal_state, read_goal_geometry
+
+        env = self.env
+        state = goal_state(env)
+        height, root_up, torso_up = read_goal_geometry(env)
+        cfg = env.cfg.goal_mode_cfg
+        upright = (
+            (height >= cfg["enter_height"])
+            & (torch.minimum(root_up, torso_up) >= math.cos(math.radians(cfg["enter_tilt_deg"])))
+        )
+        target = env.command_manager.get_command("base_velocity")
+        cruise = (state.reward_command - target).abs().amax(dim=1) < 1e-5
+        walking = upright & cruise & self._tracking(target)
+        stable_now = (modes == 1) & torch.where(
+            self.walk_push[ids], walking[ids], hold_seconds > 0.0,
         )
         self.balance_seen[ids] |= modes == 2
 
@@ -382,21 +341,18 @@ class PushCurriculum:
             self._finish_pushes(
                 ids[finished],
                 recovered[finished] & ~failed[finished],
+                modes[finished] == 0,
             )
 
-    def _finish_pushes(self, ids, successes):
-        generations = self.pending_generation[ids].tolist()
-        directions = self.direction[ids].tolist()
-        balance_seen = self.balance_seen[ids].tolist()
-
-        for generation, direction, success, saw_balance in zip(
-            generations, directions, successes.tolist(), balance_seen,
-        ):
-            # 不用旧难度下尚未完成的推扰推动新难度。
+    def _finish_pushes(self, ids, successes, falls):
+        rows = zip(
+            self.pending_generation[ids].tolist(), self.direction[ids].tolist(),
+            successes.tolist(), self.balance_seen[ids].tolist(), self.walk_push[ids].tolist(),
+            falls.tolist(), self.push_age[ids].tolist(),
+        )
+        for generation, direction, success, balance, moving, fell, age in rows:
             if generation == self.generation:
-                self.push_results.append(
-                    (direction, bool(success), bool(saw_balance))
-                )
+                self.push_results.append((direction, success, balance, moving, fell, age))
                 self.new_push_results += 1
 
         self.pending[ids] = False
@@ -427,7 +383,7 @@ class PushCurriculum:
         for direction in range(4):
             rows = [
                 success
-                for d, success, _ in self.push_results
+                for d, success, *_ in self.push_results
                 if d == direction
             ]
             if len(rows) < self.cfg["min_direction_samples"]:
@@ -466,10 +422,15 @@ class PushCurriculum:
             "Push/pending_count": float(self.pending.sum().item()),
             "Push/delta_v_max": float(self.cfg["velocity_levels"][self.level][1]),
         }
-        births = getattr(self.env, "_getup_birth_types", None)
-        if births is not None:
-            values["Push/standing_birth_fraction"] = (births == 5).float().mean().item()
         if self.push_results:
+            for moving, name in ((False, "stand"), (True, "walk")):
+                group = [row for row in self.push_results if row[3] == moving]
+                if group:
+                    values[f"Push/{name}_recovery_rate"] = sum(r[1] for r in group) / len(group)
+            times = [row[5] for row in self.push_results if row[1]]
+            if times:
+                values["Push/recovery_time"] = sum(times) / len(times)
+            values["Push/fall_rate"] = sum(row[4] for row in self.push_results) / len(self.push_results)
             entered = [r[1] for r in self.push_results if r[2]]
             if entered:
                 values["Push/recovered_after_balance"] = sum(entered) / len(entered)
@@ -490,7 +451,7 @@ class PushCurriculum:
         ):
             rows = [
                 success
-                for d, success, _ in self.push_results
+                for d, success, *_ in self.push_results
                 if d == direction
             ]
             if rows:
@@ -502,9 +463,8 @@ class PushCurriculum:
 
     def state_dict(self):
         return {
-            "version": 1,
+            "version": 2,
             "cfg": deepcopy(self.cfg),
-            "standing_sha256": self.standing_sha256,
             "active": self.active,
             "level": self.level,
             "gate_checks_passed": self.gate_checks_passed,
@@ -517,8 +477,7 @@ class PushCurriculum:
         }
 
     def validate_state_dict(self, state):
-        if (state.get("version") != 1 or state.get("cfg") != self.cfg
-            or state.get("standing_sha256") != self.standing_sha256):
+        if state.get("version") != 2 or state.get("cfg") != self.cfg:
             raise ValueError("推扰课程checkpoint配置不一致")
         if not isinstance(state["active"], bool):
             raise ValueError("推扰课程active状态无效")
@@ -532,8 +491,8 @@ class PushCurriculum:
             raise ValueError("推扰课程checkpoint统计窗口无效")
         if any(len(row) != 2 or any(not isinstance(v, bool) for v in row) for row in state["getup_results"]):
             raise ValueError("起身课程checkpoint回合结果无效")
-        if any(len(row) != 3 or type(row[0]) is not int or row[0] not in range(4)
-            or any(not isinstance(v, bool) for v in row[1:]) for row in state["push_results"]):
+        if any(len(row) != 6 or type(row[0]) is not int or row[0] not in range(4)
+            or any(not isinstance(v, bool) for v in row[1:5]) or not math.isfinite(row[5]) for row in state["push_results"]):
             raise ValueError("推扰课程checkpoint回合结果无效")
 
     def load_state_dict(self, state):

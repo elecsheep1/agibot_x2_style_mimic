@@ -1,8 +1,30 @@
-"""Compact TensorBoard-only dashboard; leave RSL-RL console output and old tags intact."""
+"""完整保留训练指标，仅压缩终端的迭代摘要。"""
+from contextlib import redirect_stdout
+from io import StringIO
 from functools import wraps
 import math
 
+CONSOLE_KEYS = {
+    "Run name", "Steps per second", "Mean reward", "Mean episode length",
+    "Mean action std", "Mean value loss", "Iteration time", "Time elapsed", "ETA",
+    "Mean amp/policy_score loss", "Mean amp/reference_score loss",
+    "Mean amp/task_scaled loss", "Mean amp/style_scaled loss",
+    "Mean walk/command_vx loss", "Mean walk/actual_vx loss",
+    "GetUp/success_rate", "GetUp/stable_at_end_rate", "Assist/stage",
+    "Push/active", "Push/level", "Push/recovery_rate",
+    "Mean amp/regularization loss",
+    "Locomotion/success_rate", "Locomotion/stand_success_rate",
+    "Locomotion/walk_completion_rate", "Mean balance/return_rate loss",
+    "Push/stand_recovery_rate", "Push/walk_recovery_rate",
+    "Assist/zero_force_success_rate",
+    *(f"GetUp/{birth}/success_rate" for birth in (
+        "reference_initial", "perturbed_initial", "reference_rsi",
+        "simulated_fall", "pre_entrapment",
+    )),
+}
+
 LOSS_TAGS = {
+    'symmetry': 'Summary/Action/mirror_mse',
     'amp/policy_score': 'Summary/AMP/policy_score',
     'amp/reference_score': 'Summary/AMP/reference_score',
     'amp/style_raw': 'Summary/Reward/style_raw',
@@ -60,6 +82,18 @@ class ActionMetrics:
                          "target_limit_excess"), values.tolist()))
 
 
+def include_sparse_metrics(records):
+    """RSL-RL 只遍历第一步的键。空张量参加拼接但不改变有效样本均值。"""
+    if not records:
+        return
+    import torch
+    first = dict(records[0])
+    missing = set().union(*(row.keys() for row in records)) - first.keys()
+    for key in sorted(missing):
+        first[key] = torch.empty(0)
+    records[0] = first
+
+
 def install_goal_tensorboard_summary(runner):
     """Add concise aliases using the existing writer, without changing optimization."""
     logger = runner.logger
@@ -114,7 +148,21 @@ def install_goal_tensorboard_summary(runner):
                     write('Summary/Reward/task_to_style_ratio', float(task) / float(style))
                 if reg is not None:
                     write('Summary/Reward/total_per_step', total + float(reg))
-        return original(*args, **kwargs)
+        if not getattr(runner.alg, "multi_head", False):
+            return original(*args, **kwargs)
+
+        # RSL-RL 同一函数先写日志再打印，过滤最终文本，不删减 loss_dict 或 ep_extras。
+        include_sparse_metrics(logger.ep_extras)
+        output = StringIO()
+        with redirect_stdout(output):
+            result = original(*args, **kwargs)
+        for line in output.getvalue().splitlines():
+            key = line.strip().partition(":")[0]
+            if (key in CONSOLE_KEYS or key.startswith("Episode_Reward/")
+                    or "Learning iteration" in line or ":" not in line):
+                if line.strip():
+                    print(line)
+        return result
 
     logger.log = log_with_summary
     logger._goal_summary_installed = True

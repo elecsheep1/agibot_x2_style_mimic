@@ -3,8 +3,6 @@
 from isaaclab.utils.configclass import configclass
 from isaaclab_rl.rsl_rl import RslRlPpoAlgorithmCfg
 
-from isaaclab_rl.rsl_rl.symmetry_cfg import RslRlSymmetryCfg
-from .symmetry import mirror_actor
 from .rsl_rl_ppo_cfg import PPORunnerCfg
 from ..x2_v140_getup_env_cfg import AMP_MOTION_MANIFEST, SEVERE_HEIGHT, SEVERE_TILT_DEG
 from ..joint_names import POLICY_JOINT_NAMES
@@ -34,11 +32,11 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
             "severe_exit_tilt_deg": SEVERE_TILT_DEG,
             "recovery_share": 0.04,
         },
-        # 顺序：Recovery、Standing、BalanceRecovery、Walk。
-        "task_reward_weights": (8.0, 12.0, 5.0, 12.0),
+        # 顺序：Recovery、Locomotion、BalanceRecovery。
+        "task_reward_weights": (8.0, 12.0, 5.0),
 
-        # 在风格课程权重基础上，分别调整四阶段强度。
-        "style_reward_mode_scales": (1.2, 1.25, 1.125, 1.25),
+        # 在风格课程权重基础上，分别调整三阶段强度。
+        "style_reward_mode_scales": (1.2, 1.25, 1.125),
         "style_reward_mapping": "softplus",
         # 动态课程关闭时使用；启用后实际权重由课程维护。
         "style_reward_weight": 40.0,
@@ -63,7 +61,8 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "head_weight_decay": 1.0e-1,
         "normalization_clip": 10.0,
 
-        "buffer_capacity_per_mode": 250_000,
+        "multi_head": True,
+        "buffer_capacity_per_mode": (250_000, 500_000, 250_000),
         "updates_per_iteration": 5,
         "batch_size": 4096,
         # AMP 判别器训练时，各模式的采样预算分配。
@@ -114,12 +113,5 @@ class X2V140MultiMotionAMPRunnerCfg(PPORunnerCfg):
             lam=0.95,
             desired_kl=0.01,
             max_grad_norm=1.0,
-            # 左右镜像对称损失。
-            symmetry_cfg=RslRlSymmetryCfg(
-                use_data_augmentation=False,
-                use_mirror_loss=True,
-                data_augmentation_func=mirror_actor,
-                mirror_loss_coeff=0.05,
-            ),
         )
     )

@@ -115,6 +115,8 @@ class X2AMPGetUpEnv(ManagerBasedRLEnv):
 
 class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
     def step(self, action):
+        # 无 reset 的控制步不能重复上一次回合日志，或覆盖已交给 logger 的字典。
+        self.extras["log"] = {}
         goal_state(self)
         push_course = get_push_curriculum(self)
         if push_course is not None:
@@ -178,7 +180,13 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
             if term.frequency is not None:
                 extras["frequency_sample"] = term.frequency_sample
             if hasattr(self, "_walk_sample"):
-                extras["walk_sample"] = self._walk_sample
+                # 使用本步开始时的出生标签，隔离自然起身后行走与直接行走。
+                rsi = birth_types == 6
+                extras["walk_sample"] = self._walk_sample.masked_fill(rsi[:, None], 0.)
+                extras["walk_rsi_sample"] = self._walk_sample.masked_fill(~rsi[:, None], 0.)
+                extras["stand_sample"] = self._stand_sample.masked_fill(rsi[:, None], 0.)
+                log["WalkRSI/sample_fraction"] = rsi.float().mean()
+                extras["slip_sample"] = self._slip_sample
             history = term.torque_history
             if history is not None:
                 # Mean across environments of each environment's worst joint/substep.
@@ -215,14 +223,13 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         state = goal_state(self)
         extras["goal_next_mode"] = state.next_mode.clone()
         extras["goal_task_reward"] = self.step_dt * (
-            state.recovery_reward + state.standing_reward + state.balance_reward + state.walk_reward
+            state.recovery_reward + state.standing_reward + state.balance_reward + state.locomotion_reward
         )
         if "walk_probability" in self.cfg.goal_mode_cfg:
-            log["Goal/walk_fraction"] = (state.next_mode == 3).float().mean().item()
-        log["Goal/balance_recovery_fraction"] = (state.next_mode == 2).float().mean().item()
-        log["Goal/standing_fraction"] = (
-            state.next_mode == 1
-        ).float().mean().item()
+            log["Goal/locomotion_fraction"] = (state.next_mode == 1).float().mean()
+        else:
+            log["Goal/standing_fraction"] = (state.next_mode == 1).float().mean()
+        log["Goal/balance_recovery_fraction"] = (state.next_mode == 2).float().mean()
 
         if push_course is not None:
             push_course.after_step(terminated | truncated, snapshot, state.next_mode)
@@ -268,10 +275,18 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                 state = goal_state(self)
                 c = self.cfg.goal_mode_cfg
                 # Reserve an unbiased control cohort, including unsuccessful attempts.
-                episode_stats["quiet"] = state.walk_draw[env_ids] >= (
-                    c["walk_probability"] + c["natural_push_probability"])
-                episode_stats["natural_push"] = state.natural_push[env_ids].clone()
-                episode_stats["walk_started"] = goal_state(self).walk_started[env_ids].clone()
+                episode_stats["quiet"] = (
+                    (state.walk_draw[env_ids] >= c["walk_probability"])
+                    & (state.push_draw[env_ids] >= self._push_curriculum.cfg["push_probability"]
+                       if getattr(self, "_push_curriculum", None) is not None
+                       and self._push_curriculum.active else True)
+                )
+                for key in (
+                    "natural_push", "push_sent", "walk_decided", "walk_started",
+                    "walk_distance", "walk_fell", "walk_resumed", "walk_interrupted",
+                    "moving_steps", "tracked_steps",
+                ):
+                    episode_stats[key] = getattr(state, key)[env_ids].clone()
             episode_stats["motion_ids"] = (
                 self._getup_reference_motion_ids[
                     env_ids
@@ -300,10 +315,22 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                 episode_stats["hold_seconds"],
             )
 
+        walk_cfg = getattr(self.cfg, "walk_rsi_cfg", None)
+        if walk_cfg and walk_cfg["enabled"] and self.cfg.assist_curriculum_enabled:
+            if not hasattr(self, "_walk_rsi"):
+                from .mdp.locomotion.walk_rsi import WalkRSI
+                with torch.inference_mode(False):
+                    self._walk_rsi = WalkRSI(self)
+            if episode_stats is not None:
+                self._walk_rsi.observe(self, episode_stats)
+
         # 父类先捕获 AMP 终止状态，再执行实际重置。
         super()._reset_idx(env_ids)
 
         reset_goal_mode(self, env_ids)
+        walk_course = getattr(self, "_walk_rsi", None)
+        if walk_course is not None and walk_course.active:
+            walk_course.start(self, env_ids, goal_state(self))
 
         # 初始化时也会执行 reset，因此在这里延迟创建。
         if not hasattr(self, "_getup_assist"):
@@ -323,7 +350,17 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
             return
 
         # 站姿出生不能抬高起身成功率或辅助课程指标。
-        getup_episode = episode_stats["birth_types"] != 5
+        if walk_course is not None:
+            rsi = episode_stats["birth_types"] == 6
+            log["WalkRSI/active"] = float(walk_course.active)
+            log["WalkRSI/gate_checks"] = float(walk_course.streak)
+            log["WalkRSI/episode_fraction"] = rsi.float().mean()
+            if rsi.any():
+                log["WalkRSI/fall_rate"] = episode_stats["walk_fell"][rsi].float().mean()
+                log["WalkRSI/distance"] = episode_stats["walk_distance"][rsi].mean()
+                steps = episode_stats["moving_steps"][rsi].sum().clamp_min(1)
+                log["WalkRSI/tracking_rate"] = episode_stats["tracked_steps"][rsi].sum() / steps
+        getup_episode = episode_stats["birth_types"] < 5
         if not bool(getup_episode.any()):
             return
         episode_stats = {
@@ -377,6 +414,37 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         if "walk_started" in episode_stats:
             walked = episode_stats["walk_started"]
             pushed = episode_stats["natural_push"]
+            decided = episode_stats["walk_decided"]
+            if decided.any():
+                rate = walked[decided].float().mean().item()
+                log["Locomotion/walk_assignment_rate"] = rate
+                log["Locomotion/stand_assignment_rate"] = 1 - rate
+                log["Push/assignment_rate"] = pushed[decided].float().mean().item()
+                log["Push/actual_push_rate"] = episode_stats["push_sent"][decided].float().mean().item()
+            # 分母只包含抽中推扰的回合，避免静止组掩盖行走组未实际受推的情况。
+            for label, selected in (("walk", pushed & walked), ("stand", pushed & ~walked)):
+                if selected.any():
+                    log[f"Push/{label}_sent_given_assignment"] = (
+                        episode_stats["push_sent"][selected].float().mean().item()
+                    )
+            # 只统计实际完成分配的回合，保留逐回合结果供 RSL-RL 拼接后求均值。
+            # 站立要求末态站稳，行走还需至少 1 秒运动且至少一半运动步跟踪达标。
+            standing = decided & ~walked
+            stable_end = final_hold + 1e-6 >= required_hold
+            steps = episode_stats["moving_steps"]
+            walk_ok = (steps * self.step_dt >= 1.0) & (episode_stats["tracked_steps"] * 2 >= steps)
+            completed = stable_end & (~walked | walk_ok)
+            if decided.any():
+                log["Locomotion/success_rate"] = completed[decided].float()
+            if standing.any():
+                log["Locomotion/stand_success_rate"] = stable_end[standing].float()
+            if walked.any():
+                log["Locomotion/walk_distance"] = episode_stats["walk_distance"][walked].mean().item()
+                log["Locomotion/walk_fall_rate"] = episode_stats["walk_fell"][walked].float().mean().item()
+                log["Locomotion/walk_completion_rate"] = completed[walked].float()
+            interrupted = episode_stats["walk_interrupted"]
+            if interrupted.any():
+                log["Locomotion/walk_resume_rate"] = episode_stats["walk_resumed"][interrupted].float().mean().item()
             for label, mask in (("walk", walked), ("natural_push", pushed), ("quiet", episode_stats["quiet"])):
                 if mask.any():
                     log[f"GetUp/{label}/success_rate"] = succeeded[mask].float().mean().item()

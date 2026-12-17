@@ -10,7 +10,7 @@ CONDITION_LABELS = {
     "height": "高度", "pelvis_tilt": "骨盆倾角", "torso_tilt": "躯干倾角",
     "linear_speed": "线速度", "angular_speed": "角速度",
     "knees": "膝角", "feet_contact": "双脚接触",
-    "standing_mode": "Standing 模式门控",
+    "standing_mode": "站稳计时门控",
 }
 
 
@@ -31,8 +31,8 @@ def standing_conditions(env, params):
     height = data.root_pos_w.torch[:, 2] - env.scene.env_origins[:, 2]
     standing_mode = torch.ones_like(upright)
     if "walk_probability" in getattr(env.cfg, "goal_mode_cfg", {}):
-        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.goal_mode import STANDING, goal_state
-        standing_mode = goal_state(env).mode == STANDING
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.goal_mode import standing_hold_mask
+        standing_mode = standing_hold_mask(env)
     return {
         "height": height >= params["minimum_height"],
         "pelvis_tilt": upright,

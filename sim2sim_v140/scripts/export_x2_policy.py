@@ -11,7 +11,8 @@ import sys
 import numpy as np
 import torch
 
-PROJECT = Path('/home/panda/robotics_ws/x2_style_mimic/x2_style_mimic')
+PROJECT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT / 'scripts'))
 ROOT = Path(__file__).resolve().parents[1]
 RUN = PROJECT / 'logs/rsl_rl/x2_prone_multimotion/2026-12-12_14-47-30_v140_onboardpd_nogoal_task8_12_10_arm003_friction03_scratch20k'
 
@@ -44,6 +45,10 @@ def main():
     if not env_file.is_file():
         parser.error("缺少训练目录的 params/env.yaml，无法判断 last_action 语义")
     saved = yaml.load(env_file.read_text(), Loader=yaml.BaseLoader)
+    from common.replay_cfg import (
+        restore_training_gains, select_actor,
+    )
+    restore_training_gains(cfg, saved)
     func = saved["observations"]["policy"]["last_action"]["func"].split(":")[-1]
     feedback = cfg.observations.policy.last_action
     if func == "last_action":
@@ -79,9 +84,12 @@ def main():
         env = gym.make("X2-V140-Prone-MultiMotion-v0", cfg=cfg).unwrapped
         wrapped = RslRlVecEnvWrapper(env, clip_actions=agent.clip_actions)
         try:
+            # 仅导出 Actor，旧策略无需加载已变化的 Critic 和判别器。
+            checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+            actor_state = checkpoint["actor_state_dict"]
+            width = select_actor(agent, actor_state)
             runner = OnPolicyRunner(wrapped, agent.to_dict(), log_dir=None, device=agent.device)
-            runner.load(str(args.checkpoint.resolve()), load_cfg=dict(actor=True, critic=True,
-                optimizer=False, iteration=False, rnd=False, amp=False, assist_curriculum=False))
+            runner.alg.actor.load_state_dict(actor_state, strict=True)
             policy = runner.get_inference_policy(device=env.device)
             obs = wrapped.get_observations()
             robot = env.scene['robot']; term = env.action_manager.get_term('joint_pos')
@@ -103,7 +111,9 @@ def main():
             default_pos, default_vel = array('default_joint_pos'), array('default_joint_vel')
             meta = dict(schema='x2_sim2sim_v1', last_action_mode=mode, checkpoint=str(args.checkpoint.resolve()),
                 checkpoint_sha256=digest(args.checkpoint), normalization_inside_model=True,
-                observation_dim=465, history_length=5, history_order='term_major_oldest_first',
+                observation_dim=width,
+                velocity_command_terms=["vx", "vy", "yaw_rate"] if width == 468 else [],
+                velocity_command_offset=465 if width == 468 else None, history_length=5, history_order='term_major_oldest_first',
                 observation_terms=expected_terms, joint_names=names, policy_joint_names=policy_names,
                 default_joint_pos=default_pos.tolist(), default_joint_vel=default_vel.tolist(),
                 policy_default_pos=default_pos[policy_ids].tolist(), policy_default_vel=default_vel[policy_ids].tolist(),
@@ -161,7 +171,7 @@ def main():
                             joint_pos=array('joint_pos'), joint_vel=array('joint_vel'),
                             last_action=(term.sent_action if mode == 'sent_residual' else
                                          env.action_manager.action)[0].cpu().numpy().copy(),
-                            observation=obs['policy'][0].cpu().numpy().copy(),
+                            observation=torch.cat([obs[key][0] for key in agent.obs_groups['actor']]).cpu().numpy().copy(),
                             target_before=term._previous_target[0].cpu().numpy().copy(),
                             body_pose=array('body_link_pose_w').copy())
                         before['body_pose'][:, :3] -= env.scene.env_origins[0].cpu().numpy()
@@ -176,10 +186,13 @@ def main():
                     obs = wrapped.get_observations()
             # 额外保存随机输入推理对照，检查 ONNX 是否与真实 RSL Actor 一致。
             gen = torch.Generator().manual_seed(123)
-            random_obs = torch.randn((128, 465), generator=gen).to(env.device)
+            random_obs = torch.randn((128, width), generator=gen).to(env.device)
             from tensordict import TensorDict
             with torch.inference_mode():
-                random_actions = policy(TensorDict({'policy': random_obs}, batch_size=[128]))
+                inputs = {"policy": random_obs[:, :465]}
+                if width == 468:
+                    inputs["velocity_command"] = random_obs[:, 465:]
+                random_actions = policy(TensorDict(inputs, batch_size=[128]))
             np.savez_compressed(args.output / 'alignment_samples.npz',
                 **{k: np.asarray(v) for k, v in samples.items()},
                 random_observations=random_obs.cpu().numpy(), random_actions=random_actions.cpu().numpy())
@@ -188,7 +201,7 @@ def main():
             export_collisions(Path(cfg.scene.robot.spawn.usd_path), args.output / 'collision_shapes.json')
             (args.output / 'deployment.json').write_text(json.dumps(meta, indent=2))
             print(f'[EXPORT] 部署包：{args.output}', flush=True)
-            print(f'[EXPORT] 输入465，输出29，接口样本{len(samples["sequence"])}条', flush=True)
+            print(f'[EXPORT] 输入{width}，输出29，接口样本{len(samples["sequence"])}条', flush=True)
         finally:
             wrapped.close()
 

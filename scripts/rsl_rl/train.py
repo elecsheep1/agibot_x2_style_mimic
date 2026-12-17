@@ -226,7 +226,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             runner = DistillationRunner(env, agent_cfg.to_dict(), log_dir=log_dir, device=agent_cfg.device)
         else:
             raise ValueError(f"Unsupported runner class: {agent_cfg.class_name}")
-        # TensorBoard-only aliases: keep the console and existing event tags unchanged.
+        # Preserve all TensorBoard tags and compact V140 iteration output.
         if hasattr(runner.alg, "amp_cfg"):
             sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
             from common.goal_tensorboard import install_goal_tensorboard_summary

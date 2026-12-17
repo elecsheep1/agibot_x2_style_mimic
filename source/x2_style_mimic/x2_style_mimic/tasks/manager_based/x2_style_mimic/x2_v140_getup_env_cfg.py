@@ -7,7 +7,7 @@ from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.assets import AssetBaseCfg, ArticulationCfg
 from x2_style_mimic.assets.x2_ultra_v140_cfg import X2_ULTRA_V140_CFG as X2_ULTRA_CFG
 from .mdp.joint_dynamics import randomize_joint_dynamics
-from .mdp.walk import walk as walk_mdp
+from .mdp.locomotion import locomotion as loco_mdp
 from .mdp.getup import goal_mode as goal_mdp
 from .mdp.getup.getup_progress import GetUpProgress
 
@@ -43,13 +43,13 @@ from .joint_names import POLICY_JOINT_NAMES
 from .mdp.self_contact_cfg import SelfContactSensorCfg
 
 PROJECT_DIR = Path(__file__).resolve().parents[6]
-# 环境重置只使用原有 8 条参考，保持已验证的出生分布。
+# 自然起身沿用原有 8 条参考。Walk RSI 单独抽样。
 MOTION_MANIFEST = (
     PROJECT_DIR / "data" / "motions" / "x2_v140_proxy" / "motions_birth.json"
 )
-# AMP 严格分池：Recovery 保留 75/25，Standing 静站，BalanceRecovery 受扰恢复，Walk 前行；不影响出生采样。
+# AMP 三池独立。Locomotion 共享静站和前行参考。
 AMP_MOTION_MANIFEST = (
-    PROJECT_DIR / "data" / "motions" / "x2_v140_proxy" / "motions_four_modes.json"
+    PROJECT_DIR / "data" / "motions" / "x2_v140_proxy" / "motions_locomotion.json"
 )
 _ROBOT_PATH = "{ENV_REGEX_NS}/Robot/Geometry/pelvis"
 _TORSO_PATH = _ROBOT_PATH + "/waist_yaw_link/waist_pitch_link/torso_link"
@@ -166,7 +166,7 @@ class GetUpObservationsCfg:
     class VelocityCommandCfg(ObsGroup):
 
         velocity = ObsTerm(
-            func=walk_mdp.velocity_command_observation,
+            func=loco_mdp.velocity_command_observation,
         )
 
         def __post_init__(self):
@@ -378,34 +378,32 @@ class GetUpRewardsCfg:
         weight=1.0
     )
 
-    standing_tracking = RewTerm(
-        func=getup_mdp.goal_standing_tracking_reward,
-        weight=1.0
-    )
-
     balance_tracking = RewTerm(
         func=getup_mdp.goal_balance_pose_reward,
         weight=1.0,
     )
 
-    walk_tracking = RewTerm(
-        func=walk_mdp.walk_velocity_tracking_reward,
+    locomotion_tracking = RewTerm(
+        func=loco_mdp.locomotion_tracking_reward,
         weight=1.0,
         params={
-            "command_name": "base_velocity",
-            "linear_std": 0.7,
-            "contact_weight": 0.125,  # 12 × 0.125 = 1.5
+            "linear_sigma_min": 0.25,
+            "linear_sigma_max": 0.70,
+            "contact_weight": 0.30,
             "contact_window_s": 0.20,
             "stand_threshold": 0.10,
             "angular_std": 0.5,
-            "linear_weight": 0.65,
+            "linear_weight": 0.45,
             "angular_weight": 0.15,
-            "pose_weight": 0.20,
+            "pose_weight": 0.30,
             "contact_threshold": 5.0,
-            "slip_allowance": 0.08,
-            "slip_sigma": 0.30,
-            "slip_weight": 0.10,
         },
+    )
+
+    # 保留旧行走滑移系数 12 × 0.10，单独计入正则化。
+    foot_slip = RewTerm(
+        func=loco_mdp.foot_slip_penalty,
+        weight=-1.2,
     )
 
     head_contact = RewTerm(
@@ -422,12 +420,12 @@ class GetUpRewardsCfg:
 
     action_rate = RewTerm(
         func=mdp.action_rate_l2,
-        weight=-0.010,
+        weight=-0.020,
     )
 
     action_second_difference = RewTerm(
         func=ActionSecondDifferencePenalty,
-        weight=-0.008,
+        weight=-0.010,
     )
 
     joint_target_limits = RewTerm(
@@ -452,7 +450,7 @@ class GetUpRewardsCfg:
 
     joint_torque_limits = RewTerm(
         func=joint_torque_limit_penalty,
-        weight=-0.40,
+        weight=-2.0,
         params={
             "soft_ratio": 0.90,
             "asset_cfg": SceneEntityCfg(
@@ -588,13 +586,9 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "gate_check_episodes": 100,
         "enable_checks": 3,
 
-        # 开启后，约20%的新回合改为站姿出生。
-        "standing_probability": 0.20,
-        "standing_motion_file": str(
-            PROJECT_DIR
-            / "data/motions/x2_v140_proxy/clips"
-            / "c39fc34a94_x2_bml_standing_1_flat_50hz.npz"
-        ),
+        # 起身后独立抽取推扰资格。
+        "push_probability": 0.50,
+        "tracking_tolerance": 0.35,
 
         # 水平速度增量，单位m/s；首版只做平移推扰。
         "velocity_levels": (
@@ -620,29 +614,36 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     }
 
     # 状态切换阈值：高度 m，倾角 deg，线速度 m/s，角速度 rad/s，时间 s。
-    # 倾角使用根部和躯干中较大的倾角；普通失稳角速度排除绕重力轴的分量。
+    # 倾角使用根部和躯干中较大的倾角；普通失稳仅由高度与倾角触发。
+    # 仅训练时启用。通过零辅助起身门槛后，在新回合中独立抽样。
+    walk_rsi_cfg: dict = {
+        "manifest": str(AMP_MOTION_MANIFEST),
+        "enabled": True,
+        "probability": 0.10,
+        "window": 500,
+        "interval": 100,
+        "checks": 3,
+        "success": 0.70,
+        "stable": 0.60,
+        "command_noise": 0.10,
+    }
+
     goal_mode_cfg: dict = {
-        # Standing -> Walk：站稳后按概率尝试行走。
-        "walk_probability": 0.40,
-        "natural_push_probability": 0.15,
+        # 站稳后分配一次速度任务，失稳只暂停指令。
+        "walk_probability": 0.50,
         "walk_hold_s": 3.0,
-        "walk_min_remaining_s": 6.0,
+        "walk_min_remaining_s": 7.1,  # 5 秒站立 + 1.1 秒启停 + 至少 1 秒巡航
         "walk_accel_s": 0.5,
         "walk_decel_s": 0.6,
-        "walk_stop_hold_s": 0.2,
-        "walk_stop_timeout_s": 1.0,
         "walk_final_standing_s": 5.0,
-        "walk_exit_height": 0.53,
-        "walk_exit_tilt_deg": 36.0,
-        "walk_exit_spin": 1.80,
-        "walk_exit_duration_s": 0.12,
-
-        # Recovery -> Standing：满足全部条件并持续指定时间，且双脚有支撑。
+        # 启停参考躯干可达 30°，行走时给前倾留出余量。
+        "moving_tilt_deg": 34.0,
+        "walk_tracking_tolerance": 0.35,
         "enter_height": STANDING_HEIGHT,          # 根部高度下限
         "enter_tilt_deg": 25.0,        # 倾角上限
         "enter_speed": 0.50,           # 线速度上限
         "enter_spin": 0.80,            # 角速度上限
-        "enter_duration_s": 0.20,
+        "enter_duration_s": 1.50,  # 与 3 秒严格站稳计时并行，切换时不清零后者。
 
         # 严重失稳：高度低于下限或倾角超过上限时，立即进入 Recovery。
         "severe_exit_height": SEVERE_HEIGHT,
@@ -653,11 +654,9 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "grace_time": 8.0,
         "patience": 6.0,
 
-        # Standing -> BalanceRecovery：任一阈值被突破并持续指定时间。
+        # Locomotion -> BalanceRecovery：任一阈值被突破并持续指定时间。
         "balance_enter_height": 0.56,
         "balance_enter_tilt_deg": 28.0,
-        "balance_enter_speed": 0.65,
-        "balance_enter_spin": 1.20,
         "balance_enter_duration_s": 0.04,
 
         # BalanceRecovery -> Standing：全部条件满足并持续指定时间，且双脚有支撑。
@@ -674,8 +673,8 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     }
     # 目标跟踪奖励：高度及其尺度为 m，倾角尺度为 rad，速度尺度为 m/s 或 rad/s。
     goal_tracking_cfg: dict = {
-        # Walk 使用单独的目标姿态和误差尺度。
-        "walk": {
+        # Locomotion 使用单独的目标姿态和误差尺度。
+        "locomotion": {
             "target_root_height": 0.66,
             "height_sigma": 0.25,
             "root_tilt_sigma": 0.75,
@@ -687,10 +686,6 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "height_sigma": 0.20,
         "root_tilt_sigma": 0.60,
         "torso_tilt_sigma": 0.70,
-
-        # Standing 稳定性奖励的线速度和角速度尺度。
-        "linear_sigma": 0.25,
-        "angular_sigma": 0.60,
 
     }
 

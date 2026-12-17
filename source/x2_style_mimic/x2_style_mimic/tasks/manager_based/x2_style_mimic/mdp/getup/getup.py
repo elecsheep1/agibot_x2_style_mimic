@@ -345,23 +345,16 @@ def reset_from_motion_dataset(
             sampled_recovery["recovery_row"]
         )
 
-    # 推扰课程只在新回合替换出生，不在起身途中切换任务。
-    from .push_curriculum import get_push_curriculum
-    push_course = get_push_curriculum(env)
-    if push_course is not None:
-        standing_birth = push_course.choose_standing_births(len(env_ids))
-        if bool(standing_birth.any()):
-            root_pose[standing_birth] = push_course.standing_root
-            root_velocity[standing_birth] = 0.0
-            joint_pos[standing_birth] = push_course.standing_joints
-            joint_vel[standing_birth] = 0.0
-            birth_types[standing_birth] = 5
-            motion_ids[standing_birth] = -1
-            frame_ids[standing_birth] = -1
-            bank_row_ids[standing_birth] = -1
-            recovery_row_ids[standing_birth] = -1
-            perturbed[standing_birth] = False
-            recovery[standing_birth] = False
+    # 抽中行走的回合在物理状态写入前替换，动作延迟队列与历史由原 reset 链初始化。
+    course = getattr(env, "_walk_rsi", None)
+    if course is not None and course.active:
+        from ..locomotion.walk_rsi import WALK_RSI
+        walk = course.draw(env, env_ids, root_pose, root_velocity, joint_pos, joint_vel)
+        birth_types[walk] = WALK_RSI
+        for values in (motion_ids, frame_ids, bank_row_ids, recovery_row_ids):
+            values[walk] = -1
+        perturbed[walk] = False
+        recovery[walk] = False
 
     # 库中姿态已经落定，不再次加高。
     root_pose[~perturbed, 2] += height_offset
@@ -838,8 +831,8 @@ class GetUpSuccess(ManagerTermBase):
         )
 
         if "walk_probability" in getattr(env.cfg, "goal_mode_cfg", {}):
-            from .goal_mode import goal_state, STANDING
-            valid &= goal_state(env).mode == STANDING
+            from .goal_mode import standing_hold_mask
+            valid &= standing_hold_mask(env)
 
         # 同一环境步被重复查询时，不重复累计。
         new_step = (
