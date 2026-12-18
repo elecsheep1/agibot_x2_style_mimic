@@ -88,9 +88,6 @@ class GoalAMPWindowPPO(PPO):
     def construct_algorithm(obs, env, cfg, device):
         c=cfg['algorithm']['amp_cfg']
         if abs(env.unwrapped.step_dt-c['step_dt'])>1e-8:raise ValueError('AMP dt mismatch')
-        if c.get("balance_routing"):
-            for key in ("severe_exit_height", "severe_exit_tilt_deg"):
-                c["balance_routing"][key] = env.unwrapped.cfg.goal_mode_cfg[key]
         algorithm=PPO.construct_algorithm(obs,env,cfg,device)
         algorithm._getup_env=env.unwrapped
         return algorithm
@@ -149,7 +146,7 @@ class GoalAMPWindowPPO(PPO):
             )
             for size in capacity
         ]
-        self.transitions = TransitionStats(self.device) if c.get("balance_routing") else None
+        self.transitions = TransitionStats(self.device) if self.multi_head else None
         self.history=None;self.mode_history=None;self.waiting=False;self.update_credit=0.
         self._clear_metrics()
         print('[Goal AMP] Reference clips per pool', dict(zip(self.mode_names, map(len, self.reference.pools))))

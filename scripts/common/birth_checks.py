@@ -10,7 +10,21 @@ def check_births(env, bank, recovery_bank=None, env_ids=None):
     types = env._getup_birth_types[ids]
     rows = env._getup_bank_row_ids[ids]
     dynamic_rows = env._getup_recovery_row_ids[ids]
-    assert bool(((types >= 0) & (types < 5)).all()), 'Invalid birth type'
+    roll = types == 7
+    assert bool(((types >= 0) & (types <= 7)).all()), 'Invalid birth type'
+    direct = (types == 5) | (types == 6)
+    if direct.any():
+        state = env._goal_state
+        assert torch.equal(state.push_rsi[ids], types == 5)
+        assert torch.equal(state.walk_rsi[ids], types == 6)
+        selected = ids[direct]
+        assert not state.succeeded[selected].any()
+        assert (state.mode[selected] == 1).all()
+        assert (env._getup_assist.episode_force[selected] == 0).all()
+        assert (env._getup_reference_motion_ids[selected] == -1).all()
+        assert (env._getup_reference_frame_ids[selected] == -1).all()
+    if roll.any():
+        assert torch.equal(env._getup_roll_row_ids[ids] >= 0, roll), 'Roll bank row/type mismatch'
     static = (types == 1) | (types == 3)
     dynamic = types == 4
     assert torch.equal(rows >= 0, static), 'Static bank row/type mismatch'
@@ -20,7 +34,7 @@ def check_births(env, bank, recovery_bank=None, env_ids=None):
     errors = {}
     config = env.cfg.events.reset_from_reference.params
     dataset = env._getup_motion_dataset_cache[1]
-    for kind in range(5):
+    for kind in (0, 1, 2, 3, 4, 7):
         selected = types == kind
         if not bool(selected.any()):
             continue
@@ -45,6 +59,10 @@ def check_births(env, bank, recovery_bank=None, env_ids=None):
                 expected['root_velocity'][initial] = 0.; expected['joint_vel'][initial] = 0.
             expected['joint_pos'] = expected['joint_pos'].clamp(limits[..., 0], limits[..., 1])
             expected['joint_vel'] = expected['joint_vel'].clamp(-velocity_limits, velocity_limits)
+        elif kind == 7:
+            assert bool(((motion_ids == -1) & (frame_ids == -1)).all())
+            index = env._getup_roll_row_ids[selected_ids]
+            expected = {k: values[index] for k, values in env._roll_failure_bank.values.items()}
         else:
             source = recovery_bank if kind == 4 else bank
             assert source is not None, 'Dynamic bank needed for validation'
@@ -89,4 +107,9 @@ def check_births(env, bank, recovery_bank=None, env_ids=None):
         monitor = env.scene.sensors['self_contact']
         for value in (monitor.duration, monitor.strong_duration, monitor._strong_active, monitor.peak_force, monitor.pressure_cost_sum, monitor._updates):
             assert bool((value[ids] == 0).all()), 'Self-contact state not reset'
-    return dict(counts={i: int((types == i).sum()) for i in range(5)}, max_errors=errors)
+    counts = {i: int((types == i).sum()) for i in range(5)}
+    if direct.any():
+        counts.update({i: int((types == i).sum()) for i in (5, 6)})
+    if roll.any():
+        counts[7] = int(roll.sum())
+    return dict(counts=counts, max_errors=errors)

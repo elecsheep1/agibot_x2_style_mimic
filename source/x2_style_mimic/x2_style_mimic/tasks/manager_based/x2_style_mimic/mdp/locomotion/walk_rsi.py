@@ -1,5 +1,4 @@
 """独立行走出生课程。只在 reset 替换初态，沿用正常 Locomotion 控制与奖励。"""
-from collections import deque
 import json
 import math
 from pathlib import Path
@@ -7,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-WALK_RSI = 6
+from ..getup.getup_births import WALK_RSI
 
 
 def load_walk_frames(manifest, joint_names, dt, device):
@@ -64,41 +63,16 @@ class WalkRSI:
     def __init__(self, env):
         self.cfg = dict(env.cfg.walk_rsi_cfg)
         c = self.cfg
-        if not (0 < c["probability"] < 1 and 0 <= c["stable"] <= c["success"] <= 1
-                and min(c["interval"], c["checks"], c["window"]) > 0):
-            raise ValueError("Invalid Walk RSI curriculum")
-        self.history = deque(maxlen=c["window"])
-        self.active = False
-        self.streak = self.pending = 0
+        if not math.isfinite(c["command_noise"]) or c["command_noise"] < 0:
+            raise ValueError("行走指令噪声无效")
+        self.active = True
         self.frames, self.weights = load_walk_frames(
             c["manifest"], env.scene["robot"].joint_names, env.step_dt, env.device)
         self.command = torch.zeros(env.num_envs, device=env.device)
         self.start_steps = torch.zeros_like(self.command, dtype=torch.long)
 
-    def observe(self, env, stats):
-        if self.active or env._getup_assist.stage != len(env.cfg.assist_force_levels) - 1:
-            return
-        # 零辅助的自然起身回合。排除参考中段 RSI 和行走出生。
-        birth = stats["birth_types"]
-        eligible = ((birth < 5) & (birth != 2) & (stats["assist_episode_force_n"] == 0)
-                    & (stats["assist_episode_stage"] == len(env.cfg.assist_force_levels) - 1))
-        hold = env.cfg.terminations.progress.params["hold_time"]
-        outcomes = torch.stack((stats["succeeded"], stats["hold_seconds"] + 1e-6 >= hold), 1)
-        for pair in outcomes[eligible].tolist():
-            self.history.append(pair)
-            self.pending += 1
-            if len(self.history) < self.cfg["window"] or self.pending < self.cfg["interval"]:
-                continue
-            self.pending = 0
-            success, stable = np.mean(self.history, axis=0)
-            passed = success >= self.cfg["success"] and stable >= self.cfg["stable"]
-            self.streak = self.streak + 1 if passed else 0
-            if self.streak >= self.cfg["checks"]:
-                self.active = True
-                break
-
-    def draw(self, env, ids, pose, velocity, q, dq):
-        mask = torch.rand(len(ids), device=ids.device) < self.cfg["probability"]
+    def draw(self, env, ids, mask, pose, velocity, q, dq):
+        """按 reset 分配的行走掩码填入参考帧和速度指令。"""
         selected = ids[mask]
         if selected.numel():
             indices = torch.multinomial(self.weights, len(selected), replacement=True)
@@ -114,7 +88,6 @@ class WalkRSI:
             phase = .5 - torch.sin(torch.asin(1 - 2 * ratio) / 3)
             ramp = env.cfg.goal_mode_cfg["walk_accel_s"] / env.step_dt
             self.start_steps[selected] = (phase * ramp - 1).round().clamp_min(0).long()
-        return mask
 
     def start(self, env, ids, state):
         from ..getup.goal_mode import LOCOMOTION
@@ -135,14 +108,8 @@ class WalkRSI:
         command[chosen, 0] = self.command[chosen]
 
     def state_dict(self):
-        return dict(cfg=self.cfg, history=list(self.history), active=self.active,
-                    pending=self.pending, streak=self.streak)
+        return dict(cfg=self.cfg, active=self.active)
 
     def load_state_dict(self, state):
-        if state["cfg"] != self.cfg:
-            raise ValueError("Walk RSI curriculum mismatch")
-        self.history.clear()
-        self.history.extend(state["history"])
-        self.active = state["active"]
-        self.pending = state["pending"]
-        self.streak = state["streak"]
+        if state["cfg"] != self.cfg or not state["active"]:
+            raise ValueError("Walk RSI configuration mismatch")

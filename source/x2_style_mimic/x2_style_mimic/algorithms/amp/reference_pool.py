@@ -4,22 +4,8 @@ import json
 import math
 from pathlib import Path
 
-import numpy as np
 import torch
 from ...tasks.manager_based.x2_style_mimic.mdp.motion_dataset import MotionDataset
-
-
-def severe_balance_frames(path, cfg):
-    # Same ground-relative pelvis and XYZW body tilt convention as read_goal_geometry.
-    with np.load(path, allow_pickle=False) as data:
-        h = data["root_pos_w"][:, 2] - float(json.loads(data["metadata_json"].item())["ground_z"])
-        torso = data["body_names"].tolist().index("torso_link")
-        def up(q):
-            return 1 - 2 * np.square(q[:, :2]).sum(1) / np.square(q).sum(1)
-        minimum = np.minimum(up(data["root_quat_xyzw"]), up(data["body_quat_xyzw"][:, torso]))
-        if not np.isfinite(minimum).all():
-            raise ValueError(f"Invalid orientation in {path}")
-        return (h < cfg["severe_exit_height"]) | (minimum < math.cos(math.radians(cfg["severe_exit_tilt_deg"])))
 
 
 class PhaseReference:
@@ -60,10 +46,6 @@ class PhaseReference:
             digest.update(blob)
         self.sha256 = digest.hexdigest()
 
-        routing = cfg.get("balance_routing")
-        transferred = []
-        if routing and not 0 < routing["recovery_share"] < 1:
-            raise ValueError("recovery_share must lie in (0, 1)")
         for index, path in enumerate(self.dataset.paths):
             entry = entries[index]
             mode_name = entry["mode"]
@@ -72,38 +54,28 @@ class PhaseReference:
             count = len(self.dataset.amp_states[index]) - self.steps + 1
             if count <= 0:
                 raise ValueError(f"{path.name}: too few frames for AMP windows")
-            starts = torch.arange(count, device=device, dtype=torch.long)
+            # 只按清单分池。排除与禁用区间相交的整个窗口，不拼接断点两侧的帧。
+            starts = torch.arange(count, dtype=torch.long)
+            for lo, hi in entry.get("exclude_frames_inclusive", []):
+                if (type(lo) is not int or type(hi) is not int
+                        or not 0 <= lo <= hi < count + self.steps - 1):
+                    raise ValueError(f"{path.name}: invalid excluded frames [{lo}, {hi}]")
+                starts = starts[(starts + self.steps <= lo) | (starts > hi)]
             counts = [0] * self.num_modes
-            excluded = 0
+            excluded = count
             if weight > 0.0:
-                if routing and mode_name == "balance_recovery":
-                    flags = severe_balance_frames(path, routing)
-                    windows = np.lib.stride_tricks.sliding_window_view(flags, self.steps)
-                    # Never splice disjoint runs or assign mixed windows to either mode.
-                    severe = starts[torch.as_tensor(windows.all(1), device=device)]
-                    starts = starts[torch.as_tensor(~windows.any(1), device=device)]
-                    excluded = count - len(starts) - len(severe)
-                    if len(severe):
-                        transferred.append((index, severe))
-                        counts[0] = len(severe)
-                if len(starts):
-                    self.pools[mode].append((index, starts))
-                    weights[mode].append(weight)
-                    counts[mode] = len(starts)
+                if not len(starts):
+                    raise ValueError(f"{path.name}: no complete windows after exclusion")
+                starts = starts.to(device)
+                self.pools[mode].append((index, starts))
+                weights[mode].append(weight)
+                counts[mode] = len(starts)
+                excluded = count - len(starts)
             self.report.append(dict(
                 file=str(path), mode=mode_name, excluded_windows=excluded,
                 recovery_windows=counts[0], **{list(self.MODE_IDS)[1] + "_windows": counts[1]},
                 balance_recovery_windows=counts[2], walk_windows=counts[3] if self.num_modes == 4 else 0,
             ))
-
-        if transferred:
-            share = routing["recovery_share"]
-            if not weights[0]:
-                raise ValueError("Missing original Recovery pool")
-            mass = sum(weights[0]) * share / (1.0 - share)
-            total = sum(len(starts) for _, starts in transferred)
-            self.pools[0].extend(transferred)
-            weights[0].extend(mass * len(starts) / total for _, starts in transferred)
 
         self.effective_windows = []
         self.weights = []

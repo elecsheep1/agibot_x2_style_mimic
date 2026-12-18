@@ -19,11 +19,14 @@ CONSOLE_KEYS = {
     "Assist/zero_force_success_rate",
     *(f"GetUp/{birth}/success_rate" for birth in (
         "reference_initial", "perturbed_initial", "reference_rsi",
-        "simulated_fall", "pre_entrapment",
+        "simulated_fall", "pre_entrapment", "roll_failure_rsi",
     )),
 }
 
 LOSS_TAGS = {
+    'balance/return_rate': 'Balance/return_rate',
+    'balance/fall_rate': 'Balance/fall_rate',
+    'balance/mean_duration_s': 'Balance/mean_duration_s',
     'symmetry': 'Summary/Action/mirror_mse',
     'amp/policy_score': 'Summary/AMP/policy_score',
     'amp/reference_score': 'Summary/AMP/reference_score',
@@ -102,6 +105,9 @@ def install_goal_tensorboard_summary(runner):
     original = logger.log
     metrics = ActionMetrics()
     env = getattr(runner.alg, "_getup_env", None)
+    if env is not None and "balance_impact" in getattr(getattr(env, "reward_manager", None), "active_terms", ()):
+        from .protection_metrics import ProtectionMetrics
+        env._protection_monitor = ProtectionMetrics(env)
     if env is not None and "joint_pos" in env.action_manager.active_terms:
         term = env.action_manager.get_term("joint_pos")
         if hasattr(term, "action_metrics"):
@@ -113,6 +119,8 @@ def install_goal_tensorboard_summary(runner):
         import inspect
         values = inspect.signature(original).bind(*args, **kwargs).arguments
         action_values = metrics.flush()
+        protection = getattr(env, "_protection_monitor", None)
+        protection_values = protection.flush() if protection is not None else {}
         writer = logger.writer
         if writer is not None:
             it = values['it']
@@ -121,6 +129,8 @@ def install_goal_tensorboard_summary(runner):
                 number = float(value)
                 if math.isfinite(number):
                     writer.add_scalar(tag, number, it)
+            for key, value in protection_values.items():
+                write(key, value)
             for key, value in action_values.items():
                 write("Action/" + key, value)
             for key, tag in LOSS_TAGS.items():

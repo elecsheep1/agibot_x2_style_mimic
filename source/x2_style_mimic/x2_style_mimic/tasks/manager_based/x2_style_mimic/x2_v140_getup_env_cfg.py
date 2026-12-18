@@ -56,11 +56,16 @@ _TORSO_PATH = _ROBOT_PATH + "/waist_yaw_link/waist_pitch_link/torso_link"
 _GROUND_PATH = "/World/ground/GroundPlane/CollisionPlane"
 
 
-def _ground_sensor(body_path):
+_DECIMATION = 10
+# 最新三个控制采样点位于子步历史的 0、10、20。
+_CONTROL_HISTORY = 2 * _DECIMATION + 1
+
+
+def _ground_sensor(body_path, history=_CONTROL_HISTORY):
     return ContactSensorCfg(
         prim_path=body_path,
         update_period=0.0,
-        history_length=3,
+        history_length=history,
         filter_prim_paths_expr=[_GROUND_PATH],
     )
 
@@ -102,6 +107,18 @@ class GetUpSceneCfg(InteractiveSceneCfg):
         _TORSO_PATH + "/head_yaw_link/head_pitch_link"
     )
 
+    # 物理步 2ms，每次控制取最近 10 个子步的地面过滤力。
+    torso_ground_contact = _ground_sensor(_TORSO_PATH, history=_DECIMATION)
+    pelvis_ground_contact = _ground_sensor(_ROBOT_PATH, history=_DECIMATION)
+    left_knee_ground_contact = _ground_sensor(
+        _ROBOT_PATH + "/left_hip_pitch_link/left_hip_roll_link/left_hip_yaw_link/left_knee_link",
+        history=_DECIMATION,
+    )
+    right_knee_ground_contact = _ground_sensor(
+        _ROBOT_PATH + "/right_hip_pitch_link/right_hip_roll_link/right_hip_yaw_link/right_knee_link",
+        history=_DECIMATION,
+    )
+
     left_foot_ground_contact = _ground_sensor(
         _ROBOT_PATH
         + "/left_hip_pitch_link/left_hip_roll_link"
@@ -117,11 +134,11 @@ class GetUpSceneCfg(InteractiveSceneCfg):
     )
 
     left_hand_ground_contact = _ground_sensor(
-        _ROBOT_PATH + "/.*left_wrist_roll_link"
+        _ROBOT_PATH + "/.*left_wrist_roll_link", history=_DECIMATION
     )
 
     right_hand_ground_contact = _ground_sensor(
-        _ROBOT_PATH + "/.*right_wrist_roll_link"
+        _ROBOT_PATH + "/.*right_wrist_roll_link", history=_DECIMATION
     )
 
     self_contact = SelfContactSensorCfg(
@@ -298,8 +315,18 @@ class GetUpEventsCfg:
             "height_offset": 0.01,
             "perturb_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/bank.npz"),
             "recovery_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/train.npz"),
-            # 首帧、近邻、RSI、仿真摔倒、动态恢复。
-            "birth_probabilities": (0.30, 0.10, 0.50, 0.09, 0.01),
+            "roll_failure_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/roll_failure.npz"),
+            # 每次 reset 互斥抽样。六类起身共 80%，两个独立训练分支各 10%。
+            "birth_probabilities": {
+                "reference_initial": 0.24,
+                "perturbed_initial": 0.08,
+                "reference_rsi": 0.30,
+                "simulated_fall": 0.07,
+                "pre_entrapment": 0.01,
+                "roll_failure_rsi": 0.10,
+                "walk_rsi": 0.10,
+                "push_rsi": 0.10,
+            },
             "transition_frame_ranges": (
                 (0, 350),  # x2_getup_139_16_umr_v1_50hz.npz
                 (0, 516),  # x2_getup_139_17_umr_v1_50hz.npz
@@ -406,6 +433,17 @@ class GetUpRewardsCfg:
         weight=-1.2,
     )
 
+    # 只对执行 Balance 动作的控制步计费，不进入 task 权重。
+    balance_impact = RewTerm(
+        func=getup_mdp.balance_impact_penalty,
+        weight=-1.0,
+        params={
+            "threshold": 0.50,
+            # 头、胸、骨盆、左膝、右膝
+            "coefficients": (2.0, 1.0, 0.5, 0.25, 0.25),
+        },
+    )
+
     head_contact = RewTerm(
         func=getup_mdp.head_contact_penalty,
         weight=-2.0,
@@ -420,7 +458,7 @@ class GetUpRewardsCfg:
 
     action_rate = RewTerm(
         func=mdp.action_rate_l2,
-        weight=-0.020,
+        weight=-0.010,
     )
 
     action_second_difference = RewTerm(
@@ -450,9 +488,10 @@ class GetUpRewardsCfg:
 
     joint_torque_limits = RewTerm(
         func=joint_torque_limit_penalty,
-        weight=-2.0,
+        weight=-0.4,
         params={
             "soft_ratio": 0.90,
+            "balance_multiplier": 2.0,
             "asset_cfg": SceneEntityCfg(
                 "robot",
                 joint_names=POLICY_JOINT_NAMES,
@@ -557,7 +596,11 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         num_envs=1,
         env_spacing=3.0,
         filter_collisions=True,
+        # 每个物理子步推进地面力历史，防止仅在读取奖励时刷新一次。
+        lazy_sensor_update=False,
     )
+    # 物理子步与原有地面接触判据采样点的间隔。
+    control_contact_stride: int = _DECIMATION
     commands: CommandsCfg = CommandsCfg()
     observations: GetUpObservationsCfg = GetUpObservationsCfg()
     rewards: GetUpRewardsCfg = GetUpRewardsCfg()
@@ -588,6 +631,13 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
 
         # 起身后独立抽取推扰资格。
         "push_probability": 0.50,
+        # 独立站姿出生每回合推一次。各档为概率、最小和最大水平速度增量（m/s）。
+        "rsi_manifest": str(AMP_MOTION_MANIFEST),
+        "rsi_time_range": (0.5, 1.5),
+        "rsi_bands": ((0.20, 0.3, 0.5), (0.40, 0.5, 0.8), (0.40, 0.8, 1.2)),
+        # 仅针对自然起身后的推扰，独立抽样，不参与课程升降级。
+        "strong_push_probability": 0.15,
+        "strong_push_velocity_range": (0.8, 1.2),
         "tracking_tolerance": 0.35,
 
         # 水平速度增量，单位m/s；首版只做平移推扰。
@@ -613,21 +663,15 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "lower_recovery_rate": 0.60,
     }
 
-    # 状态切换阈值：高度 m，倾角 deg，线速度 m/s，角速度 rad/s，时间 s。
-    # 倾角使用根部和躯干中较大的倾角；普通失稳仅由高度与倾角触发。
-    # 仅训练时启用。通过零辅助起身门槛后，在新回合中独立抽样。
+    # 直接行走和受推站姿从首轮启用，均不依赖自然起身课程。
     walk_rsi_cfg: dict = {
         "manifest": str(AMP_MOTION_MANIFEST),
         "enabled": True,
-        "probability": 0.10,
-        "window": 500,
-        "interval": 100,
-        "checks": 3,
-        "success": 0.70,
-        "stable": 0.60,
         "command_noise": 0.10,
     }
 
+    # 状态切换阈值：高度 m，倾角 deg，线速度 m/s，角速度 rad/s，时间 s。
+    # 倾角使用根部和躯干中较大的倾角；普通失稳仅由高度与倾角触发。
     goal_mode_cfg: dict = {
         # 站稳后分配一次速度任务，失稳只暂停指令。
         "walk_probability": 0.50,
@@ -636,35 +680,40 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "walk_accel_s": 0.5,
         "walk_decel_s": 0.6,
         "walk_final_standing_s": 5.0,
-        # 启停参考躯干可达 30°，行走时给前倾留出余量。
-        "moving_tilt_deg": 34.0,
         "walk_tracking_tolerance": 0.35,
         "enter_height": STANDING_HEIGHT,          # 根部高度下限
         "enter_tilt_deg": 25.0,        # 倾角上限
         "enter_speed": 0.50,           # 线速度上限
         "enter_spin": 0.80,            # 角速度上限
-        "enter_duration_s": 1.50,  # 与 3 秒严格站稳计时并行，切换时不清零后者。
+        "enter_duration_s": 0.20,  # 与 3 秒严格站稳计时并行，切换时不清零后者。
 
-        # 严重失稳：高度低于下限或倾角超过上限时，立即进入 Recovery。
+        # 首次成功前的直接回退。成功后和两类直接 Locomotion 出生则经过 Balance 保护。
         "severe_exit_height": SEVERE_HEIGHT,
         "severe_exit_tilt_deg": SEVERE_TILT_DEG,
 
-        # Recovery 进度监测：宽限期后，长时间没有足够的高度进展则终止。
+        # 胸部与骨盆同时靠近地面，且胸部近水平（允许侧卧）。
+        "fallen_root_height": 0.30,
+        "fallen_torso_height": 0.30,
+        "fallen_max_abs_up": 0.40,
+        "fallen_duration_s": 0.06,
+
+        # 两个非 Locomotion 模式共享低位停滞判定。
+        "stagnation_height": 0.56,
+        "stagnation_tilt_deg": 45.0,  # 仅用于早停豁免，与模式切换阈值独立。
         "min_progress": 0.02,
         "grace_time": 8.0,
         "patience": 6.0,
 
-        # Locomotion -> BalanceRecovery：任一阈值被突破并持续指定时间。
-        "balance_enter_height": 0.56,
-        "balance_enter_tilt_deg": 28.0,
+        # 零速和行走共用门槛。站立抗扰参考的有效帧最高倾角约 42°。
+        "balance_enter_height": 0.54,
+        "balance_enter_tilt_deg": 45.0,
         "balance_enter_duration_s": 0.04,
 
-        # BalanceRecovery -> Standing：全部条件满足并持续指定时间，且双脚有支撑。
+        # 姿态恢复后由 Locomotion 继续稳定速度，严格站稳统计仍独立判断。
         "balance_return_height": STANDING_HEIGHT,
         "balance_return_tilt_deg": 25.0,
-        "balance_return_speed": 0.20,
-        "balance_return_spin": 0.40,
-        "balance_return_duration_s": 0.50,
+        "balance_return_pose_only": True,
+        "balance_return_duration_s": 0.20,
 
         # 仅用于旧二模式存档兼容；当前状态切换不读取这些字段。
         "exit_height": 0.45,
@@ -700,6 +749,6 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
 
 
         self.sim.dt = 0.002
-        self.decimation = 10
+        self.decimation = _DECIMATION
         self.sim.render_interval = self.decimation
         self.episode_length_s = 24.0

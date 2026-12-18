@@ -2,9 +2,11 @@
 
 from isaaclab.utils.configclass import configclass
 from isaaclab_rl.rsl_rl import RslRlPpoAlgorithmCfg
+from isaaclab_rl.rsl_rl.symmetry_cfg import RslRlSymmetryCfg
 
 from .rsl_rl_ppo_cfg import PPORunnerCfg
-from ..x2_v140_getup_env_cfg import AMP_MOTION_MANIFEST, SEVERE_HEIGHT, SEVERE_TILT_DEG
+from .symmetry import mirror_actor
+from ..x2_v140_getup_env_cfg import AMP_MOTION_MANIFEST
 from ..joint_names import POLICY_JOINT_NAMES
 
 @configclass
@@ -27,16 +29,11 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
 
         "step_dt": 0.02,
         "num_steps": 5,
-        "balance_routing": {
-            "severe_exit_height": SEVERE_HEIGHT,
-            "severe_exit_tilt_deg": SEVERE_TILT_DEG,
-            "recovery_share": 0.04,
-        },
         # 顺序：Recovery、Locomotion、BalanceRecovery。
-        "task_reward_weights": (8.0, 12.0, 5.0),
+        "task_reward_weights": (8.0, 12.0, 6.0),
 
         # 在风格课程权重基础上，分别调整三阶段强度。
-        "style_reward_mode_scales": (1.2, 1.25, 1.125),
+        "style_reward_mode_scales": (1.2, 1.25, 1.2),
         "style_reward_mapping": "softplus",
         # 动态课程关闭时使用；启用后实际权重由课程维护。
         "style_reward_weight": 40.0,
@@ -113,5 +110,12 @@ class X2V140MultiMotionAMPRunnerCfg(PPORunnerCfg):
             lam=0.95,
             desired_kl=0.01,
             max_grad_norm=1.0,
+            # 仅在训练时约束 Actor 左右对称，推理保持单次前向。
+            symmetry_cfg=RslRlSymmetryCfg(
+                use_data_augmentation=False,
+                use_mirror_loss=True,
+                data_augmentation_func=mirror_actor,
+                mirror_loss_coeff=0.05,
+            ),
         )
     )

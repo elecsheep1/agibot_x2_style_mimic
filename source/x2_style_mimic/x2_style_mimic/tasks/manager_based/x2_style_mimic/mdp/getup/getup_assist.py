@@ -159,10 +159,9 @@ class GetUpAssist:
             ),
         )
 
-        # 推扰训练必须完全依靠机器人自身控制。
-        standing_birth = (
-            self.env._getup_birth_types[ids] >= 5
-        )
+        # 旧站立出生和 Walk 不施加辅助。翻身失败 RSI 与普通起身共用辅助课程。
+        birth = self.env._getup_birth_types[ids]
+        standing_birth = (birth == 5) | (birth == 6)
         self.episode_force[ids[standing_birth]] = 0.0
 
         self.episode_stage[ids] = self.stage                # 记录当前阶段索引，便于课程学习统计每条动作的成功率。

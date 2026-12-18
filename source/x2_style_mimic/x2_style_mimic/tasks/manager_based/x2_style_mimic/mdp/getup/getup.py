@@ -9,7 +9,15 @@ import torch
 from isaaclab.managers import ManagerTermBase, SceneEntityCfg
 
 from ..motion_dataset import MotionDataset
-from .getup_births import FallenStateBank, RecoveryStateBank
+from .getup_births import (
+    PUSH_RSI,
+    ROLL_FAILURE_RSI,
+    WALK_RSI,
+    FallenStateBank,
+    RecoveryStateBank,
+    resolve_birth_probabilities,
+)
+from .roll_rsi import RollFailureBank
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -121,32 +129,26 @@ def reset_from_motion_dataset(
     transition_frame_ranges=None,
     perturb_state_bank=None,                # 初始状态扰动库
     recovery_state_bank=None,               # 摔倒分支内部的替换状态库
-    # 顺序：首帧、近邻、RSI、仿真摔倒、动态恢复。
     birth_probabilities=(1.0, 0.0, 0.0, 0.0, 0.0),
+    roll_failure_state_bank=None,           # 翻身失败时的动态快照
 ):
-    """按权重选择动作；默认从首帧、零速度出生。"""
-    probabilities = torch.as_tensor(
+    """按权重选择动作，默认从首帧、零速度出生。"""
+    course = getattr(env, "_walk_rsi", None)
+    probabilities = resolve_birth_probabilities(
         birth_probabilities,
-        dtype=torch.float64,
-        device=env.device,
+        training=getattr(env.cfg, "assist_curriculum_enabled", False),
     )
-
-    if (
-        probabilities.shape != (5,)
-        or not bool(torch.isfinite(probabilities).all())
-        or bool((probabilities < 0.0).any())
-        or not bool(torch.isclose(
-            probabilities.sum(),
-            probabilities.new_tensor(1.0),
-            atol=1e-6,
-            rtol=0.0,
-        ))
-    ):
-        raise ValueError("出生概率必须为5个非负有限数，且总和为1")
-    if (bool((probabilities[[1, 3, 4]] > 0.0).any()) and perturb_state_bank is None):
+    # 显式禁用某个分支的诊断环境将该份额归还普通参考 RSI。
+    for index, branch in ((WALK_RSI, course), (PUSH_RSI, getattr(env, "_push_curriculum", None))):
+        if branch is None:
+            probabilities[2] += probabilities[index]
+            probabilities[index] = 0.
+    if any(probabilities[i] > 0.0 for i in (1, 3, 4)) and perturb_state_bank is None:
         raise ValueError("状态库出生需要提供 perturb_state_bank")
-    if probabilities[4].item() > 0.0 and recovery_state_bank is None:
+    if probabilities[4] > 0.0 and recovery_state_bank is None:
         raise ValueError("动态恢复出生需要提供 recovery_state_bank")
+    if probabilities[ROLL_FAILURE_RSI] > 0.0 and roll_failure_state_bank is None:
+        raise ValueError("翻身失败出生需要提供 roll_failure_state_bank")
     if not math.isfinite(height_offset) or height_offset < 0.0:
         raise ValueError("height_offset 必须为非负有限数")
 
@@ -187,16 +189,9 @@ def reset_from_motion_dataset(
     else:
         dataset = cache[1]          # 如果缓存存在且键匹配，则直接使用缓存中的数据集对象
 
-    # 按 birth_probabilities 为每个待重置环境采样一种“出生方式”。
-    # probabilities 的长度为 5，索引含义与函数注释中的顺序一致：
-    #   0：参考动作首帧；
-    #   1：近邻状态；
-    #   2：RSI（Reference State Initialization，随机参考状态初始化）；
-    #   3：仿真摔倒状态；
-    #   4：动态恢复状态。
-    # replacement=True 表示不同环境之间可以采样到相同的出生类别。
+    # 每个环境只抽一次出生类型。各状态库只在自己选中的行内采样具体姿态。
     birth_types = torch.multinomial(
-        probabilities,
+        torch.as_tensor(probabilities, dtype=torch.float64, device=env.device),
         num_samples=len(env_ids),
         replacement=True,
     )
@@ -345,18 +340,39 @@ def reset_from_motion_dataset(
             sampled_recovery["recovery_row"]
         )
 
-    # 抽中行走的回合在物理状态写入前替换，动作延迟队列与历史由原 reset 链初始化。
-    course = getattr(env, "_walk_rsi", None)
-    if course is not None and course.active:
-        from ..locomotion.walk_rsi import WALK_RSI
-        walk = course.draw(env, env_ids, root_pose, root_velocity, joint_pos, joint_vel)
-        birth_types[walk] = WALK_RSI
-        for values in (motion_ids, frame_ids, bank_row_ids, recovery_row_ids):
-            values[walk] = -1
-        perturbed[walk] = False
-        recovery[walk] = False
+    if probabilities[PUSH_RSI] > 0.0:
+        push = birth_types == PUSH_RSI
+        env._push_curriculum.draw_standing(push, root_pose, root_velocity, joint_pos, joint_vel)
+        motion_ids[push] = -1
+        frame_ids[push] = -1
 
-    # 库中姿态已经落定，不再次加高。
+    if probabilities[WALK_RSI] > 0.0:
+        walk = birth_types == WALK_RSI
+        course.draw(env, env_ids, walk, root_pose, root_velocity, joint_pos, joint_vel)
+        motion_ids[walk] = -1
+        frame_ids[walk] = -1
+
+    if probabilities[ROLL_FAILURE_RSI] > 0.0:
+        if not hasattr(env, "_roll_failure_bank"):
+            env._roll_failure_bank = RollFailureBank(
+                roll_failure_state_bank, robot.joint_names,
+                Path(robot.cfg.spawn.usd_path).resolve().parent, env.step_dt, env.device,
+            )
+            env._getup_roll_row_ids = torch.full(
+                (env.num_envs,), -1, dtype=torch.long, device=env.device,
+            )
+        roll = birth_types == ROLL_FAILURE_RSI
+        env._getup_roll_row_ids[env_ids] = env._roll_failure_bank.draw(
+            roll, root_pose, root_velocity, joint_pos, joint_vel,
+        )
+        motion_ids[roll] = -1
+        frame_ids[roll] = -1
+        perturbed |= roll  # 已复播的状态保留原高和关节角。
+        recovery |= roll   # 两种动态库都必须保留真实速度。
+    elif hasattr(env, "_getup_roll_row_ids"):
+        env._getup_roll_row_ids[env_ids] = -1
+
+    # 库中姿态已按复播时的离地间隙验证，不再次加高。
     root_pose[~perturbed, 2] += height_offset
     root_pose[:, :3] += env.scene.env_origins[env_ids]
 
@@ -440,6 +456,7 @@ def reset_from_motion_dataset(
 def ground_contact_force(
     env,
     sensor_cfg: SceneEntityCfg,
+    history_steps=None,
 ):
     """返回每个环境历史帧中的最大地面接触力，单位 N。"""
     sensor = env.scene.sensors[sensor_cfg.name]
@@ -455,6 +472,17 @@ def ground_contact_force(
     if forces.shape[2:] != (1, 1, 3):
         raise RuntimeError(f"{sensor_cfg.name} 匹配数量不正确：{forces.shape}")
 
+    if history_steps is not None:
+        if not 1 <= history_steps <= forces.shape[1]:
+            raise ValueError(f"{sensor_cfg.name} 地面接触历史长度不足")
+        forces = forces[:, :history_steps]
+    elif forces.shape[1] > 3 and getattr(env.cfg, "control_contact_stride", 1) > 1:
+        # V140 逐物理子步刷新。原有全局头部和站稳足底仍取三个控制采样点。
+        if sensor_cfg.name.startswith(("head_", "left_foot_", "right_foot_")):
+            stride = env.cfg.control_contact_stride
+            if forces.shape[1] < 2 * stride + 1:
+                raise RuntimeError(f"{sensor_cfg.name} 控制步接触历史长度不足")
+            forces = forces[:, :2 * stride + 1:stride]
     return forces.norm(dim=-1).amax(dim=(1, 2, 3))
 
 def current_ground_contact_force(
@@ -471,6 +499,35 @@ def current_ground_contact_force(
     return forces[:, 0, 0, :].norm(dim=-1)
 
 # 任务奖励与惩罚
+def balance_impact_penalty(env, threshold: float, coefficients: tuple[float, ...]):
+    """保护性落地只惩罚超过阈值的冲击。腕部记录接地，但不奖励触地。"""
+    from .goal_mode import BALANCE_RECOVERY, goal_state
+
+    if not hasattr(env, "_impact_weight_n"):
+        # 质量只在 startup 随机化一次，避免每步读取 PhysX 的 CPU 质量表。
+        mass = env.scene["robot"].data.body_mass.torch.to(env.device).sum(dim=1)
+        env._impact_weight_n = (mass * math.hypot(*env.cfg.sim.gravity)).clamp_min(1e-6)
+        env._impact_coeffs = mass.new_tensor(coefficients)
+        env._impact_sensors = tuple(
+            SceneEntityCfg(name + "_ground_contact")
+            for name in ("head_yaw", "head_pitch", "torso", "pelvis",
+                         "left_knee", "right_knee", "left_hand", "right_hand")
+        )
+
+    forces = torch.stack([
+        ground_contact_force(env, sensor, env.cfg.decimation)
+        for sensor in env._impact_sensors
+    ], dim=1)
+    # 两个头部刚体合并为一个峰值，左右膝分别计费。
+    peaks = torch.cat((forces[:, :2].amax(1, keepdim=True), forces[:, 2:6]), dim=1)
+    excess = (peaks / env._impact_weight_n[:, None] - threshold).clamp_min(0.0)
+    cost = (env._impact_coeffs * excess.square()).sum(dim=1)
+    active = goal_state(env).reward_mode == BALANCE_RECOVERY
+    env._impact_peaks = torch.cat((peaks, forces[:, 6:].amax(1, keepdim=True)), dim=1)
+    env._impact_cost = cost * active
+    return env._impact_cost
+
+
 def head_contact_penalty(
     env,
     force_threshold: float,

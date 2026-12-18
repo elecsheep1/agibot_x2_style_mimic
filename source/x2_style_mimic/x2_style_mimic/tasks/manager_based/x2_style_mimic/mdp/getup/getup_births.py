@@ -1,6 +1,8 @@
 from __future__ import annotations
 import hashlib
 import json
+import math
+from collections.abc import Mapping
 from pathlib import Path
 import numpy as np
 import torch
@@ -13,6 +15,74 @@ ARRAY_FIELDS = ('root_pose', 'root_velocity', 'joint_pos', 'joint_vel', 'source_
 QUALITY_COLUMNS = ('ground_force_n', 'self_force_n', 'ground_min_separation_m',
                    'self_min_separation_m', 'root_linear_speed', 'root_angular_speed',
                    'joint_speed_rms', 'replay_peak_linear_speed', 'replay_peak_angular_speed')
+
+
+# 延用旧版的站姿出生编号，避免改变历史日志和辅助力掩码。
+PUSH_RSI = 5
+WALK_RSI = 6
+ROLL_FAILURE_RSI = 7
+GETUP_BIRTH_NAMES = {
+    0: "reference_initial",
+    1: "perturbed_initial",
+    2: "reference_rsi",
+    3: "simulated_fall",
+    4: "pre_entrapment",
+    ROLL_FAILURE_RSI: "roll_failure_rsi",
+}
+
+
+def resolve_birth_probabilities(config, *, walk_probability=0.0, training=True):
+    """把出生配置转换为按出生编号排列的概率，供一次互斥抽样使用。"""
+    if isinstance(config, Mapping):
+        expected = set(GETUP_BIRTH_NAMES.values())
+        if set(config) == expected | {"walk_rsi", "push_rsi"}:
+            # 全部份额均为绝对概率，不能再按行走概率二次缩放。
+            labels = {**GETUP_BIRTH_NAMES, PUSH_RSI: "push_rsi", WALK_RSI: "walk_rsi"}
+            values = [float(config[labels[i]]) for i in range(8)]
+            if (any(not math.isfinite(x) or not 0 <= x <= 1 for x in values)
+                    or not math.isclose(sum(values), 1., abs_tol=1e-6) or walk_probability):
+                raise ValueError("独立出生概率必须非负、总和为 1，且不能重复分配 Walk")
+            if not training:
+                # 回放不分配训练专用出生，固定首帧验收沿用下方五元组。
+                for index in (PUSH_RSI, WALK_RSI, ROLL_FAILURE_RSI):
+                    values[2] += values[index]
+                    values[index] = 0.
+            return values
+        if set(config) != expected:
+            raise ValueError(f"出生配置缺少 {expected - set(config)}，多出 {set(config) - expected}")
+        probabilities = [0.0] * 8
+        for index, name in GETUP_BIRTH_NAMES.items():
+            probabilities[index] = float(config[name])
+    else:
+        # 原版 X2 和专项回放沿用五元组，严格按指定的五类出生。
+        if len(config) != 5:
+            raise ValueError("旧版出生比例必须是五元组")
+        probabilities = [float(p) for p in config] + [0.0, 0.0, 0.0]
+        walk_probability = 0.0
+
+    if not all(math.isfinite(p) and 0.0 <= p <= 1.0 for p in probabilities):
+        raise ValueError("出生比例必须是 [0, 1] 内的有限数")
+    if not math.isclose(sum(probabilities), 1.0, abs_tol=1e-6):
+        raise ValueError("出生比例之和必须为 1")
+
+    # 原来的抽样顺序是先按比例划出 Walk，再在参考 RSI 中保留固定的翻身失败份额。
+    # 验收时两种训练专用 RSI 均关闭，翻身份额归还普通参考 RSI。
+    roll = probabilities[ROLL_FAILURE_RSI]
+    if not training:
+        probabilities[2] += roll
+        probabilities[ROLL_FAILURE_RSI] = 0.0
+        return probabilities
+
+    if not 0.0 <= walk_probability <= 1.0:
+        raise ValueError("Walk RSI 比例必须在 [0, 1] 内")
+    for index in range(5):
+        probabilities[index] *= 1.0 - walk_probability
+    probabilities[WALK_RSI] = walk_probability
+    probabilities[2] -= roll * walk_probability
+    if probabilities[2] < -1e-12:
+        raise ValueError("Walk RSI 开启后参考 RSI 份额不足，无法保留翻身失败比例")
+    probabilities[2] = max(0.0, probabilities[2])
+    return probabilities
 
 
 def sha256(path):

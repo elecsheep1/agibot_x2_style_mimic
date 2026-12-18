@@ -120,7 +120,7 @@ def reset_from_bank_for_eval(
     start_phase=0.0, end_phase=0.0, use_reference_velocity=False,
     zero_initial_frame_velocity=False, height_offset=0.01,
     transition_frame_ranges=None, perturb_state_bank=None, recovery_state_bank=None,
-    birth_probabilities=None, bank_rows=None, bank_center_xy=False,
+    birth_probabilities=None, bank_rows=None, bank_center_xy=False, roll_failure_state_bank=None,
 ):
     """Fixed bank evaluation, independent of mixed training birth probabilities."""
     import torch

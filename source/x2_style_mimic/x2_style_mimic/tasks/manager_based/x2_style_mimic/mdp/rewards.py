@@ -198,6 +198,7 @@ def joint_torque_limit_penalty(
     env: ManagerBasedRLEnv,
     asset_cfg: SceneEntityCfg,
     soft_ratio: float = 0.90,
+    balance_multiplier: float = 1.0,
 ) -> torch.Tensor:
     """惩罚超过软力矩上限的 PD 请求力矩。
 
@@ -210,6 +211,15 @@ def joint_torque_limit_penalty(
     if not 0.0 < soft_ratio <= 1.0:
         raise ValueError("soft_ratio 必须在 (0, 1] 内")
 
+    def scale(cost):
+        if balance_multiplier == 1.0:
+            env._torque_cost = cost
+            return cost
+        from .getup.goal_mode import goal_state, BALANCE_RECOVERY
+        active = goal_state(env).reward_mode == BALANCE_RECOVERY
+        env._torque_cost = torch.where(active, cost * balance_multiplier, cost)
+        return env._torque_cost
+
     robot = env.scene[asset_cfg.name]
     data = robot.data
     joint_ids = asset_cfg.joint_ids
@@ -221,7 +231,7 @@ def joint_torque_limit_penalty(
             raise RuntimeError("Incomplete torque window")
         if list(asset_cfg.joint_names) != list(action.cfg.joint_names):
             raise ValueError("Torque cost expects the controlled joints in policy order")
-        return torque_window_cost(history, soft_ratio)
+        return scale(torque_window_cost(history, soft_ratio))
 
     # 当前关节状态
     joint_pos = data.joint_pos.torch[:, joint_ids]
@@ -252,4 +262,4 @@ def joint_torque_limit_penalty(
     # 只惩罚超过软阈值的部分
     excess = (torque_ratio - soft_ratio).clamp_min(0.0)
 
-    return excess.square().sum(dim=-1)
+    return scale(excess.square().sum(dim=-1))

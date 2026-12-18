@@ -35,13 +35,17 @@ def main():
    runner.load(str(a.checkpoint.resolve()),load_cfg={'actor':True,'critic':True,'optimizer':False,'iteration':False,'rnd':False,'amp':False,'assist_curriculum':False})
    policy=runner.get_inference_policy(device=env.device);obs=wrapped.get_observations();s=goal_state(env);update=s.update
    active=torch.ones(env.num_envs,dtype=torch.bool,device=env.device);motions=env._getup_reference_motion_ids.clone();records=[];counts=torch.zeros((env.num_envs,10),device=env.device);maximum=torch.zeros((env.num_envs,4),device=env.device);transitions=torch.zeros(env.num_envs,device=env.device);latest={};events=[];mode_frames=torch.zeros((env.num_envs,3),device=env.device);dwell=torch.zeros(env.num_envs,device=env.device);return_fails=torch.zeros((env.num_envs,6),device=env.device)
-   def observed(height,ru,tu,supported,speed,spin,dt,c):
-    old=s.mode.clone();update(height,ru,tu,supported,speed,spin,dt,c)
+   def observed(height,ru,tu,supported,speed,spin,dt,c,**kwargs):
+    old=s.mode.clone();update(height,ru,tu,supported,speed,spin,dt,c,**kwargs)
     dwell.add_(active*dt)
     mode_frames.add_(torch.nn.functional.one_hot(old,3)*active[:,None])
     balance=active&(old==2)
-    good=torch.stack((height>=c['balance_return_height'],ru>=math.cos(math.radians(c['balance_return_tilt_deg'])),tu>=math.cos(math.radians(c['balance_return_tilt_deg'])),supported,speed<=c['balance_return_speed'],spin<=c['balance_return_spin']),-1)
-    return_fails.add_((~good)*balance[:,None])
+    limit=math.cos(math.radians(c['balance_return_tilt_deg']))
+    checks=[height>=c['balance_return_height'],ru>=limit,tu>=limit]
+    if not c.get('balance_return_pose_only',False):
+     checks.extend([supported,speed<=c['balance_return_speed'],spin<=c['balance_return_spin']])
+    good=torch.stack(checks,-1)
+    return_fails[:,:len(checks)].add_((~good)*balance[:,None])
     for e in (active&(old!=s.mode)).nonzero().flatten().tolist():
      events.append(dict(env=e,old=int(old[e]),new=int(s.mode[e]),dwell_s=float(dwell[e]),height=float(height[e]),root_tilt=math.degrees(math.acos(float(ru[e].clamp(-1,1)))),torso_tilt=math.degrees(math.acos(float(tu[e].clamp(-1,1)))),speed=float(speed[e]),spin=float(spin[e]),feet=bool(supported[e])))
     dwell[old!=s.mode]=0.

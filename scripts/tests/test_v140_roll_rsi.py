@@ -1,0 +1,111 @@
+"""翻身失败 RSI 的采样、方向、初态验证和 AMP 分池回归。"""
+import json
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from x2_style_mimic.assets.x2_ultra_v140_cfg import X2_ULTRA_V140_USD
+from x2_style_mimic.tasks.manager_based.x2_style_mimic import x2_v140_getup_env_cfg as config
+from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.getup_births import (
+    ROLL_FAILURE_RSI, resolve_birth_probabilities,
+)
+from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.roll_rsi import RollFailureBank
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from checks.collect_v140_roll_failures import failure_frames
+
+
+class RollFailureTests(unittest.TestCase):
+    def test_birth_probabilities_before_and_after_walk(self):
+        cfg = config.X2V140MultiMotionGetUpEnvCfg()
+        mix = cfg.events.reset_from_reference.params["birth_probabilities"]
+        expected = [.24, .08, .30, .07, .01, .10, .10, .10]
+        for weights in (mix, dict(reversed(mix.items()))):
+            np.testing.assert_allclose(resolve_birth_probabilities(weights), expected)
+        np.testing.assert_allclose(
+            resolve_birth_probabilities(mix, training=False),
+            [.24, .08, .60, .07, .01, 0., 0., 0.],
+        )
+        self.assertEqual(mix["reference_rsi"], .30)
+
+    def test_legacy_and_fixed_births(self):
+        for i in range(5):
+            old = tuple(float(i == j) for j in range(5))
+            self.assertEqual(resolve_birth_probabilities(old, walk_probability=.1), [*old, 0., 0., 0.])
+
+    def test_invalid_birth_configuration(self):
+        cfg = config.X2V140MultiMotionGetUpEnvCfg()
+        mix = cfg.events.reset_from_reference.params["birth_probabilities"]
+        for invalid in (
+            (1., 0.), {**mix, "extra": 0.}, {k: v for k, v in mix.items() if k != "reference_rsi"},
+            {**mix, "roll_failure_rsi": .15}, {**mix, "reference_rsi": float("nan")},
+            {**mix, "roll_failure_rsi": -.1, "reference_rsi": .60},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                resolve_birth_probabilities(invalid)
+        with self.assertRaises(ValueError):
+            resolve_birth_probabilities(mix, walk_probability=.9)
+
+    def test_snapshot_on_reversal_not_success(self):
+        # 构造以 X 轴为前方、仰卧为零的测试姿态，四元数顺序 XYZW。
+        def quat(degrees):
+            a = np.radians(degrees) / 2
+            c, s = np.cos(a) / np.sqrt(2), np.sin(a) / np.sqrt(2)
+            return np.stack((-s, -c, s, c), axis=-1)
+
+        hip = np.array([0, 12, 24, 37, 42, 41, 36, 20, 5, 0])
+        chest = np.array([0, 20, 35, 52, 64, 72, 77, 60, 40, 22])
+        root = np.zeros((len(hip), 4, 7))
+        root[:, :, 2] = .13
+        root[:, :, 3:] = quat(np.column_stack([hip, -hip, hip, hip]))
+        torso = quat(np.column_stack([chest, -chest, chest, chest * .5]))
+        root[7, 2, 3:] = quat(105)
+        valid = np.ones(root.shape[:2], dtype=bool)
+        rows = failure_frames(root, torso, valid)
+        self.assertEqual([r[1] for r in rows], [0, 1])
+        self.assertEqual({r[2] for r in rows}, {-1, 1})
+        for frame, *_ in rows:
+            self.assertLess(hip[frame], hip[frame - 1])
+            self.assertGreater(chest[frame], hip[frame])
+        self.assertFalse(failure_frames(root, torso, ~valid))
+
+    def test_bank_reindex_and_mask(self):
+        path = config.X2V140MultiMotionGetUpEnvCfg().events.reset_from_reference.params["roll_failure_state_bank"]
+        with np.load(path) as z:
+            names = z["joint_names"].tolist()[::-1]
+            bank = RollFailureBank(path, names, X2_ULTRA_V140_USD.parent, .02, "cpu")
+            for side in (-1, 1):
+                self.assertAlmostEqual(float(bank.weights[z["side"] == side].sum()), .5, places=5)
+            for key in ("joint_pos", "joint_vel"):
+                np.testing.assert_allclose(bank.values[key].numpy(), z[key][:, ::-1])
+            self.assertTrue(np.all(z["root_pose"][:, :2] == 0))
+            self.assertTrue(np.all(z["chest_deg"] > z["pelvis_deg"]))
+            with self.assertRaises(ValueError):
+                RollFailureBank(path, names, X2_ULTRA_V140_USD.parent, .01, "cpu")
+
+        births = torch.tensor([0, 1, 2, 3, 4, 5, 6, 7, 7])
+        fields = [torch.zeros(len(births), v.shape[1]) for v in bank.values.values()]
+        mask = births == ROLL_FAILURE_RSI
+        rows = bank.draw(mask, *fields)
+        torch.testing.assert_close(rows >= 0, mask)
+        for value, dest in zip(bank.values.values(), fields):
+            torch.testing.assert_close(dest[mask], value[rows[mask]])
+            self.assertFalse(dest[~mask].any())
+
+    def test_only_recovery_reference_weight_changed(self):
+        entries = json.loads(config.AMP_MOTION_MANIFEST.read_text())["motions"]
+        recovery = [r for r in entries if r["mode"] == "recovery"]
+        supine = [r["weight"] for r in recovery if "supine_roll" in r["file"]]
+        self.assertEqual(len(supine), 2)
+        self.assertEqual(supine[0], supine[1])
+        self.assertAlmostEqual(sum(supine) / sum(r["weight"] for r in recovery), .375)
+        self.assertFalse(any("roll_failure" in r["file"] for r in entries))
+        originals = json.loads(config.MOTION_MANIFEST.read_text())["motions"]
+        self.assertEqual([r["weight"] for r in originals], [1.] * 8)
+
+
+if __name__ == "__main__":
+    unittest.main()

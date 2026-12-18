@@ -12,6 +12,7 @@ from .mdp.amp import (
     amp_observation,
 )
 from .mdp.getup.getup_assist import GetUpAssist
+from .mdp.getup.getup_births import GETUP_BIRTH_NAMES, PUSH_RSI, ROLL_FAILURE_RSI, WALK_RSI
 from .mdp.getup.goal_mode import goal_state, reset_goal_mode
 from .mdp.getup.push_curriculum import get_push_curriculum
 from .joint_names import POLICY_JOINT_NAMES
@@ -122,6 +123,12 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         if push_course is not None:
             push_course.before_step()
 
+        # 终止环境会在父类 step 中清空推扰状态。提前保存正在评估的强扰动。
+        protection = getattr(self, "_protection_monitor", None)
+        strong = None
+        if protection is not None and push_course is not None:
+            strong = push_course.strong & push_course.pending
+
         # 必须在 step 前保存：自动重置会换成下一回合的动作编号。
         motion_ids = (
             self._getup_reference_motion_ids.clone()
@@ -131,6 +138,9 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         episode_force_cap = self._getup_assist.episode_force.clone()
         bank_row_ids = self._getup_bank_row_ids.clone()
         recovery_row_ids = self._getup_recovery_row_ids.clone()
+        roll_rows = getattr(self, "_getup_roll_row_ids", None)
+        if roll_rows is not None:
+            roll_rows = roll_rows.clone()
 
         monitor = self.scene.sensors["self_contact"]
         if self._physics_handles_decimation:
@@ -181,10 +191,12 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                 extras["frequency_sample"] = term.frequency_sample
             if hasattr(self, "_walk_sample"):
                 # 使用本步开始时的出生标签，隔离自然起身后行走与直接行走。
-                rsi = birth_types == 6
+                rsi = birth_types == WALK_RSI
+                push = birth_types == PUSH_RSI
+                log["PushRSI/sample_fraction"] = push.float().mean()
                 extras["walk_sample"] = self._walk_sample.masked_fill(rsi[:, None], 0.)
                 extras["walk_rsi_sample"] = self._walk_sample.masked_fill(~rsi[:, None], 0.)
-                extras["stand_sample"] = self._stand_sample.masked_fill(rsi[:, None], 0.)
+                extras["stand_sample"] = self._stand_sample.masked_fill((rsi | push)[:, None], 0.)
                 log["WalkRSI/sample_fraction"] = rsi.float().mean()
                 extras["slip_sample"] = self._slip_sample
             history = term.torque_history
@@ -211,6 +223,8 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         extras["getup_progress"]["birth_types"] = birth_types
         extras["getup_progress"]["bank_row_ids"] = bank_row_ids
         extras["getup_progress"]["recovery_row_ids"] = recovery_row_ids
+        if roll_rows is not None:
+            extras["getup_progress"]["roll_row_ids"] = roll_rows
 
         progress_cfg = self.termination_manager.get_term_cfg("progress")
         required_hold = float(progress_cfg.params["hold_time"])
@@ -231,6 +245,8 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
             log["Goal/standing_fraction"] = (state.next_mode == 1).float().mean()
         log["Goal/balance_recovery_fraction"] = (state.next_mode == 2).float().mean()
 
+        if protection is not None:
+            protection.record(self, state, terminated | truncated, snapshot, strong)
         if push_course is not None:
             push_course.after_step(terminated | truncated, snapshot, state.next_mode)
             log.update(push_course.metrics())
@@ -245,6 +261,11 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
 
     def _reset_idx(self, env_ids):
         episode_stats = None
+        # 自动重置仍要统计刚结束的动作，手动重置则直接丢弃在途事件。
+        if not getattr(self, "_amp_capture_active", False):
+            protection = getattr(self, "_protection_monitor", None)
+            if protection is not None:
+                protection.reset(env_ids)
 
         if (
             getattr(self, "_amp_capture_active", False)
@@ -321,8 +342,6 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                 from .mdp.locomotion.walk_rsi import WalkRSI
                 with torch.inference_mode(False):
                     self._walk_rsi = WalkRSI(self)
-            if episode_stats is not None:
-                self._walk_rsi.observe(self, episode_stats)
 
         # 父类先捕获 AMP 终止状态，再执行实际重置。
         super()._reset_idx(env_ids)
@@ -341,6 +360,7 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
 
         if push_course is not None:
             push_course.reset(env_ids)
+            push_course.start_rsi(env_ids, goal_state(self))
 
         log = self.extras.setdefault("log", {})
         if push_course is not None:
@@ -351,16 +371,22 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
 
         # 站姿出生不能抬高起身成功率或辅助课程指标。
         if walk_course is not None:
-            rsi = episode_stats["birth_types"] == 6
+            rsi = episode_stats["birth_types"] == WALK_RSI
             log["WalkRSI/active"] = float(walk_course.active)
-            log["WalkRSI/gate_checks"] = float(walk_course.streak)
             log["WalkRSI/episode_fraction"] = rsi.float().mean()
             if rsi.any():
                 log["WalkRSI/fall_rate"] = episode_stats["walk_fell"][rsi].float().mean()
                 log["WalkRSI/distance"] = episode_stats["walk_distance"][rsi].mean()
                 steps = episode_stats["moving_steps"][rsi].sum().clamp_min(1)
                 log["WalkRSI/tracking_rate"] = episode_stats["tracked_steps"][rsi].sum() / steps
-        getup_episode = episode_stats["birth_types"] < 5
+        births = episode_stats["birth_types"]
+        push = births == PUSH_RSI
+        log["PushRSI/episode_fraction"] = push.float().mean()
+        if push.any():
+            log["PushRSI/sent_rate"] = episode_stats["push_sent"][push].float()
+        getup_episode = (births < 5) | (births == ROLL_FAILURE_RSI)
+        if hasattr(self, "_roll_failure_bank"):
+            log["RollRSI/episode_fraction"] = (births == ROLL_FAILURE_RSI).float()
         if not bool(getup_episode.any()):
             return
         episode_stats = {
@@ -451,14 +477,15 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                     log[f"GetUp/{label}/stable_at_end_rate"] = (
                         final_hold[mask] + 1e-6 >= required_hold
                     ).float().mean().item()
-        birth_names = (
-            "reference_initial",
-            "perturbed_initial",
-            "reference_rsi",
-            "simulated_fall",
-            "pre_entrapment",
-        )
-        for birth_id, birth_name in enumerate(birth_names):
+        if hasattr(self, "_roll_failure_bank"):
+            # 原仰卧首帧与补充 RSI 分开看，避免初态变化掩盖首帧退化。
+            for i, path in enumerate(self._getup_reference_motion_paths):
+                if "supine_roll" in path:
+                    mask = (episode_stats["birth_types"] == 0) & (episode_stats["motion_ids"] == i)
+                    if mask.any():
+                        side = "mirror" if "mirror" in path else "original"
+                        log[f"GetUp/supine_{side}/success_rate"] = succeeded[mask].float()
+        for birth_id, birth_name in GETUP_BIRTH_NAMES.items():
             selected = episode_stats["birth_types"] == birth_id
             if not bool(selected.any()):
                 continue

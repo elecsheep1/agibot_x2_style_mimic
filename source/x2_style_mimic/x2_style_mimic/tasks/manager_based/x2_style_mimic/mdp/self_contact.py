@@ -471,7 +471,11 @@ def reset_ground_contact_sensors(
     if env_ids.numel() == 0:
         return
 
-    for name in GROUND_CONTACT_SENSOR_NAMES:
+    extra = ("torso_ground_contact", "pelvis_ground_contact",
+             "left_knee_ground_contact", "right_knee_ground_contact")
+    for name in GROUND_CONTACT_SENSOR_NAMES + extra:
+        if name in extra and name not in env.scene.sensors:
+            continue
         sensor = env.scene.sensors[name]
 
         # 先执行传感器正常的重置流程。

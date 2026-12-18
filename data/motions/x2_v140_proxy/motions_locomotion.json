@@ -23,7 +23,7 @@
     {
       "file": "clips/97a16b557c_x2_lafan_subject2_supine_roll_getup_umr_50hz.npz",
       "mode": "recovery",
-      "weight": 0.09,
+      "weight": 0.135,
       "reference_group": "original"
     },
     {
@@ -47,132 +47,114 @@
     {
       "file": "clips/0c6853f525_x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.09,
-      "reference_group": "original"
-    },
-    {
-      "file": "clips/e53ff68485_x2_lafan_subject4_getup_742_776_umr_50hz.npz",
-      "mode": "recovery",
-      "weight": 0.015,
-      "reference_group": "original"
-    },
-    {
-      "file": "clips/4eead2395f_x2_lafan_subject4_getup_1506_1554_umr_50hz.npz",
-      "mode": "recovery",
-      "weight": 0.015,
-      "reference_group": "original"
-    },
-    {
-      "file": "clips/b56465463c_x2_lafan_subject4_getup_2050_2086_umr_50hz.npz",
-      "mode": "recovery",
-      "weight": 0.015,
+      "weight": 0.135,
       "reference_group": "original"
     },
     {
       "file": "clips/da086cb463_x2_lafan_subject3_getup_3287_3392_umr_50hz.npz",
-      "mode": "recovery",
-      "weight": 0.015,
-      "reference_group": "original"
-    },
-    {
-      "file": "clips/15ee1293bc_x2_lafan_subject4_getup_742_776_umr_50hz_mirror.npz",
-      "mode": "recovery",
-      "weight": 0.015,
-      "reference_group": "original"
-    },
-    {
-      "file": "clips/602f5ebaec_x2_lafan_subject4_getup_1506_1554_umr_50hz_mirror.npz",
-      "mode": "recovery",
-      "weight": 0.015,
-      "reference_group": "original"
-    },
-    {
-      "file": "clips/a6198fe64b_x2_lafan_subject4_getup_2050_2086_umr_50hz_mirror.npz",
-      "mode": "recovery",
-      "weight": 0.015,
-      "reference_group": "original"
+      "mode": "balance_recovery",
+      "weight": 0.1,
+      "reference_group": "low_recovery"
     },
     {
       "file": "clips/856bd32bd0_x2_lafan_subject3_getup_3287_3392_umr_50hz_mirror_repaired.npz",
-      "mode": "recovery",
-      "weight": 0.015,
-      "reference_group": "original"
+      "mode": "balance_recovery",
+      "weight": 0.1,
+      "reference_group": "low_recovery"
     },
     {
       "file": "clips/c39fc34a94_x2_bml_standing_1_flat_50hz.npz",
       "mode": "locomotion",
-      "weight": 0.5,
+      "weight": 0.4,
       "reference_group": "original"
     },
     {
       "file": "clips/d9f8e73681_x2_clip01_pushAndStumble1_subject2_standing_01_umr_50hz.npz",
-      "mode": "balance_recovery",
-      "weight": 1.0,
+      "mode": "locomotion",
+      "weight": 0.014285714285714287,
       "review_id": 1,
-      "reference_group": "new_lafan"
+      "reference_group": "standing_reaction",
+      "exclude_frames_inclusive": [
+        [
+          0,
+          53
+        ]
+      ]
     },
     {
       "file": "clips/91f06ecfba_x2_clip02_pushAndStumble1_subject2_standing_02_umr_50hz.npz",
-      "mode": "balance_recovery",
-      "weight": 1.0,
+      "mode": "locomotion",
+      "weight": 0.014285714285714287,
       "review_id": 2,
-      "reference_group": "new_lafan"
+      "reference_group": "standing_reaction",
+      "exclude_frames_inclusive": [
+        [
+          40,
+          71
+        ]
+      ]
     },
     {
       "file": "clips/f527c512ec_x2_clip08_pushAndFall1_subject1_recovery_01_umr_50hz.npz",
-      "mode": "recovery",
-      "weight": 0.08333333333333333,
+      "mode": "balance_recovery",
+      "weight": 0.1,
       "review_id": 8,
-      "reference_group": "new_lafan"
+      "reference_group": "protect_fall"
     },
     {
       "file": "clips/0df4faffd2_x2_clip11_pushAndFall1_subject1_recovery_04_umr_50hz.npz",
-      "mode": "recovery",
-      "weight": 0.08333333333333333,
+      "mode": "balance_recovery",
+      "weight": 0.35,
       "review_id": 11,
-      "reference_group": "new_lafan"
+      "reference_group": "hand_support"
     },
     {
       "file": "clips/74be039a75_x2_clip12_pushAndFall1_subject1_recovery_05_umr_50hz.npz",
-      "mode": "recovery",
-      "weight": 0.08333333333333333,
+      "mode": "balance_recovery",
+      "weight": 0.35,
       "review_id": 12,
-      "reference_group": "new_lafan"
+      "reference_group": "hand_support"
     },
     {
       "file": "clips/f0b7ce840e_x2_clip27_pushAndStumble1_subject3_standing_backward_27_umr_50hz.npz",
-      "mode": "balance_recovery",
-      "weight": 1.0,
+      "mode": "locomotion",
+      "weight": 0.014285714285714287,
       "review_id": 27,
-      "reference_group": "new_lafan"
+      "reference_group": "standing_reaction"
     },
     {
       "file": "clips/7e63f00a5a_x2_clip33_pushAndStumble1_subject2_standing_user_33_umr_50hz.npz",
-      "mode": "balance_recovery",
-      "weight": 1.0,
+      "mode": "locomotion",
+      "weight": 0.014285714285714287,
       "review_id": 33,
-      "reference_group": "new_lafan"
+      "reference_group": "standing_reaction"
     },
     {
       "file": "clips/f71bb8d67c_x2_clip34_pushAndStumble1_subject2_standing_user_34_umr_50hz.npz",
-      "mode": "balance_recovery",
-      "weight": 1.0,
+      "mode": "locomotion",
+      "weight": 0.014285714285714287,
       "review_id": 34,
-      "reference_group": "new_lafan"
+      "reference_group": "standing_reaction",
+      "exclude_frames_inclusive": [
+        [
+          164,
+          175
+        ]
+      ]
     },
     {
       "file": "clips/3f04cfc465_x2_clip35_pushAndStumble1_subject2_standing_user_35_umr_50hz.npz",
-      "mode": "balance_recovery",
-      "weight": 1.0,
+      "mode": "locomotion",
+      "weight": 0.014285714285714287,
       "review_id": 35,
-      "reference_group": "new_lafan"
+      "reference_group": "standing_reaction"
     },
     {
       "file": "clips/76909167a1_x2_clip36_pushAndStumble1_subject2_standing_user_36_umr_50hz.npz",
-      "mode": "balance_recovery",
-      "weight": 1.0,
+      "mode": "locomotion",
+      "weight": 0.014285714285714287,
       "review_id": 36,
-      "reference_group": "new_lafan"
+      "reference_group": "standing_reaction"
     },
     {
       "file": "../bml_locomotion_umr_x2_v1/locomotion_contact_v3/walk_forward_contact_50hz.npz",

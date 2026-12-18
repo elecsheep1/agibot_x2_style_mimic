@@ -76,7 +76,9 @@ class GetUpProgress(GetUpSuccess):
         # Terminal snapshots below remain independent across automatic resets.
         from .goal_mode import goal_state
         # Control eligibility is reset on severe falls, episode success survives.
-        goal_state(env).succeeded.logical_or_(reached)
+        state = goal_state(env)
+        state.succeeded.logical_or_(reached)
+        state.ever_succeeded.logical_or_(reached)
 
         current_hold = self._hold_steps * env.step_dt
         self.max_hold_seconds.copy_(

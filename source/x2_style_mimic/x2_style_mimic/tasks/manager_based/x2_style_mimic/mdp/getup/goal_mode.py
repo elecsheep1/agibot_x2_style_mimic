@@ -12,6 +12,9 @@ class GoalModeState:
         with torch.inference_mode(False):
             self.mode = torch.zeros(n, dtype=torch.long, device=device)
             self.succeeded = torch.zeros(n, dtype=torch.bool, device=device)
+            # 回合资格永久锁存；当前任务就绪标志在摔倒时单独清空。
+            self.ever_succeeded = torch.zeros_like(self.succeeded)
+            self.fallen_s = torch.zeros(n, device=device)
             self.enter_s = torch.zeros(n, device=device)
             self.exit_s = torch.zeros(n, device=device)
             # Snapshots survive automatic reset; used by this transition's rewards/AMP.
@@ -22,6 +25,7 @@ class GoalModeState:
             self.balance_reward = torch.zeros(n, device=device)
             self.locomotion_reward = torch.zeros_like(self.balance_reward)
             self.single_contact_left = torch.zeros_like(self.mode)
+            self.push_rsi = torch.zeros_like(self.succeeded)
             self.walk_rsi = torch.zeros_like(self.succeeded)
             self.walk_steps = torch.zeros_like(self.mode)
             self.natural_push = torch.zeros_like(self.succeeded)
@@ -44,7 +48,7 @@ class GoalModeState:
             self.idle_s = torch.zeros(n, device=device)
 
     @torch.no_grad()
-    def update(self, height, root_up, torso_up, supported, speed, spin, dt, cfg):
+    def update(self, height, root_up, torso_up, supported, speed, spin, dt, cfg, *, torso_height=None):
         old = self.mode.clone()
 
         min_up = torch.minimum(root_up, torso_up)
@@ -58,7 +62,7 @@ class GoalModeState:
             & (spin <= cfg["enter_spin"])
         )
 
-        # 严重失稳优先级最高。
+        # 首次站稳之前仍按旧高度或倾角立即回到起身。
         severe = (
             (height < cfg["severe_exit_height"])
             | (
@@ -67,7 +71,7 @@ class GoalModeState:
             )
         )
 
-        # 移动时允许起步前倾，静止时保持原门槛。严重失稳始终优先。
+        # 仅旧配置为移动单独设置倾角门槛。
         tilt_limit = math.cos(math.radians(cfg["balance_enter_tilt_deg"]))
         if "moving_tilt_deg" in cfg:
             tilt_limit = torch.where(
@@ -76,7 +80,7 @@ class GoalModeState:
                 tilt_limit,
             )
 
-        # V140 仅由几何状态触发，速度仍用于确认恢复稳定。
+        # V140 仅由几何状态触发。
         disturbed = (height < cfg["balance_enter_height"]) | (min_up < tilt_limit)
         if "balance_enter_speed" in cfg:
             # 保留旧三模式任务的原始速度判据。
@@ -89,10 +93,14 @@ class GoalModeState:
                 min_up
                 >= math.cos(math.radians(cfg["balance_return_tilt_deg"]))
             )
-            & supported
-            & (speed <= cfg["balance_return_speed"])
-            & (spin <= cfg["balance_return_spin"])
         )
+        if not cfg.get("balance_return_pose_only", False):
+            # 旧任务仍需双脚支撑、线速度和角速度全部达标。
+            balanced &= (
+                supported
+                & (speed <= cfg["balance_return_speed"])
+                & (spin <= cfg["balance_return_spin"])
+            )
 
         # enter_s：Recovery 的站立确认计时，
         #          或 BalanceRecovery 的恢复稳定计时。
@@ -104,7 +112,26 @@ class GoalModeState:
             torch.where(accumulating, self.enter_s + dt, 0.0)
         )
 
-        balance_ready = self.succeeded | self.walk_rsi
+        protection = "fallen_root_height" in cfg
+        balance_ready = self.succeeded | self.walk_rsi | self.push_rsi
+        if protection:
+            if torso_height is None:
+                raise ValueError("V140 fall detection requires ground-relative torso height")
+            self.ever_succeeded |= self.succeeded
+            balance_ready |= self.ever_succeeded
+            # 从首次满足三项条件的物理状态开始计时，跨 Locomotion -> Balance 连续累计。
+            fallen = (
+                balance_ready & (old != RECOVERY)
+                & (height < cfg["fallen_root_height"])
+                & (torso_height < cfg["fallen_torso_height"])
+                & (torso_up.abs() < cfg["fallen_max_abs_up"])
+            )
+            self.fallen_s.copy_(torch.where(fallen, self.fallen_s + dt, 0.0))
+            severe = (severe & ~balance_ready) | (
+                (old == BALANCE_RECOVERY)
+                & (self.fallen_s + 1e-6 >= cfg["fallen_duration_s"])
+            )
+
         # exit_s：Standing 的轻中度失稳确认计时。
         self.exit_s.copy_(
             torch.where(
@@ -162,6 +189,10 @@ class GoalModeState:
         self.balance_reward.zero_()
         self.locomotion_reward.zero_()
 
+        if protection:
+            self._update_progress(old, new, height, min_up, dt, cfg)
+            return
+
         rec = old == RECOVERY
         self.recovery_age.copy_(torch.where(rec, self.recovery_age + dt, 0.))
         improved = rec & (height >= self.best_height + cfg['min_progress'])
@@ -172,9 +203,34 @@ class GoalModeState:
         if "walk_probability" in cfg:
             self.succeeded[fresh] = False
             self.walk_rsi[fresh] = False
+            self.push_rsi[fresh] = False
         self.recovery_age[fresh] = 0.
         self.best_height[fresh] = height[fresh]
         self.idle_s[fresh] = 0.
+
+    def _update_progress(self, old, new, height, min_up, dt, cfg):
+        """两种恢复模式共享宽限期，只有高度和姿态同时达标才豁免停滞判定。"""
+        active = new != LOCOMOTION
+        # 头撑地倒置时也能抬高骨盆。根和胸均接近直立才允许清空高度纪录。
+        near_standing = height >= cfg["stagnation_height"]
+        if "stagnation_tilt_deg" in cfg:
+            near_standing &= min_up >= math.cos(math.radians(cfg["stagnation_tilt_deg"]))
+        low = active & ~near_standing
+        self.recovery_age.copy_(torch.where(active, self.recovery_age + dt, 0.0))
+        # 跌落过程中不把站姿高度当作下一次起身目标。
+        first_low = low & ~torch.isfinite(self.best_height)
+        improved = low & (height >= self.best_height + cfg["min_progress"])
+        self.best_height.copy_(torch.where(first_low | improved, height, self.best_height))
+        self.best_height.masked_fill_(~low, -torch.inf)
+        self.idle_s.copy_(torch.where(low & ~first_low & ~improved, self.idle_s + dt, 0.0))
+
+        # 二次落地只校准高度，不重复赠送宽限期、不清空停滞时间。
+        landed = (new == RECOVERY) & (old != RECOVERY)
+        self.best_height[landed] = height[landed]
+        self.succeeded[landed] = False
+        self.walk_rsi[landed] = False
+        self.push_rsi[landed] = False
+        self.fallen_s[landed] = 0.0
 
     def reset(self, ids, height, standing):
         self.natural_push[ids] = False
@@ -188,12 +244,15 @@ class GoalModeState:
         self.moving_steps[ids] = 0
         self.tracked_steps[ids] = 0
         self.walk_rsi[ids] = False
+        self.push_rsi[ids] = False
         self.walk_active[ids] = 0
         self.walk_started[ids] = False
         self.walk_decided[ids] = False
         self.walk_steps[ids] = 0
         self.mode[ids] = standing.long()
         self.succeeded[ids] = False
+        self.ever_succeeded[ids] = False
+        self.fallen_s[ids] = 0.0
         self.enter_s[ids] = 0.
         self.exit_s[ids] = 0.
         self.recovery_age[ids] = 0.
@@ -202,13 +261,16 @@ class GoalModeState:
         # Do NOT clear reward_mode/next_mode/reward snapshots here.
 
 
-def read_goal_geometry(env):
+def read_goal_geometry(env, *, include_torso_height=False):
     robot = env.scene['robot']
     h = robot.data.root_pos_w.torch[:, 2] - env.scene.env_origins[:, 2]
     root_up = -robot.data.projected_gravity_b.torch[:, 2]
-    torso = robot.data.body_link_pose_w.torch[:, robot.body_names.index('torso_link'), 3:7]
+    pose = robot.data.body_link_pose_w.torch[:, robot.body_names.index("torso_link")]
+    torso = pose[:, 3:7]
     torso = torso / torso.norm(dim=-1, keepdim=True).clamp_min(1e-8)
     torso_up = 1. - 2. * torso[:, :2].square().sum(-1)
+    if include_torso_height:
+        return h, root_up, torso_up, pose[:, 2] - env.scene.env_origins[:, 2]
     return h, root_up, torso_up
 
 
@@ -271,12 +333,12 @@ def recovery_clock_observation(env):
     h, _, _ = read_goal_geometry(env)
     return torch.stack(((s.recovery_age / c['grace_time']).clamp(0, 2),
                         (s.idle_s / c['patience']).clamp(0, 2),
-                        (s.best_height - h).nan_to_num().clamp(-1, 1)), -1)
+                        (s.best_height - h).nan_to_num(neginf=0.).clamp(-1, 1)), -1)
 
 
 def update_goal_mode(env):
     s = goal_state(env); c = env.cfg.goal_mode_cfg
-    h, ru, tu = read_goal_geometry(env)
+    h, ru, tu, chest = read_goal_geometry(env, include_torso_height=True)
     feet = torch.stack([ground_contact_force(env, SceneEntityCfg(side + '_foot_ground_contact')) > 5.
                         for side in ('left', 'right')], -1).all(-1)
     vel = env.scene['robot'].data.root_link_vel_w.torch
@@ -287,7 +349,7 @@ def update_goal_mode(env):
         # 切换前保存本步指令，避免使用下一步指令计算当前奖励。
         s.reward_command.copy_(velocity_command_observation(env))
 
-    s.update(h, ru, tu, feet, speed, spin, env.step_dt, c)
+    s.update(h, ru, tu, feet, speed, spin, env.step_dt, c, torso_height=chest)
     if "walk_probability" in c:
         update_locomotion(env, s, h, torch.minimum(ru, tu), feet, speed, spin)
     return torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
@@ -311,6 +373,12 @@ def reset_goal_mode(env, ids):
 
 def no_height_progress_in_recovery(env):
     s = goal_state(env); c = env.cfg.goal_mode_cfg
+    if "stagnation_height" in c:
+        return (
+            (s.mode != LOCOMOTION) & torch.isfinite(s.best_height)
+            & (s.recovery_age + 1e-5 >= c["grace_time"])
+            & (s.idle_s + 1e-5 >= c["patience"]) & (s.enter_s <= 0.)
+        )
     # Once a hold towards STANDING is progressing, don't terminate one step early.
     return ((s.mode == RECOVERY) & (s.recovery_age >= c['grace_time'])
             & (s.idle_s >= c['patience']) & (s.enter_s <= 0.))
