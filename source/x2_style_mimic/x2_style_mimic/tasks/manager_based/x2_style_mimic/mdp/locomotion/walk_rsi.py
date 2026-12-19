@@ -1,6 +1,7 @@
 """独立行走出生课程。只在 reset 替换初态，沿用正常 Locomotion 控制与奖励。"""
 import json
 import math
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -83,9 +84,20 @@ class WalkRSI:
         c = self.cfg
         if not math.isfinite(c["command_noise"]) or c["command_noise"] < 0:
             raise ValueError("行走指令噪声无效")
-        self.static_probability = c["static_start_probability"]
-        if not 0 <= self.static_probability <= 1:
+        if not 0 <= c["static_start_probability"] <= 1:
             raise ValueError("静止起步概率必须在 [0, 1] 内")
+        self.promotions = c.get("promotions", ())
+        for row in self.promotions:
+            if len(row) != 4 or not all(0 <= value <= 1 for value in row):
+                raise ValueError("行走 RSI 晋级阈值和静止起步概率必须在 [0, 1] 内")
+        window = c.get("curriculum_window", 500)
+        self.min_static = c.get("min_static_episodes", 100)
+        if not 1 <= self.min_static <= window:
+            raise ValueError("行走 RSI 静止样本下限必须为正且不超过统计窗口")
+        self.stage = 0
+        self.birth_stage = torch.full((env.num_envs,), -1, device=env.device, dtype=torch.long)
+        self.dynamic_results = deque(maxlen=window)
+        self.static_results = deque(maxlen=window)
         self.hold_steps = math.ceil(c["static_hold_s"] / env.step_dt - 1e-8)
         slots = env.cfg.specialist_cfg
         available = slots["walk_s"] - slots["walk_stand_s"]
@@ -100,11 +112,50 @@ class WalkRSI:
         self.command = torch.zeros(env.num_envs, device=env.device)
         self.start_steps = torch.zeros_like(self.command, dtype=torch.long)
 
+    @property
+    def static_probability(self):
+        if self.stage == 0:
+            return self.cfg["static_start_probability"]
+        return self.promotions[self.stage - 1][3]
+
+    def finish_episodes(self, ids, stats):
+        """只统计本阶段 Walk 专项。自然起身后行走和上一阶段在途回合均不计入。"""
+        if self.stage >= len(self.promotions):
+            return
+        eligible = (stats["birth_types"] == WALK_RSI) & (self.birth_stage[ids] == self.stage)
+        results = torch.stack(
+            (stats["static_walk_birth"], stats["walk_success"], stats["walk_fell"]), dim=1
+        )
+        rows = results[eligible].tolist()
+        if not rows:
+            return
+        for static, success, fell in rows:
+            if static:
+                self.static_results.append(success)
+            else:
+                self.dynamic_results.append((success, fell))
+
+        dynamic = self.dynamic_results
+        if len(dynamic) < dynamic.maxlen:
+            return
+        min_success, max_fall, min_static_success, _ = self.promotions[self.stage]
+        if min_static_success > 0:
+            if len(self.static_results) < self.min_static:
+                return
+            if sum(self.static_results) / len(self.static_results) < min_static_success:
+                return
+        successes, falls = zip(*dynamic)
+        if sum(successes) / len(dynamic) >= min_success and sum(falls) / len(dynamic) <= max_fall:
+            self.stage += 1
+            self.dynamic_results.clear()
+            self.static_results.clear()
+
     def draw(self, env, ids, mask, pose, velocity, q, dq):
         """按 reset 分配的行走掩码填入参考帧和速度指令。"""
         # 静止出生清零所有初速度，复用自然行走的速度范围和加速曲线。
         static = mask & (torch.rand(mask.shape, device=ids.device) < self.static_probability)
         self.static_start[ids] = static
+        self.birth_stage[ids] = self.stage
         stationary = ids[static]
         limits = env.cfg.commands.base_velocity.ranges.lin_vel_x
         if stationary.numel():
@@ -153,8 +204,17 @@ class WalkRSI:
         command[chosen, 0] = self.command[chosen]
 
     def state_dict(self):
-        return dict(cfg=self.cfg, active=self.active)
+        return dict(cfg=self.cfg, active=self.active, stage=self.stage,
+                    dynamic_results=list(self.dynamic_results), static_results=list(self.static_results))
 
     def load_state_dict(self, state):
         if state["cfg"] != self.cfg or not state["active"]:
             raise ValueError("Walk RSI configuration mismatch")
+        stage = state.get("stage", 0)
+        if not isinstance(stage, int) or not 0 <= stage <= len(self.promotions):
+            raise ValueError("行走 RSI 存档阶段无效")
+        self.stage = stage
+        self.dynamic_results.clear()
+        self.static_results.clear()
+        self.dynamic_results.extend(state.get("dynamic_results", ()))
+        self.static_results.extend(state.get("static_results", ()))

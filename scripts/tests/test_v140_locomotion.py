@@ -98,6 +98,27 @@ class WalkTests(unittest.TestCase):
         torch.testing.assert_close(walk.standing_tracking_reward(e), expected)
         torch.testing.assert_close(walk.walk_tracking_reward(e), torch.zeros(8))
 
+        params = config.X2V140MultiMotionGetUpEnvCfg().rewards.standing_tracking.params
+        configured = 1.30 - (1 - torch.exp(torch.tensor(-1.))) * torch.tensor(
+            [0., .50, .50, .10, .15, .15, .20, 0.])
+        configured[7] = 1.25
+        torch.testing.assert_close(walk.standing_tracking_reward(e, **params), configured)
+
+    def test_v140_assist_withdrawal(self):
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.assistance import (
+            HeightAssistanceCfg, height_assistance,
+        )
+        cfg = config.X2V140MultiMotionGetUpEnvCfg()
+        self.assertEqual(cfg.assist_force_levels, (220., 165., 110., 55., 0.))
+        self.assertEqual(cfg.assist_zero_probability, .30)
+        curve = HeightAssistanceCfg(cfg.assist_full_below_height, cfg.assist_zero_above_height)
+        height = torch.tensor([.20, .39, .58])
+        cap = torch.full_like(height, cfg.assist_force_levels[0])
+        force, latch = height_assistance(height, cap, torch.zeros_like(height, dtype=torch.bool), curve)
+        torch.testing.assert_close(force, torch.tensor([220., 110., 0.]))
+        force, _ = height_assistance(torch.zeros_like(height), cap, latch, curve)
+        torch.testing.assert_close(force, torch.tensor([220., 220., 0.]))
+
     def test_command_blend_and_mode_masks(self):
         e, s = self.env, self.s
         s.reward_mode.fill_(gm.LOCOMOTION)
@@ -285,6 +306,58 @@ class WalkTests(unittest.TestCase):
         self.assertFalse(s.walk_active[0])
         self.assertFalse(s.walk_rsi[0])
         self.assertTrue(s.walk_fell[0])
+
+    def test_walk_rsi_curriculum(self):
+        import json
+        import numpy as np
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.locomotion.walk_rsi import (
+            WALK_RSI, WalkRSI,
+        )
+        e = self.env
+        e.cfg = config.X2V140MultiMotionGetUpEnvCfg()
+        e.num_envs, e.device = 600, "cpu"
+        manifest = config.AMP_MOTION_MANIFEST
+        with np.load(manifest.parent / json.loads(manifest.read_text())["motions"][-1]["file"]) as clip:
+            e.scene["robot"].joint_names = clip["joint_names"].tolist()
+        course = WalkRSI(e)
+
+        def finish(n, succeeded, falls=0, static=False, birth=WALK_RSI):
+            ids = torch.arange(n)
+            course.finish_episodes(ids, {
+                "birth_types": torch.full_like(ids, birth),
+                "static_walk_birth": torch.full_like(ids, static, dtype=torch.bool),
+                "walk_success": ids < succeeded,
+                "walk_fell": ids >= n - falls,
+            })
+
+        self.assertEqual(course.static_probability, .10)
+        course.birth_stage.fill_(0)
+        finish(500, 500, birth=0)  # 自然起身后的行走不参与
+        self.assertFalse(course.dynamic_results)
+        finish(499, 200, 150)
+        self.assertEqual(course.stage, 0)
+        finish(1, 0)
+        self.assertEqual(course.static_probability, .25)
+        finish(500, 500)  # 上一阶段仍在途的回合
+        self.assertFalse(course.dynamic_results)
+        course.birth_stage.fill_(1)
+        finish(500, 275, 125)
+        finish(99, 15, static=True)
+        self.assertEqual(course.stage, 1)
+        saved = course.state_dict()
+        course = WalkRSI(e)
+        course.load_state_dict(saved)
+        self.assertEqual(course.state_dict(), saved)
+        course.birth_stage.fill_(1)
+        finish(1, 0, static=True)
+        self.assertEqual(course.static_probability, .40)
+        course.birth_stage.fill_(2)
+        finish(100, 30, static=True)
+        finish(500, 325, 101)
+        self.assertEqual(course.stage, 2)
+        finish(500, 325, 100)
+        self.assertEqual(course.static_probability, .50)
+        self.assertEqual(course.stage, 3)
 
     def test_frequency_window(self):
         from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.actions import ActionFrequencyMonitor

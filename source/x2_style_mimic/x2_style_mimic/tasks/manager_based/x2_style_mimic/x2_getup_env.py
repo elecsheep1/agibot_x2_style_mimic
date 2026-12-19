@@ -263,6 +263,7 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
 
     def _reset_idx(self, env_ids):
         episode_stats = None
+        walk_course = getattr(self, "_walk_rsi", None)
         # 自动重置仍要统计刚结束的动作，手动重置则直接丢弃在途事件。
         if not getattr(self, "_amp_capture_active", False):
             protection = getattr(self, "_protection_monitor", None)
@@ -301,7 +302,6 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                 slots = getattr(self, "_specialists", None)
                 if slots is not None:
                     # 出生分组也会在 reset 时重抽，先保存刚结束的回合。
-                    walk_course = getattr(self, "_walk_rsi", None)
                     if walk_course is not None:
                         episode_stats["static_walk_birth"] = walk_course.static_start[env_ids].clone()
                     # 自动重置会重装专项时钟，必须保留终止帧的任务结果。
@@ -334,6 +334,17 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
             episode_stats["recovery_row_ids"] = (
                 self._getup_recovery_row_ids[env_ids].clone()
             )
+            if "finished_walk_horizon" in episode_stats:
+                # 专项只留 1 秒收步。晋级和日志共用终止帧判据，在重抽出生类型前结算。
+                moving = episode_stats["moving_steps"]
+                episode_stats["walk_success"] = (
+                    episode_stats["finished_walk_horizon"]
+                    & ~episode_stats["walk_fell"]
+                    & (moving * self.step_dt >= 1.0)
+                    & (episode_stats["tracked_steps"] * 2 >= moving)
+                )
+                if walk_course is not None:
+                    walk_course.finish_episodes(env_ids, episode_stats)
 
         push_course = get_push_curriculum(self)
         if episode_stats is not None and push_course is not None:
@@ -385,21 +396,16 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         if walk_course is not None:
             rsi = episode_stats["birth_types"] == WALK_RSI
             log["WalkRSI/active"] = float(walk_course.active)
+            log["WalkRSI/stage"] = float(walk_course.stage)
+            log["WalkRSI/static_probability"] = walk_course.static_probability
             log["WalkRSI/episode_fraction"] = rsi.float().mean()
             if rsi.any():
                 log["WalkRSI/fall_rate"] = episode_stats["walk_fell"][rsi].float().mean()
                 log["WalkRSI/distance"] = episode_stats["walk_distance"][rsi].mean()
                 steps = episode_stats["moving_steps"][rsi].sum().clamp_min(1)
                 log["WalkRSI/tracking_rate"] = episode_stats["tracked_steps"][rsi].sum() / steps
-                if "finished_walk_horizon" in episode_stats:
-                    # 专项只留 1 秒收步，不能套用自然行走末态连续站稳 3 秒的条件。
-                    moving = episode_stats["moving_steps"][rsi]
-                    success = (
-                        episode_stats["finished_walk_horizon"][rsi]
-                        & ~episode_stats["walk_fell"][rsi]
-                        & (moving * self.step_dt >= 1.0)
-                        & (episode_stats["tracked_steps"][rsi] * 2 >= moving)
-                    ).float()
+                if "walk_success" in episode_stats:
+                    success = episode_stats["walk_success"][rsi].float()
                     log["WalkRSI/success_rate"] = success
                     if "static_walk_birth" in episode_stats:
                         static = episode_stats["static_walk_birth"][rsi]

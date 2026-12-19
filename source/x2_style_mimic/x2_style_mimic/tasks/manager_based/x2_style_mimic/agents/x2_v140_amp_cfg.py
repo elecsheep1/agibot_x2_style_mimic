@@ -56,7 +56,7 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "num_steps": 5,
         # 四项任务独立加权，Standing 和 Walk 同属 Locomotion。
         "task_reward_weights": (
-            10.0,  # Recovery
+            8.0,  # Recovery
             13.0,  # Standing
             0.0,   # BalanceRecovery
             13.0,  # Walk

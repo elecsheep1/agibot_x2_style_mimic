@@ -424,10 +424,10 @@ class GetUpRewardsCfg:
         weight=1.0,
         params={
             "pose_weight": 0.30,
-            "linear_xy_weight": 0.30, "linear_xy_sigma": 0.25,
-            "linear_z_weight": 0.15, "linear_z_sigma": 0.30,
+            "linear_xy_weight": 0.50, "linear_xy_sigma": 0.25,
+            "linear_z_weight": 0.10, "linear_z_sigma": 0.30,
             "angular_xy_weight": 0.15, "angular_xy_sigma": 0.65,
-            "angular_z_weight": 0.05, "angular_z_sigma": 0.50,
+            "angular_z_weight": 0.20, "angular_z_sigma": 0.50,
             "support_weight": 0.05, "contact_threshold": 5.0,
         },
     )
@@ -647,11 +647,11 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     actions: GetUpActionsCfg = GetUpActionsCfg()
 
     # 从零训练使用高度衰减辅助课程，保留 30% 零辅助回合。
-    assist_force_levels: tuple = (100.0, 75.0, 50.0, 25.0, 0.0)
+    assist_force_levels: tuple = (220.0, 165.0, 110.0, 55.0, 0.0)
     assist_initial_stage: int = 0
     assist_zero_probability: float = 0.30
     assist_full_below_height: float = 0.20
-    assist_zero_above_height: float = 0.50
+    assist_zero_above_height: float = 0.58
     assist_curriculum_enabled: bool = True
     assist_curriculum_window: int = 64
     assist_curriculum_threshold: float = 0.80
@@ -710,8 +710,17 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "enabled": True,
         "command_noise": 0.10,
         # Walk 专项内部抽样，剩余部分沿用原来的 40/30/30 动态参考。
-        "static_start_probability": 0.50,
+        "static_start_probability": 0.10,
         "static_hold_s": 0.50,
+        # 两类出生分别滚动统计。晋级后只接收新阶段出生的回合。
+        "curriculum_window": 500,
+        "min_static_episodes": 100,
+        # 动态成功率下限、动态跌倒率上限、静止成功率下限、下一阶段的静止出生概率。
+        "promotions": (
+            (0.40, 0.30, 0.00, 0.25),
+            (0.55, 0.25, 0.15, 0.40),
+            (0.65, 0.20, 0.30, 0.50),
+        ),
     }
 
     # 状态切换阈值：高度 m，倾角 deg，线速度 m/s，角速度 rad/s，时间 s。

@@ -122,10 +122,20 @@ class RollFailureTests(unittest.TestCase):
     def test_recovery_roll_weight_and_disabled_births(self):
         entries = json.loads(config.AMP_MOTION_MANIFEST.read_text())["motions"]
         recovery = [r for r in entries if r["mode"] == "recovery"]
-        supine = [r["weight"] for r in recovery if "supine_roll" in r["file"]]
-        self.assertEqual(len(supine), 2)
-        self.assertEqual(supine[0], supine[1])
-        self.assertAlmostEqual(sum(supine) / sum(r["weight"] for r in recovery), .390737704918)
+        supine = {r["file"]: r["weight"] for r in recovery if "supine_roll" in r["file"]}
+        self.assertEqual(len(supine), 6)
+        originals = [name for name in supine if not name.endswith("_mirror.npz")]
+        self.assertEqual(len(originals), 3)
+        per_window = []
+        for name in originals:
+            mirror = name.removesuffix(".npz") + "_mirror.npz"
+            self.assertGreater(supine[name], 0)
+            self.assertEqual(supine[name], supine[mirror])
+            for path in (name, mirror):
+                with np.load(config.AMP_MOTION_MANIFEST.parent / path) as clip:
+                    per_window.append(supine[path] / (len(clip["time_s"]) - 4))
+        np.testing.assert_allclose(per_window, per_window[0], rtol=1e-7)
+        self.assertAlmostEqual(sum(supine.values()) / sum(r["weight"] for r in recovery), .390737704918)
         self.assertFalse(any("roll_failure" in r["file"] for r in entries))
         originals = json.loads(config.MOTION_MANIFEST.read_text())["motions"]
         self.assertEqual([r["weight"] for r in originals], [1., 0., 1., 1.] * 2)
