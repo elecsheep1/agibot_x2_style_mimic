@@ -190,11 +190,8 @@ def reset_from_motion_dataset(
         dataset = cache[1]          # 如果缓存存在且键匹配，则直接使用缓存中的数据集对象
 
     # 每个环境只抽一次出生类型。各状态库只在自己选中的行内采样具体姿态。
-    birth_types = torch.multinomial(
-        torch.as_tensor(probabilities, dtype=torch.float64, device=env.device),
-        num_samples=len(env_ids),
-        replacement=True,
-    )
+    from .specialist import sample_births
+    birth_types = sample_births(env, env_ids, probabilities)
 
     # 先为所有环境采样参考动作的首帧状态，作为默认初始状态。
     state = dataset.sample_reset_states(
@@ -259,7 +256,7 @@ def reset_from_motion_dataset(
         bank_key = (
             str(Path(perturb_state_bank).resolve()),
             tuple(robot.joint_names),
-            tuple(str(path) for path in dataset.paths),
+            tuple(str(path) for path in dataset.bank_reference_paths),
             str(env.device),
         )
         cache = getattr(env, "_getup_fallen_bank_cache", None)
@@ -268,7 +265,7 @@ def reset_from_motion_dataset(
                 path=perturb_state_bank,
                 robot_joint_names=robot.joint_names,
                 device=env.device,
-                motion_paths=dataset.paths,
+                motion_paths=dataset.bank_reference_paths,
                 asset_root=Path(robot.cfg.spawn.usd_path).resolve().parent,
             )
             env._getup_fallen_bank_cache = (bank_key, bank)

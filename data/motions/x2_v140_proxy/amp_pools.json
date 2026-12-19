@@ -1,0 +1,18 @@
+{
+  "standing": [
+    "clips/c39fc34a94_x2_bml_standing_1_flat_50hz.npz",
+    "clips/d9f8e73681_x2_clip01_pushAndStumble1_subject2_standing_01_umr_50hz.npz",
+    "clips/91f06ecfba_x2_clip02_pushAndStumble1_subject2_standing_02_umr_50hz.npz",
+    "clips/f0b7ce840e_x2_clip27_pushAndStumble1_subject3_standing_backward_27_umr_50hz.npz",
+    "clips/7e63f00a5a_x2_clip33_pushAndStumble1_subject2_standing_user_33_umr_50hz.npz",
+    "clips/f71bb8d67c_x2_clip34_pushAndStumble1_subject2_standing_user_34_umr_50hz.npz",
+    "clips/3f04cfc465_x2_clip35_pushAndStumble1_subject2_standing_user_35_umr_50hz.npz",
+    "clips/76909167a1_x2_clip36_pushAndStumble1_subject2_standing_user_36_umr_50hz.npz"
+  ],
+  "walk": [
+    "../bml_locomotion_umr_x2_v1/locomotion_contact_v3/walk_forward_contact_50hz.npz",
+    "clips/x2_clip01_walk_start_stop_umr_50hz.npz",
+    "clips/x2_clip02_walk_medium_umr_50hz.npz"
+  ],
+  "balance_source": "fall_only"
+}

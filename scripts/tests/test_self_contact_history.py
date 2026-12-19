@@ -14,7 +14,7 @@ def load_nodes(path,predicate,namespace):
     exec(compile(ast.fix_missing_locations(tree),str(path),'exec'),namespace)
 ns={'torch':torch,'math':math,'wp':SimpleNamespace(to_torch=lambda x:x),'SensorBase':Base}
 load_nodes(MDP/'self_contact.py',lambda n:isinstance(n,ast.ClassDef),ns)
-reward_ns={'torch':torch};load_nodes(MDP/'rewards.py',lambda n:isinstance(n,ast.FunctionDef) and n.name in ('self_contact_history_count', 'self_contact_pressure_cost', 'self_contact_control_cost'),reward_ns)
+reward_ns={'torch':torch};load_nodes(MDP/'rewards.py',lambda n:isinstance(n,ast.FunctionDef) and n.name in ('self_contact_history_count', 'self_contact_pressure_cost', 'impact_force_cost', 'self_contact_control_cost'),reward_ns)
 count=reward_ns['self_contact_history_count']
 ns['self_contact_pressure_cost']=reward_ns['self_contact_pressure_cost']
 ns['self_contact_control_cost']=reward_ns['self_contact_control_cost']
@@ -120,7 +120,7 @@ class MemoryAndImpact(unittest.TestCase):
         s.matrix.zero_()
         for _ in range(9):
             s._update_buffers_impl(mask)
-        expected = torch.tensor([.1, 0.])
+        expected = torch.tensor([.1 * math.log1p(((1600. - 800.) / 800.) ** 2), 0.])
         self.assertTrue(torch.allclose(s.snapshot()['penalty_raw'], expected))
         self.assertTrue(torch.equal(s.snapshot()['penalty_raw'], reward_ns['self_contact_control_cost'](s)))
         s._strong_active[0] = True

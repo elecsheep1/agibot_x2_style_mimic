@@ -3,12 +3,37 @@ from copy import deepcopy
 import math
 import torch
 from rsl_rl.algorithms import PPO
+from .smooth_ppo import SmoothPPO
 from .conditional_discrimination import GoalAMPDiscriminator
 from .style_rewards import style_reward_from_score
 from .weight_curriculum import AMPWeightCurriculum
 from .reference_pool import PhaseReference
 from .history import AMPHistory
 from .replay_buffer import AMPWindowReplayBuffer
+
+def amp_route(modes, commands, stand_threshold):
+    """仅按当前指令拆分 Locomotion，物理状态机仍为三态。"""
+    walking = (modes == 1) & (commands.norm(dim=-1) >= stand_threshold)
+    return torch.where(walking, 3, modes)
+
+
+def route_advantages(raw, modes, commands, minimum, stand_threshold):
+    """仅改变 PPO 策略优势。稀有或退化组退回全局尺度，避免放大噪声。"""
+    routes = amp_route(modes, commands, stand_threshold)
+    global_std, global_mean = torch.std_mean(raw, unbiased=False)
+    result = (raw - global_mean) / (global_std + 1e-8)
+    # 组内方差过小时，限制相对于全局归一化的放大倍率。
+    floor = (0.25 * global_std).clamp_min(1e-6)
+    for route in range(4):
+        selected = routes == route
+        values = raw[selected]
+        if values.numel() >= minimum:
+            std, mean = torch.std_mean(values, unbiased=False)
+            result[selected] = torch.where(
+                std > 1e-6, (values - mean) / torch.maximum(std, floor), result[selected],
+            )
+    return result
+
 
 def mode_budget(reference, supply, fresh, budget, uniform, reuse_cap):
     """Capped proportional allocation, one budget for the whole PPO iteration."""
@@ -61,7 +86,8 @@ class TransitionStats:
         )))
         self.age.masked_fill_(end | done, 0)
         # -1 denotes unfilled history after reset. A real change takes precedence.
-        switched = ((history >= 0) & (history != new[:, None])).any(1)
+        # old/new 是状态机三态，history 是 AMP 路由。返回行走也属于返回 Locomotion。
+        switched = ((history >= 0) & (history != history[:, -1:])).any(1)
         masks = torch.stack((switched, valid, ~valid & ~switched))
         self.windows[:, 0].add_(masks.sum(1))
         self.windows[:, 1].add_((masks * reward.detach()).sum(1))
@@ -83,7 +109,7 @@ class TransitionStats:
         return result
 
 
-class GoalAMPWindowPPO(PPO):
+class GoalAMPWindowPPO(SmoothPPO):
     @staticmethod
     def construct_algorithm(obs, env, cfg, device):
         c=cfg['algorithm']['amp_cfg']
@@ -112,7 +138,7 @@ class GoalAMPWindowPPO(PPO):
         ):
             values = self.amp_cfg[name]
             if len(values) != self.num_modes:
-                raise ValueError(f"{name} 必须匹配 {self.mode_names}")
+                raise ValueError(f"{name} 必须匹配 {self.num_modes} 个任务状态")
             if not all(
                 math.isfinite(float(x)) and float(x) >= 0.0
                 for x in values
@@ -122,22 +148,24 @@ class GoalAMPWindowPPO(PPO):
         style_reward_from_score(
             torch.zeros(1, device=self.device), mapping=c["style_reward_mapping"]
         )
-        self.window_ema = [0.] * self.num_modes
+        self.split_locomotion = bool(c.get("amp_pool_file"))
         self.sampling = c.get("mode_sampling")
         if self.sampling and not (0 <= self.sampling["uniform"] <= 1 and
                                   0 <= self.sampling["ema"] < 1 and self.sampling["reuse_cap"] >= 1):
             raise ValueError("Invalid mode sampling parameters")
         self.reference=PhaseReference(c,self.device)
-        self.mode_names = tuple(self.reference.MODE_IDS)[:self.num_modes]
-        initial=torch.cat([self.reference.sample(i,2048) for i in range(self.num_modes)],0).flatten(0,1)
-        self.discriminator=GoalAMPDiscriminator(multi_head=self.multi_head, num_modes=self.num_modes,reference_states=initial,num_steps=c['num_steps'],
+        self.num_heads = self.reference.num_modes
+        self.window_ema = [0.] * self.num_heads
+        self.mode_names = tuple(self.reference.MODE_IDS)[:self.num_heads]
+        initial=torch.cat([self.reference.sample(i,2048) for i in range(self.num_heads)],0).flatten(0,1)
+        self.discriminator=GoalAMPDiscriminator(multi_head=self.multi_head, num_modes=self.num_heads,reference_states=initial,num_steps=c['num_steps'],
             learning_rate=c['learning_rate'],gradient_penalty=c['gradient_penalty'],
             trunk_weight_decay=c['trunk_weight_decay'],head_weight_decay=c['head_weight_decay'],
             normalization_clip=c['normalization_clip'])
         capacity = c["buffer_capacity_per_mode"]
         if isinstance(capacity, int):
-            capacity = [capacity] * self.num_modes
-        if len(capacity) != self.num_modes or min(capacity) < 1:
+            capacity = [capacity] * self.num_heads
+        if len(capacity) != self.num_heads or min(capacity) < 1:
             raise ValueError("每个模式必须配置正数容量")
         self.buffers = [
             AMPWindowReplayBuffer(
@@ -154,7 +182,7 @@ class GoalAMPWindowPPO(PPO):
     def _clear_metrics(self):
         self.sample_sums = {}
         self.online = {}
-        self.metrics={};self.metric_count=0;self.new_windows=[0]*self.num_modes;self.opportunities=0
+        self.metrics={};self.metric_count=0;self.new_windows=[0]*self.num_heads;self.opportunities=0
 
     def act(self,obs):
         if self.waiting:raise RuntimeError('act called twice')
@@ -169,7 +197,13 @@ class GoalAMPWindowPPO(PPO):
                 self.mode_history=torch.full((len(current),self.amp_cfg['num_steps']),-1,dtype=torch.long,device=self.device)
         fresh=self.history.counts==0
         self.history.begin(current)
-        self.mode_history[fresh]=-1;self.mode_history[fresh,-1]=mode[fresh]
+        self.action_route = mode
+        if self.split_locomotion:
+            self.action_command = obs["velocity_command"].clone()
+            self.stand_threshold = self._getup_env.cfg.rewards.locomotion_tracking.params["stand_threshold"]
+            self.action_route = amp_route(mode, self.action_command, self.stand_threshold)
+        self.mode_history[fresh] = -1
+        self.mode_history[:, -1] = self.action_route
         self.action_mode=mode.clone();action=super().act(obs);self.waiting=True
         return action
 
@@ -192,9 +226,14 @@ class GoalAMPWindowPPO(PPO):
         # next_mode is the transition snapshot BEFORE autoreset, not obs['goal'].
         following_mode=extras['goal_next_mode'].to(self.device).long()
         windows,valid=self.history.advance(extras['amp_next_state'].to(self.device),done)
-        self.mode_history[:,:-1]=self.mode_history[:,1:].clone();self.mode_history[:,-1]=following_mode
-        valid &= (self.mode_history==following_mode[:,None]).all(-1)
-        modes=following_mode.clone()
+        modes = following_mode
+        if self.split_locomotion:
+            # 终止步的 obs 已经换成新回合，终态沿用本步指令。
+            command = torch.where(done[:, None], self.action_command, obs["velocity_command"])
+            modes = amp_route(following_mode, command, self.stand_threshold)
+        self.mode_history[:, :-1] = self.mode_history[:, 1:].clone()
+        self.mode_history[:, -1] = modes
+        valid &= (self.mode_history == modes[:, None]).all(-1)
         raw=torch.zeros(len(done),device=self.device)
         online_scores = torch.zeros_like(raw)
         if bool(valid.any()):
@@ -204,7 +243,7 @@ class GoalAMPWindowPPO(PPO):
                 raw[valid] = style_reward_from_score(
                     scores, mapping=self.amp_cfg["style_reward_mapping"]
                 ).to(raw.dtype)
-        for mode in range(self.num_modes):
+        for mode in range(self.num_heads):
             selected=valid&(modes==mode);self.buffers[mode].add(windows,selected)
             self.new_windows[mode]+=int(selected.sum())
         self.opportunities+=len(done)
@@ -227,7 +266,9 @@ class GoalAMPWindowPPO(PPO):
         mixed=task_part+style_part+regularization
         # Per-rollout sums avoid dilution by idle environments and empty steps.
         # 分数仅统计有效窗口，实际收益包含切换时的零奖励。
-        groups = {name: action_mode == i for i, name in enumerate(self.mode_names)}
+        groups = {name: self.action_route == i for i, name in enumerate(self.mode_names)}
+        if self.split_locomotion:
+            groups["locomotion"] = action_mode == 1
         if "walk_sample" in extras:
             groups["locomotion/walk"] = extras["walk_sample"][:, 0].bool()
             groups["locomotion/stand"] = extras["stand_sample"][:, 0].bool()
@@ -262,16 +303,30 @@ class GoalAMPWindowPPO(PPO):
         self.metric_count+=1
         super().process_env_step(obs,mixed,dones,extras);self.waiting=False
 
+    def compute_returns(self, obs):
+        super().compute_returns(obs)
+        minimum = self.amp_cfg.get("route_advantage_min_samples")
+        if minimum is None:
+            return
+        if self.normalize_advantage_per_mini_batch or minimum < 2 or self.num_modes != 3:
+            raise ValueError("分任务归一化要求三模式、至少两个样本且关闭 minibatch 二次归一化")
+        # 用动作发出时的观测分组，不能用自动重置后的下一帧。
+        st = self.storage
+        modes = st.observations["goal"][..., :3].argmax(dim=-1)
+        commands = st.observations["velocity_command"]
+        threshold = self._getup_env.cfg.rewards.locomotion_tracking.params["stand_threshold"]
+        st.advantages = route_advantages(st.returns - st.values, modes, commands, minimum, threshold)
+
     def update(self):
         if self.waiting:raise RuntimeError('Unfinished transition')
         result=super().update();c=self.amp_cfg;totals={};completed=0
-        scores_by_mode = torch.zeros(3, self.num_modes, device=self.device)
-        draws = [0] * self.num_modes
+        scores_by_mode = torch.zeros(3, self.num_heads, device=self.device)
+        draws = [0] * self.num_heads
         if self.sampling:
             decay = self.sampling["ema"]
             self.window_ema = [decay * old + (1-decay) * n
                                for old, n in zip(self.window_ema, self.new_windows)]
-        available=[i for i in range(self.num_modes) if self.buffers[i].size and self.new_windows[i]>0]
+        available=[i for i in range(self.num_heads) if self.buffers[i].size and self.new_windows[i]>0]
         target_updates=int(c['updates_per_iteration'])*sum(self.new_windows)/max(self.opportunities,1)
         updates=0
         if available:
@@ -313,6 +368,8 @@ class GoalAMPWindowPPO(PPO):
         for name, sums in self.online.items():
             count, valid_count, score, style, task, reg, second = sums.tolist()
             prefix = f"amp/{name}/"
+            if name == "balance_recovery" and count:
+                result["balance/valid_amp_fraction"] = valid_count / count
             if valid_count:
                 result[prefix + "online_score"] = score / valid_count
             if count:
@@ -348,6 +405,14 @@ class GoalAMPWindowPPO(PPO):
                 count, *values = self.sample_sums[key].tolist()
                 result[key + "_count"] = count
                 if count:
+                    if key in ("walk_sample", "walk_rsi_sample") and len(values) == len(fields) + 3:
+                        # 单独统计每个落脚事件的时长，避免被其余无落脚控制步稀释。
+                        *values, landings, seconds, bonus = values
+                        prefix = key.removesuffix("_sample")
+                        result[f"{prefix}/touchdowns_per_s"] = landings / (count * c["step_dt"])
+                        result[f"{prefix}/air_reward_per_step"] = bonus * c["task_reward_weights"][1] / count
+                        if landings:
+                            result[f"{prefix}/air_time_s"] = seconds / landings
                     result.update({name: value/count for name, value in zip(fields, values, strict=True)})
         result['amp/discriminator_updates']=completed
         result["amp/style_weight"] = float(self.style_weight_curriculum.weight)
@@ -374,6 +439,7 @@ class GoalAMPWindowPPO(PPO):
             goal_settings=deepcopy(self._getup_env.cfg.goal_mode_cfg),
             tracking_settings=deepcopy(self._getup_env.cfg.goal_tracking_cfg),
             discriminator=self.discriminator.state_dict(),optimizer=self.discriminator.optimizer.state_dict())
+        saved["goal_amp_v1"]["specialist_cfg"] = deepcopy(getattr(self._getup_env.cfg, "specialist_cfg", None))
         saved["goal_amp_v1"]["reward_fusion_version"] = "independent_weights_v1"
         saved["goal_amp_v1"]["observation_normalization_version"] = "physical_only_goal_raw_v1"
         saved["goal_amp_v1"]["weight_curriculum"] = self.style_weight_curriculum.state_dict()
@@ -400,6 +466,8 @@ class GoalAMPWindowPPO(PPO):
         if self.style_weight_curriculum.enabled and curriculum_state is None:
             raise ValueError("Checkpoint is missing the style-weight curriculum")
         restore=load_cfg is None or load_cfg.get('optimizer',False)
+        if restore and state.get('specialist_cfg') != getattr(self._getup_env.cfg, 'specialist_cfg', None):
+            raise ValueError('Specialist training horizons changed since checkpoint')
         push_course = getattr(self._getup_env, '_push_curriculum', None)
         push_state = loaded_dict.get('push_curriculum')
         if restore and push_course is not None and push_state is not None:

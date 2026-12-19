@@ -77,6 +77,8 @@ class GetUpProgress(GetUpSuccess):
         from .goal_mode import goal_state
         # Control eligibility is reset on severe falls, episode success survives.
         state = goal_state(env)
+        if "fallen_root_height" in getattr(env.cfg, "goal_mode_cfg", {}):
+            state.clear_progress(reached & ~state.succeeded)
         state.succeeded.logical_or_(reached)
         state.ever_succeeded.logical_or_(reached)
 

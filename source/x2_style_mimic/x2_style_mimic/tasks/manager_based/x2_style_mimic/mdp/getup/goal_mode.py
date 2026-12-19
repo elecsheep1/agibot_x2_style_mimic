@@ -5,6 +5,8 @@ from isaaclab.managers import ManagerTermBase, SceneEntityCfg
 from .getup import ground_contact_force
 
 RECOVERY, LOCOMOTION, BALANCE_RECOVERY = 0, 1, 2
+# Balance 交给 Recovery 的互斥原因。终止步由统计模块读取。
+FULL_FALL, LOW_HANDOFF, PELVIS_HANDOFF, BALANCE_TIMEOUT = 1, 2, 3, 4
 STANDING = LOCOMOTION  # 旧环境兼容名称
 
 class GoalModeState:
@@ -15,6 +17,11 @@ class GoalModeState:
             # 回合资格永久锁存；当前任务就绪标志在摔倒时单独清空。
             self.ever_succeeded = torch.zeros_like(self.succeeded)
             self.fallen_s = torch.zeros(n, device=device)
+            self.balance_low_s = torch.zeros_like(self.fallen_s)
+            self.balance_steps = torch.zeros_like(self.mode)
+            self.balance_exit = torch.zeros_like(self.mode)
+            self.return_walk = torch.zeros_like(self.succeeded)
+            self.return_upright = torch.zeros_like(self.succeeded)
             self.enter_s = torch.zeros(n, device=device)
             self.exit_s = torch.zeros(n, device=device)
             # Snapshots survive automatic reset; used by this transition's rewards/AMP.
@@ -25,6 +32,8 @@ class GoalModeState:
             self.balance_reward = torch.zeros(n, device=device)
             self.locomotion_reward = torch.zeros_like(self.balance_reward)
             self.single_contact_left = torch.zeros_like(self.mode)
+            # 每只脚独立记录连续离地步数，-1 表示还未观察到行走支撑。
+            self.swing_steps = torch.full((n, 2), -1, dtype=torch.long, device=device)
             self.push_rsi = torch.zeros_like(self.succeeded)
             self.walk_rsi = torch.zeros_like(self.succeeded)
             self.walk_steps = torch.zeros_like(self.mode)
@@ -43,6 +52,7 @@ class GoalModeState:
             self.walk_draw = torch.ones_like(self.enter_s)
             self.walk_started = torch.zeros_like(self.succeeded)
             self.walk_decided = torch.zeros_like(self.succeeded)
+            self.unstable_loco_steps = torch.zeros_like(self.mode)
             self.recovery_age = torch.zeros(n, device=device)
             self.best_height = torch.full((n,), -torch.inf, device=device)
             self.idle_s = torch.zeros(n, device=device)
@@ -113,6 +123,8 @@ class GoalModeState:
         )
 
         protection = "fallen_root_height" in cfg
+        self.balance_exit.zero_()
+        self.return_upright.copy_(balanced)
         balance_ready = self.succeeded | self.walk_rsi | self.push_rsi
         if protection:
             if torso_height is None:
@@ -131,6 +143,21 @@ class GoalModeState:
                 (old == BALANCE_RECOVERY)
                 & (self.fallen_s + 1e-6 >= cfg["fallen_duration_s"])
             )
+
+            # 只累计真正执行 Balance 动作的控制步。两种低位条件共享连续计时。
+            self.balance_exit.masked_fill_(severe & (old == BALANCE_RECOVERY), FULL_FALL)
+            if "balance_low_duration_s" in cfg:
+                both_low = (
+                    (height < cfg["balance_low_root_height"])
+                    & (torso_height < cfg["balance_low_torso_height"])
+                )
+                kneeling = height < cfg.get("balance_low_pelvis_height", -math.inf)
+                low = (old == BALANCE_RECOVERY) & (both_low | kneeling)
+                self.balance_low_s.copy_(torch.where(low, self.balance_low_s + dt, 0.0))
+                handoff = low & ~severe & (self.balance_low_s + 1e-6 >= cfg["balance_low_duration_s"])
+                self.balance_exit.masked_fill_(handoff & both_low, LOW_HANDOFF)
+                self.balance_exit.masked_fill_(handoff & ~both_low, PELVIS_HANDOFF)
+                severe |= handoff
 
         # exit_s：Standing 的轻中度失稳确认计时。
         self.exit_s.copy_(
@@ -171,6 +198,15 @@ class GoalModeState:
         )
         new[regained_balance] = STANDING
 
+        if "balance_max_duration_s" in cfg:
+            # 超时当步允许恢复成功，优先记录明确的倒地原因。
+            self.balance_steps.add_((old == BALANCE_RECOVERY).long())
+            limit = math.ceil(cfg["balance_max_duration_s"] / dt - 1e-8)
+            timeout = (old == BALANCE_RECOVERY) & (self.balance_steps >= limit)
+            timeout &= ~regained_balance & ~severe
+            self.balance_exit.masked_fill_(timeout, BALANCE_TIMEOUT)
+            severe |= timeout
+
         # 最后覆盖，保证严重失稳具有最高优先级。
         new[severe] = RECOVERY
 
@@ -178,6 +214,8 @@ class GoalModeState:
         self.mode.copy_(new)
         self.enter_s[changed] = 0.0
         self.exit_s[changed] = 0.0
+        self.balance_low_s[changed] = 0.0
+        self.balance_steps[changed] = 0
 
         # 当前动作按执行前的模式计算奖励；
         # 下一次观测使用切换后的模式。
@@ -190,7 +228,7 @@ class GoalModeState:
         self.locomotion_reward.zero_()
 
         if protection:
-            self._update_progress(old, new, height, min_up, dt, cfg)
+            self._update_progress(old, new, height, dt, cfg)
             return
 
         rec = old == RECOVERY
@@ -208,25 +246,30 @@ class GoalModeState:
         self.best_height[fresh] = height[fresh]
         self.idle_s[fresh] = 0.
 
-    def _update_progress(self, old, new, height, min_up, dt, cfg):
-        """两种恢复模式共享宽限期，只有高度和姿态同时达标才豁免停滞判定。"""
-        active = new != LOCOMOTION
-        # 头撑地倒置时也能抬高骨盆。根和胸均接近直立才允许清空高度纪录。
-        near_standing = height >= cfg["stagnation_height"]
-        if "stagnation_tilt_deg" in cfg:
-            near_standing &= min_up >= math.cos(math.radians(cfg["stagnation_tilt_deg"]))
-        low = active & ~near_standing
-        self.recovery_age.copy_(torch.where(active, self.recovery_age + dt, 0.0))
-        # 跌落过程中不把站姿高度当作下一次起身目标。
-        first_low = low & ~torch.isfinite(self.best_height)
-        improved = low & (height >= self.best_height + cfg["min_progress"])
-        self.best_height.copy_(torch.where(first_low | improved, height, self.best_height))
-        self.best_height.masked_fill_(~low, -torch.inf)
-        self.idle_s.copy_(torch.where(low & ~first_low & ~improved, self.idle_s + dt, 0.0))
+    def clear_progress(self, mask):
+        self.unstable_loco_steps.masked_fill_(mask, 0)
+        self.recovery_age.masked_fill_(mask, 0.)
+        self.idle_s.masked_fill_(mask, 0.)
+        self.best_height.masked_fill_(mask, -torch.inf)
 
-        # 二次落地只校准高度，不重复赠送宽限期、不清空停滞时间。
+    def _update_progress(self, old, new, height, dt, cfg):
+        """只在上一次起身已成功时发放新预算。未成功时跨模式保留进展。"""
         landed = (new == RECOVERY) & (old != RECOVERY)
-        self.best_height[landed] = height[landed]
+        fresh = landed & self.succeeded
+        ordinary = ~self.succeeded & ~self.walk_rsi & ~self.push_rsi
+        # 按实际执行动作的模式计时，切换当步不提前消耗下一阶段的预算。
+        # 未成功时反复切换只暂停，不刷新。Balance 动作不消耗任何起身预算。
+        active = ordinary & (old == RECOVERY)
+        self.clear_progress(self.succeeded)
+        self.best_height.copy_(torch.where(fresh, height, self.best_height))
+        self.unstable_loco_steps.add_((ordinary & (old == LOCOMOTION)).long())
+
+        improved = active & (height >= self.best_height + cfg["min_progress"])
+        self.best_height.copy_(torch.where(improved, height, self.best_height))
+        self.recovery_age.add_(active.float() * dt)
+        self.idle_s.add_(active.float() * dt)
+        self.idle_s.masked_fill_(improved, 0.)
+
         self.succeeded[landed] = False
         self.walk_rsi[landed] = False
         self.push_rsi[landed] = False
@@ -236,6 +279,7 @@ class GoalModeState:
         self.natural_push[ids] = False
         self.push_sent[ids] = False
         self.single_contact_left[ids] = 0
+        self.swing_steps[ids] = -1
         self.walk_end[ids] = 0
         self.walk_interrupted[ids] = 0
         self.walk_resumed[ids] = 0
@@ -253,8 +297,12 @@ class GoalModeState:
         self.succeeded[ids] = False
         self.ever_succeeded[ids] = False
         self.fallen_s[ids] = 0.0
+        self.balance_low_s[ids] = 0.0
+        self.balance_steps[ids] = 0
+        # balance_exit、return_walk、return_upright 和 next_mode 一样保留终止步快照。
         self.enter_s[ids] = 0.
         self.exit_s[ids] = 0.
+        self.unstable_loco_steps[ids] = 0
         self.recovery_age[ids] = 0.
         self.best_height[ids] = height
         self.idle_s[ids] = 0.
@@ -351,7 +399,11 @@ def update_goal_mode(env):
 
     s.update(h, ru, tu, feet, speed, spin, env.step_dt, c, torso_height=chest)
     if "walk_probability" in c:
+        slots = getattr(env, "_specialists", None)
+        if slots is not None:
+            slots.remaining.sub_(1).clamp_min_(0)
         update_locomotion(env, s, h, torch.minimum(ru, tu), feet, speed, spin)
+        s.return_walk.copy_(s.walk_started & (s.walk_end > 0))
     return torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
 
 
@@ -371,15 +423,34 @@ def reset_goal_mode(env, ids):
 
 
 
+def _unfinished_ordinary(env, state):
+    # 专项落地时临时资格已清除，仍需按固定环境身份排除。
+    slots = getattr(env, "_specialists", None)
+    specialist = slots.active if slots is not None else (state.walk_rsi | state.push_rsi)
+    return ~specialist & ~state.succeeded
+
+
+def locomotion_standing_timeout(env):
+    """仅普通起身累计未站稳的 Locomotion 动作。progress 先执行，达标当步成功优先。"""
+    s = goal_state(env)
+    limit = math.ceil(env.cfg.goal_mode_cfg["standing_timeout_s"] / env.step_dt - 1e-8)
+    return (
+        _unfinished_ordinary(env, s)
+        & (s.mode == LOCOMOTION)
+        & (s.unstable_loco_steps >= limit)
+    )
+
+
 def no_height_progress_in_recovery(env):
     s = goal_state(env); c = env.cfg.goal_mode_cfg
-    if "stagnation_height" in c:
+    if "fallen_root_height" in c:
+        # 按切换后的状态判定，完成进入 Locomotion 时不再触发高度早停。
+        dt = env.step_dt
         return (
-            (s.mode != LOCOMOTION) & torch.isfinite(s.best_height)
-            & (s.recovery_age + 1e-5 >= c["grace_time"])
-            & (s.idle_s + 1e-5 >= c["patience"]) & (s.enter_s <= 0.)
+            _unfinished_ordinary(env, s) & (s.mode == RECOVERY)
+            & ((s.recovery_age / dt).round() >= math.ceil(c["grace_time"] / dt - 1e-8))
+            & ((s.idle_s / dt).round() >= math.ceil(c["patience"] / dt - 1e-8))
         )
-    # Once a hold towards STANDING is progressing, don't terminate one step early.
     return ((s.mode == RECOVERY) & (s.recovery_age >= c['grace_time'])
             & (s.idle_s >= c['patience']) & (s.enter_s <= 0.))
 

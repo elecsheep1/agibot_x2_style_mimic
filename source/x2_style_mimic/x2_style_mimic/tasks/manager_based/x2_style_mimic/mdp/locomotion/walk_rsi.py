@@ -9,6 +9,24 @@ import torch
 from ..getup.getup_births import WALK_RSI
 
 
+def standing_first_frame(manifest, joint_names, device):
+    """读取唯一的安静站立参考首帧，按机器人关节顺序排列。"""
+    manifest = Path(manifest)
+    motions = json.loads(manifest.read_text())["motions"]
+    entry, = [m for m in motions if m["mode"] == "locomotion" and m["reference_group"] == "original"]
+    with np.load(manifest.parent / entry["file"], allow_pickle=False) as clip:
+        names = clip["joint_names"].tolist()
+        order = [names.index(name) for name in joint_names]
+        position = clip["root_pos_w"][0].copy()
+        position[:2] = 0.
+        position[2] -= float(json.loads(clip["metadata_json"].item())["ground_z"])
+        quat = clip["root_quat_xyzw"][0]
+        frame = np.concatenate((position, quat, clip["joint_pos"][0, order]))
+        if not np.isfinite(frame).all() or not np.isclose(np.linalg.norm(quat), 1., atol=1e-4):
+            raise ValueError("静站参考首帧无效")
+    return torch.as_tensor(frame, device=device, dtype=torch.float32)
+
+
 def load_walk_frames(manifest, joint_names, dt, device):
     """按足底包围盒最低点估计接触相位，仅用于离线分桶。"""
     manifest = Path(manifest)
@@ -65,6 +83,17 @@ class WalkRSI:
         c = self.cfg
         if not math.isfinite(c["command_noise"]) or c["command_noise"] < 0:
             raise ValueError("行走指令噪声无效")
+        self.static_probability = c["static_start_probability"]
+        if not 0 <= self.static_probability <= 1:
+            raise ValueError("静止起步概率必须在 [0, 1] 内")
+        self.hold_steps = math.ceil(c["static_hold_s"] / env.step_dt - 1e-8)
+        slots = env.cfg.specialist_cfg
+        available = slots["walk_s"] - slots["walk_stand_s"]
+        ramps = env.cfg.goal_mode_cfg["walk_accel_s"] + env.cfg.goal_mode_cfg["walk_decel_s"]
+        if c["static_hold_s"] < 0 or self.hold_steps * env.step_dt + ramps + 1. > available:
+            raise ValueError("静止起步后必须保留完整启停和至少一秒巡航")
+        self.static_frame = standing_first_frame(c["manifest"], env.scene["robot"].joint_names, env.device)
+        self.static_start = torch.zeros(env.num_envs, device=env.device, dtype=torch.bool)
         self.active = True
         self.frames, self.weights = load_walk_frames(
             c["manifest"], env.scene["robot"].joint_names, env.step_dt, env.device)
@@ -73,6 +102,21 @@ class WalkRSI:
 
     def draw(self, env, ids, mask, pose, velocity, q, dq):
         """按 reset 分配的行走掩码填入参考帧和速度指令。"""
+        # 静止出生清零所有初速度，复用自然行走的速度范围和加速曲线。
+        static = mask & (torch.rand(mask.shape, device=ids.device) < self.static_probability)
+        self.static_start[ids] = static
+        stationary = ids[static]
+        limits = env.cfg.commands.base_velocity.ranges.lin_vel_x
+        if stationary.numel():
+            pose[static] = self.static_frame[:7]
+            q[static] = self.static_frame[7:]
+            velocity[static] = 0.
+            dq[static] = 0.
+            self.command[stationary] = torch.empty(stationary.numel(), device=ids.device).uniform_(*limits)
+            # command_gain 使用 smoothstep((walk_steps + 1) * dt / ramp)，负计数期间输出零。
+            self.start_steps[stationary] = -self.hold_steps
+
+        mask = mask & ~static
         selected = ids[mask]
         if selected.numel():
             indices = torch.multinomial(self.weights, len(selected), replacement=True)
@@ -80,7 +124,6 @@ class WalkRSI:
             n = q.shape[1]
             pose[mask], velocity[mask] = rows[:, :7], rows[:, 7:13]
             q[mask], dq[mask] = rows[:, 13:13+n], rows[:, 13+n:13+2*n]
-            limits = env.cfg.commands.base_velocity.ranges.lin_vel_x
             noise = self.cfg["command_noise"]
             self.command[selected] = (rows[:, -2] + torch.empty_like(rows[:, -2]).uniform_(-noise, noise)).clamp(*limits)
             # 反解 smoothstep，使首条速度指令接近参考速度，避免巡航帧从零起步。
@@ -101,7 +144,9 @@ class WalkRSI:
         state.walk_active[chosen] = True
         state.walk_steps[chosen] = self.start_steps[chosen]
         reserve = math.ceil(env.cfg.goal_mode_cfg["walk_final_standing_s"] / env.step_dt)
-        state.walk_end[chosen] = env.max_episode_length - reserve
+        slots = getattr(env, "_specialists", None)
+        state.walk_end[chosen] = (env.max_episode_length - reserve if slots is None
+                                  else slots.walk_steps - slots.reserve)
         # 命令管理器已完成 reset。终止步的 next_mode、reward_command 不能被覆盖。
         command = env.command_manager.get_command("base_velocity")
         command[chosen] = 0

@@ -13,8 +13,7 @@ CONSOLE_KEYS = {
     "GetUp/success_rate", "GetUp/stable_at_end_rate", "Assist/stage",
     "Push/active", "Push/level", "Push/recovery_rate",
     "Mean amp/regularization loss",
-    "Locomotion/success_rate", "Locomotion/stand_success_rate",
-    "Locomotion/walk_completion_rate", "Mean balance/return_rate loss",
+    "Locomotion/success_rate",
     "Push/stand_recovery_rate", "Push/walk_recovery_rate",
     "Assist/zero_force_success_rate",
     *(f"GetUp/{birth}/success_rate" for birth in (
@@ -24,6 +23,7 @@ CONSOLE_KEYS = {
 }
 
 LOSS_TAGS = {
+    'balance/valid_amp_fraction': 'Balance/valid_amp_fraction',
     'balance/return_rate': 'Balance/return_rate',
     'balance/fall_rate': 'Balance/fall_rate',
     'balance/mean_duration_s': 'Balance/mean_duration_s',
@@ -97,6 +97,25 @@ def include_sparse_metrics(records):
     records[0] = first
 
 
+def task_success_summary(records, losses):
+    """返回本轮各任务成功率和分母。回合按个数加权，无样本时不写零。"""
+    import torch
+    count = int(losses.get("balance/completed", 0))
+    result = {"Balance": (losses.get("balance/return_rate") if count else None, count)}
+    for label, key in (
+        ("ProneInitial", "GetUp/prone_initial/success_rate"),
+        ("SupineInitial", "GetUp/supine_initial/success_rate"),
+        ("Walk", "Locomotion/walk_completion_rate"),
+        ("Standing", "Locomotion/stand_success_rate"),
+        ("WalkRSI", "WalkRSI/success_rate"),
+    ):
+        rows = [torch.as_tensor(row[key]).reshape(-1) for row in records if key in row]
+        count = sum(row.numel() for row in rows)
+        rate = torch.cat(rows).float().mean().item() if count else None
+        result[label] = (rate, count)
+    return result
+
+
 def install_goal_tensorboard_summary(runner):
     """Add concise aliases using the existing writer, without changing optimization."""
     logger = runner.logger
@@ -121,6 +140,9 @@ def install_goal_tensorboard_summary(runner):
         action_values = metrics.flush()
         protection = getattr(env, "_protection_monitor", None)
         protection_values = protection.flush() if protection is not None else {}
+        summary = {}
+        if getattr(runner.alg, "multi_head", False):
+            summary = task_success_summary(logger.ep_extras, values["loss_dict"])
         writer = logger.writer
         if writer is not None:
             it = values['it']
@@ -129,6 +151,10 @@ def install_goal_tensorboard_summary(runner):
                 number = float(value)
                 if math.isfinite(number):
                     writer.add_scalar(tag, number, it)
+            for label, (rate, count) in summary.items():
+                write(f"Summary/{label}/completed", count)
+                if rate is not None:
+                    write(f"Summary/{label}/success_rate", rate)
             for key, value in protection_values.items():
                 write(key, value)
             for key, value in action_values.items():
@@ -166,8 +192,14 @@ def install_goal_tensorboard_summary(runner):
         output = StringIO()
         with redirect_stdout(output):
             result = original(*args, **kwargs)
+        printed = False
         for line in output.getvalue().splitlines():
             key = line.strip().partition(":")[0]
+            if key == "Mean action std" and not printed:
+                for label, (rate, count) in summary.items():
+                    value = f"{rate:.4f}" if rate is not None else "N/A"
+                    print(f"{label + '/success_rate':>39}: {value} (n={count})")
+                printed = True
             if (key in CONSOLE_KEYS or key.startswith("Episode_Reward/")
                     or "Learning iteration" in line or ":" not in line):
                 if line.strip():

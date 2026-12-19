@@ -19,6 +19,30 @@ from checks.collect_v140_roll_failures import failure_frames
 
 
 class RollFailureTests(unittest.TestCase):
+    def test_revised_birth_and_original_bank_sources(self):
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.motion_dataset import MotionDataset
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.getup_births import FallenStateBank
+
+        params = config.X2V140MultiMotionGetUpEnvCfg().events.reset_from_reference.params
+        manifest = config.MOTION_MANIFEST
+        entries = json.loads(manifest.read_text())["motions"]
+        amp = json.loads(config.AMP_MOTION_MANIFEST.read_text())["motions"]
+        recovery = {item["file"] for item in amp if item["mode"] == "recovery" and item["weight"] > 0}
+        revised = [item for item in entries if "bank_reference_file" in item]
+        self.assertEqual(len(revised), 2)
+        for item in revised:
+            self.assertIn(item["file"], recovery)
+            self.assertGreater(item["weight"], 0)
+            self.assertNotEqual(item["file"], item["bank_reference_file"])
+            with np.load(manifest.parent / item["file"]) as clip:
+                names = clip["joint_names"].tolist()
+                np.testing.assert_allclose(clip["time_s"].reshape(-1), np.arange(351) / 50, atol=1e-6)
+        dataset = MotionDataset(manifest, names, params["policy_joint_names"], "cpu")
+        FallenStateBank(
+            path=params["perturb_state_bank"], robot_joint_names=names, device="cpu",
+            motion_paths=dataset.bank_reference_paths, asset_root=X2_ULTRA_V140_USD.parent,
+        )
+
     def test_birth_probabilities_before_and_after_walk(self):
         cfg = config.X2V140MultiMotionGetUpEnvCfg()
         mix = cfg.events.reset_from_reference.params["birth_probabilities"]
@@ -95,16 +119,17 @@ class RollFailureTests(unittest.TestCase):
             torch.testing.assert_close(dest[mask], value[rows[mask]])
             self.assertFalse(dest[~mask].any())
 
-    def test_only_recovery_reference_weight_changed(self):
+    def test_recovery_roll_weight_and_disabled_births(self):
         entries = json.loads(config.AMP_MOTION_MANIFEST.read_text())["motions"]
         recovery = [r for r in entries if r["mode"] == "recovery"]
         supine = [r["weight"] for r in recovery if "supine_roll" in r["file"]]
         self.assertEqual(len(supine), 2)
         self.assertEqual(supine[0], supine[1])
-        self.assertAlmostEqual(sum(supine) / sum(r["weight"] for r in recovery), .375)
+        self.assertAlmostEqual(sum(supine) / sum(r["weight"] for r in recovery), .390737704918)
         self.assertFalse(any("roll_failure" in r["file"] for r in entries))
         originals = json.loads(config.MOTION_MANIFEST.read_text())["motions"]
-        self.assertEqual([r["weight"] for r in originals], [1.] * 8)
+        self.assertEqual([r["weight"] for r in originals], [1., 0., 1., 1.] * 2)
+        self.assertTrue(all(("139_17" in r["file"]) == (r["weight"] == 0.) for r in originals))
 
 
 if __name__ == "__main__":

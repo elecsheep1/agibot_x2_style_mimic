@@ -1,12 +1,13 @@
 {
   "motions": [
     {
-      "file": "clips/46d9595f93_x2_getup_139_16_umr_v1_50hz.npz",
-      "weight": 1.0
+      "file": "clips/x2_getup_139_16_arm_ik_A_50hz.npz",
+      "weight": 1.0,
+      "bank_reference_file": "clips/46d9595f93_x2_getup_139_16_umr_v1_50hz.npz"
     },
     {
       "file": "clips/924350df40_x2_getup_139_17_umr_v1_50hz.npz",
-      "weight": 1.0
+      "weight": 0.0
     },
     {
       "file": "clips/3a3123b119_x2_lafan_subject2_prone_getup_umr_50hz.npz",
@@ -17,12 +18,13 @@
       "weight": 1.0
     },
     {
-      "file": "clips/8b9594e786_x2_getup_139_16_umr_v1_50hz_mirror.npz",
-      "weight": 1.0
+      "file": "clips/x2_getup_139_16_arm_ik_A_50hz_mirror.npz",
+      "weight": 1.0,
+      "bank_reference_file": "clips/8b9594e786_x2_getup_139_16_umr_v1_50hz_mirror.npz"
     },
     {
       "file": "clips/4dda0d3088_x2_getup_139_17_umr_v1_50hz_mirror.npz",
-      "weight": 1.0
+      "weight": 0.0
     },
     {
       "file": "clips/f5ddebfcfe_x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz",

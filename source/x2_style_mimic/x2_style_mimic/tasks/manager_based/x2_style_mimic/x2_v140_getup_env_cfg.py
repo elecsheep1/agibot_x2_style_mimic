@@ -8,7 +8,7 @@ from isaaclab.assets import AssetBaseCfg, ArticulationCfg
 from x2_style_mimic.assets.x2_ultra_v140_cfg import X2_ULTRA_V140_CFG as X2_ULTRA_CFG
 from .mdp.joint_dynamics import randomize_joint_dynamics
 from .mdp.locomotion import locomotion as loco_mdp
-from .mdp.getup import goal_mode as goal_mdp
+from .mdp.getup import goal_mode as goal_mdp, specialist
 from .mdp.getup.getup_progress import GetUpProgress
 
 from isaaclab.utils.configclass import configclass
@@ -43,11 +43,11 @@ from .joint_names import POLICY_JOINT_NAMES
 from .mdp.self_contact_cfg import SelfContactSensorCfg
 
 PROJECT_DIR = Path(__file__).resolve().parents[6]
-# 自然起身沿用原有 8 条参考。Walk RSI 单独抽样。
+# 自然起身采样 6 条。139_17 及镜像权重为零，保留索引以兼容倒地库。
 MOTION_MANIFEST = (
     PROJECT_DIR / "data" / "motions" / "x2_v140_proxy" / "motions_birth.json"
 )
-# AMP 三池独立。Locomotion 共享静站和前行参考。
+# RSI 读取原始清单。AMP 额外读取 amp_pools.json 划分四个参考池。
 AMP_MOTION_MANIFEST = (
     PROJECT_DIR / "data" / "motions" / "x2_v140_proxy" / "motions_locomotion.json"
 )
@@ -278,6 +278,16 @@ class GetUpObservationsCfg:
     goal: GoalCfg = GoalCfg()
 
     @configclass
+    class SpecialistCfg(ObsGroup):
+        context = ObsTerm(func=specialist.critic_context)
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+            self.enable_corruption = False
+
+    specialist_context: SpecialistCfg = SpecialistCfg()
+
+    @configclass
     class AmpCfg(ObsGroup):
         state = ObsTerm(
             func=amp_observation,
@@ -316,7 +326,7 @@ class GetUpEventsCfg:
             "perturb_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/bank.npz"),
             "recovery_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/train.npz"),
             "roll_failure_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/roll_failure.npz"),
-            # 每次 reset 互斥抽样。六类起身共 80%，两个独立训练分支各 10%。
+            # 固定两个专项各 10%；其余 80% 在六类起身中按相对权重重抽。
             "birth_probabilities": {
                 "reference_initial": 0.24,
                 "perturbed_initial": 0.08,
@@ -405,25 +415,38 @@ class GetUpRewardsCfg:
         weight=1.0
     )
 
-    balance_tracking = RewTerm(
-        func=getup_mdp.goal_balance_pose_reward,
-        weight=1.0,
-    )
+    # Balance 只使用 AMP、冲击惩罚和全局正则化，不计算直立姿态任务分。
 
     locomotion_tracking = RewTerm(
         func=loco_mdp.locomotion_tracking_reward,
         weight=1.0,
         params={
             "linear_sigma_min": 0.25,
-            "linear_sigma_max": 0.70,
-            "contact_weight": 0.30,
+            "linear_sigma_max": 0.50,
+            "contact_weight": 0.10,
+            "moving_contact_weight": 0.45,
+            # 按脚首次落地结算。事件分数在任务权重 13 下最高为 0.39。
+            "air_time_min_s": 0.10,
+            "air_time_cap_s": 0.46,
+            "air_time_bonus": 0.03,
             "contact_window_s": 0.20,
             "stand_threshold": 0.10,
             "angular_std": 0.5,
-            "linear_weight": 0.45,
+            "linear_weight": 0.65,
             "angular_weight": 0.15,
             "pose_weight": 0.30,
             "contact_threshold": 5.0,
+        },
+    )
+
+    # 静站只跟踪受控关节。作为独立正则项，不乘 Locomotion 的任务权重。
+    standing_joint_deviation = RewTerm(
+        func=loco_mdp.standing_joint_deviation,
+        weight=-0.5,
+        params={
+            "asset_cfg": SceneEntityCfg(
+                "robot", joint_names=POLICY_JOINT_NAMES, preserve_order=True,
+            ),
         },
     )
 
@@ -436,7 +459,7 @@ class GetUpRewardsCfg:
     # 只对执行 Balance 动作的控制步计费，不进入 task 权重。
     balance_impact = RewTerm(
         func=getup_mdp.balance_impact_penalty,
-        weight=-1.0,
+        weight=-1.5,
         params={
             "threshold": 0.50,
             # 头、胸、骨盆、左膝、右膝
@@ -458,12 +481,12 @@ class GetUpRewardsCfg:
 
     action_rate = RewTerm(
         func=mdp.action_rate_l2,
-        weight=-0.010,
+        weight=-0.012,
     )
 
     action_second_difference = RewTerm(
         func=ActionSecondDifferencePenalty,
-        weight=-0.010,
+        weight=-0.006,
     )
 
     joint_target_limits = RewTerm(
@@ -531,7 +554,7 @@ class GetUpTerminationsCfg:
     )
 
     time_out = DoneTerm(
-        func=mdp.time_out,
+        func=specialist.ordinary_timeout,
         time_out=True,
     )
 
@@ -566,9 +589,15 @@ class GetUpTerminationsCfg:
         },
     )
 
-    # 一段时间内高度没有明显进展的早停
+    specialist_end = DoneTerm(func=specialist.specialist_end, time_out=False)
+
+    # 普通起身分阶段早停。两个判断都在 progress 更新成功标记之后执行。
     no_height_progress = DoneTerm(
         func=goal_mdp.no_height_progress_in_recovery,
+        time_out=False,
+    )
+    standing_timeout = DoneTerm(
+        func=goal_mdp.locomotion_standing_timeout,
         time_out=False,
     )
 
@@ -631,7 +660,7 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
 
         # 起身后独立抽取推扰资格。
         "push_probability": 0.50,
-        # 独立站姿出生每回合推一次。各档为概率、最小和最大水平速度增量（m/s）。
+        # 独立站姿出生恢复后可再次推扰，恢复超时则重置。各档为概率、最小和最大水平速度增量（m/s）。
         "rsi_manifest": str(AMP_MOTION_MANIFEST),
         "rsi_time_range": (0.5, 1.5),
         "rsi_bands": ((0.20, 0.3, 0.5), (0.40, 0.5, 0.8), (0.40, 0.8, 1.2)),
@@ -664,10 +693,16 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     }
 
     # 直接行走和受推站姿从首轮启用，均不依赖自然起身课程。
+    # 专项为有限时域任务，普通起身仍沿用 24 秒。
+    specialist_cfg: dict = {"walk_s": 10.0, "walk_stand_s": 1.0, "push_s": 16.0}
+
     walk_rsi_cfg: dict = {
         "manifest": str(AMP_MOTION_MANIFEST),
         "enabled": True,
         "command_noise": 0.10,
+        # Walk 专项内部抽样，剩余部分沿用原来的 40/30/30 动态参考。
+        "static_start_probability": 0.50,
+        "static_hold_s": 0.50,
     }
 
     # 状态切换阈值：高度 m，倾角 deg，线速度 m/s，角速度 rad/s，时间 s。
@@ -697,9 +732,16 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "fallen_max_abs_up": 0.40,
         "fallen_duration_s": 0.06,
 
-        # 两个非 Locomotion 模式共享低位停滞判定。
-        "stagnation_height": 0.56,
-        "stagnation_tilt_deg": 45.0,  # 仅用于早停豁免，与模式切换阈值独立。
+        # Balance 中持续低位也交还 Recovery，允许跪姿、手撑等非水平姿态。
+        "balance_low_root_height": 0.45,
+        "balance_low_torso_height": 0.45,
+        "balance_low_duration_s": 0.50,
+
+        "balance_low_pelvis_height": 0.35,  # 跪姿时胸部可能仍然较高
+        "balance_max_duration_s": 3.0,
+
+        # 未成功时按模式独立累计，切换仅暂停，Balance 不消耗两项预算。
+        "standing_timeout_s": 8.0,
         "min_progress": 0.02,
         "grace_time": 8.0,
         "patience": 6.0,
@@ -722,7 +764,13 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     }
     # 目标跟踪奖励：高度及其尺度为 m，倾角尺度为 rad，速度尺度为 m/s 或 rad/s。
     goal_tracking_cfg: dict = {
-        # Locomotion 使用单独的目标姿态和误差尺度。
+        # 零速站立更强调直立，行走保留原有姿态调整空间。
+        "standing": {
+            "target_root_height": 0.67,
+            "height_sigma": 0.12,
+            "root_tilt_sigma": 0.35,
+            "torso_tilt_sigma": 0.40,
+        },
         "locomotion": {
             "target_root_height": 0.66,
             "height_sigma": 0.25,

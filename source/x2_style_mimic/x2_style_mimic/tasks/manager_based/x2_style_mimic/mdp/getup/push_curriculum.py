@@ -69,6 +69,7 @@ class PushCurriculum:
             self.strong = torch.zeros_like(self.pending)
             # 只用于独立站立出生，不改变自然推扰课程的计数、定时与方向。
             self.rsi_pending = torch.zeros_like(self.pending)
+            self.rsi_recovered = torch.zeros_like(self.pending)
             self.rsi_delay = torch.zeros_like(self.pending_level)
             self.rsi_magnitude = torch.zeros_like(self.push_age)
 
@@ -151,7 +152,12 @@ class PushCurriculum:
         # 首次 rollout 会随机化 episode_length_buf，必须从实际 reset 开始倒计时。
         delay = torch.empty_like(self.push_age[chosen]).uniform_(*self.cfg["rsi_time_range"])
         self.rsi_delay[chosen] = (delay / self.env.step_dt).ceil().long()
-        draw = torch.rand_like(delay)
+        self._sample_rsi_magnitude(chosen)
+
+    def _sample_rsi_magnitude(self, chosen):
+        if not chosen.numel():
+            return
+        draw = torch.rand_like(self.push_age[chosen])
         lower = 0.
         for probability, low, high in self.cfg["rsi_bands"]:
             upper = lower + probability
@@ -168,6 +174,7 @@ class PushCurriculum:
         self.balance_seen[env_ids] = False
         self.strong[env_ids] = False
         self.rsi_pending[env_ids] = False
+        self.rsi_recovered[env_ids] = False
         self.rsi_delay[env_ids] = 0
         self.rsi_magnitude[env_ids] = 0.
 
@@ -258,7 +265,7 @@ class PushCurriculum:
 
     @torch.no_grad()
     def before_step(self):
-        """控制步开始前，每个获选回合最多推扰一次。"""
+        """自然起身仅推一次，专项在恢复并冷却后可再次推扰。"""
         if not self.active and self.standing_frames is None:
             return
 
@@ -295,10 +302,19 @@ class PushCurriculum:
 
         # 独立分支不要求课程开启或成功锁存；已失稳时不补推。
         if self.standing_frames is not None:
+            slots = getattr(env, "_specialists", None)
+            budget = remaining if slots is None else slots.remaining * env.step_dt
+            ready = ~state.push_sent & (self.rsi_delay == 0)
+            if slots is not None and snapshot is not None:
+                # 未恢复、超时或已倒地均不连续施推。首次不稳定则等待恢复直立。
+                ready = (~state.push_sent & (self.rsi_delay <= 0)) | (
+                    state.push_sent & self.rsi_recovered & (elapsed >= self.next_push_time)
+                    & (snapshot["hold_seconds"] >= self.cfg["recovery_hold"])
+                )
             direct = (
-                state.push_rsi & ~state.push_sent & ~self.pending
+                state.push_rsi & ready & ~self.pending
                 & (state.mode == STANDING) & (state.exit_s == 0)
-                & (self.rsi_delay == 0) & (remaining >= self.cfg["recovery_timeout"])
+                & (budget >= self.cfg["recovery_timeout"])
             )
             self.rsi_delay.sub_(1).clamp_min_(-1)
             eligible |= direct
@@ -402,6 +418,22 @@ class PushCurriculum:
         yaw = (data.root_ang_vel_b.torch[:, 2] - target[:, 2]).abs()
         return (error <= self.cfg["tracking_tolerance"]) & (yaw <= 0.5)
 
+    def _recovery_status(self, age, stable_time):
+        # 用控制步比较，避免 float32 累加 300 次 0.02 后错过 6 秒边界。
+        dt = self.env.step_dt
+        recovered = (stable_time / dt).round() >= math.ceil(self.cfg["recovery_hold"] / dt - 1e-8)
+        expired = (age / dt).round() >= math.ceil(self.cfg["recovery_timeout"] / dt - 1e-8)
+        return recovered, expired & ~recovered
+
+    def rsi_timeout(self, modes, hold_seconds):
+        """progress 更新后预判本步；统计仍由 finish_episodes 或 after_step 结算一次。"""
+        from .goal_mode import LOCOMOTION
+        dt = self.env.step_dt
+        stable_now = (modes == LOCOMOTION) & (hold_seconds > 0.0)
+        stable_time = torch.where(stable_now, self.stable_time + dt, 0.0)
+        _, timeout = self._recovery_status(self.push_age + dt, stable_time)
+        return self.pending & self.rsi_pending & timeout
+
     def _observe_pushes(self, ids, hold_seconds, modes, terminal=False):
 
         self.push_age[ids] += self.env.step_dt
@@ -430,16 +462,8 @@ class PushCurriculum:
             0.0,
         )
 
-        recovered = (
-            self.stable_time[ids]
-            + 1e-6 >= self.cfg["recovery_hold"]
-        )
-
-        failed = (
-            (modes == 0)
-            | ((self.push_age[ids] + 1e-6 >= self.cfg["recovery_timeout"]) & ~recovered)
-            | (terminal & ~recovered)
-        )
+        recovered, timeout = self._recovery_status(self.push_age[ids], self.stable_time[ids])
+        failed = (modes == 0) | timeout | (terminal & ~recovered)
 
         finished = recovered | failed
 
@@ -468,6 +492,11 @@ class PushCurriculum:
                 self.push_results.append((direction, success, balance, moving, fell, age))
                 self.new_push_results += 1
 
+        if getattr(self.env, "_specialists", None) is not None:
+            # 仅成功的专项推扰允许下一次，保持 push_sent 作为回合累计标志。
+            self.rsi_recovered[ids] = self.rsi_pending[ids] & successes
+            self._sample_rsi_magnitude(ids[self.rsi_recovered[ids]])
+            self.rsi_pending[ids] = False
         self.pending[ids] = False
 
         elapsed = (

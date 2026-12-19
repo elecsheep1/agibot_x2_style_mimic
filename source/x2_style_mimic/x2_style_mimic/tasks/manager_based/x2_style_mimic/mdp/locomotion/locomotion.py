@@ -5,6 +5,7 @@ import torch
 from isaaclab.managers import SceneEntityCfg
 
 from ..getup.getup import current_ground_contact_force, goal_pose_score
+from ..getup.getup_births import WALK_RSI
 from ..getup.goal_mode import LOCOMOTION, RECOVERY, goal_state
 
 
@@ -36,6 +37,11 @@ def update_locomotion(env, state, height, min_up, supported, speed, spin):
         return math.ceil(seconds / dt - 1e-8)
 
     left = remaining - steps(cfg["walk_final_standing_s"])
+    slots = getattr(env, "_specialists", None)
+    # 落地时状态机已清除行走资格，但本回合的专项身份保持至 reset。
+    dedicated_walk = state.walk_rsi if slots is None else slots.branch == WALK_RSI
+    if slots is not None:
+        left = torch.where(dedicated_walk, slots.remaining - slots.reserve, left)
     ramps = steps(cfg["walk_accel_s"]) + steps(cfg["walk_decel_s"])
     snapshot = getattr(env, "_getup_progress_snapshot", None)
     hold = snapshot["hold_seconds"] if snapshot is not None else torch.zeros_like(height)
@@ -65,7 +71,7 @@ def update_locomotion(env, state, height, min_up, supported, speed, spin):
     state.walk_end.copy_(torch.where(state.walk_started, left.clamp_min(0), 0))
     pending = state.walk_end > 0
     state.walk_interrupted |= state.walk_active & ~ready
-    state.walk_fell |= pending & (state.mode == RECOVERY)
+    state.walk_fell |= (pending | dedicated_walk) & (state.mode == RECOVERY)
     # 首次分配遵守 walk_min_remaining_s，恢复时至少要容纳完整加减速。
     enough = left >= ramps
     active = ready & pending & (state.walk_active | enough)
@@ -97,18 +103,39 @@ def sole_slip_speed(quat, velocity):
     return point_vel[..., :2].norm(dim=-1)
 
 
+def swing_touchdown(steps, feet, moving, dt, minimum, cap):
+    """仅结算行走中完整的支撑、摆腿、首次落地序列，返回每脚时长和归一化得分。"""
+    if not 0.0 <= minimum < cap or not math.isfinite(cap):
+        raise ValueError("Expected 0 <= air_time_min_s < air_time_cap_s < infinity")
+
+    # -1 未见支撑，0 正在支撑，正数为连续离地步数。RSI 半步不算完整摆腿。
+    valid = moving[:, None] & feet.any(dim=1, keepdim=True)
+    landed = valid & feet & (steps > 0)
+    duration = torch.where(landed, steps, 0).float() * dt
+    score = ((duration - minimum) / (cap - minimum)).clamp(0.0, 1.0)
+
+    # 双脚腾空、停车或切出行走后，必须先重新接触地面才能开始计时。
+    airborne = torch.where(steps >= 0, steps + 1, -1)
+    steps.copy_(torch.where(valid, torch.where(feet, 0, airborne), -1))
+    return duration, score
+
+
 def locomotion_tracking_reward(
     env,
     linear_sigma_min: float = 0.25,
-    linear_sigma_max: float = 0.70,
-    contact_weight: float = 0.30,
+    linear_sigma_max: float = 0.50,
+    contact_weight: float = 0.10,
     contact_window_s: float = 0.20,
     stand_threshold: float = 0.10,
     angular_std: float = 0.50,
-    linear_weight: float = 0.45,
+    linear_weight: float = 0.65,
     angular_weight: float = 0.15,
     pose_weight: float = 0.30,
     contact_threshold: float = 5.0,
+    moving_contact_weight: float = 0.45,
+    air_time_min_s: float = 0.10,
+    air_time_cap_s: float = 0.46,
+    air_time_bonus: float = 0.03,
 ):
     """以零速度指令表示站立。速度、姿态和支撑评分共用同一个任务权重。"""
     state = goal_state(env)
@@ -124,23 +151,37 @@ def locomotion_tracking_reward(
     yaw_error = (data.root_ang_vel_b.torch[:, 2] - command[:, 2]).abs()
     linear = torch.exp(-(error / sigma).square())
     angular = torch.exp(-(yaw_error / angular_std).square())
-    pose = goal_pose_score(env, pose_cfg=env.cfg.goal_tracking_cfg["locomotion"])
+    moving = active & (command.norm(dim=1) >= stand_threshold)
+    tracking = env.cfg.goal_tracking_cfg
+    pose = torch.where(
+        moving,
+        goal_pose_score(env, pose_cfg=tracking["locomotion"]),
+        goal_pose_score(env, pose_cfg=tracking["standing"]),
+    )
 
     # ==================== CReF 单支撑历史 ====================
     forces = [current_ground_contact_force(env, cfg) for cfg in _FEET]
     feet = torch.stack(forces, dim=1) > contact_threshold
     single = feet[:, 0] ^ feet[:, 1]
-    moving = active & (command.norm(dim=1) >= stand_threshold)
     window = max(1, math.ceil(contact_window_s / env.step_dt - 1e-8))
     left = state.single_contact_left
     left.copy_(torch.where(moving, torch.where(single, window, (left - 1).clamp_min(0)), 0))
     contact = ~moving | (left > 0)
 
+    # ==================== 落脚事件 ====================
+    # 与速度跟踪使用同一步的模式和指令。仅对事件项抵消 RewardManager 的 dt。
+    duration, score = swing_touchdown(
+        state.swing_steps, feet, moving, env.step_dt, air_time_min_s, air_time_cap_s
+    )
+    touchdown = air_time_bonus * score.sum(dim=1)
+
     reward = active * (
         linear_weight * linear
         + angular_weight * angular
         + pose_weight * pose
-        + contact_weight * contact.float()
+        # 零指令保留常量项，理想站立总分仍为 1.20。
+        + torch.where(moving, moving_contact_weight * contact.float(), contact_weight)
+        + touchdown / env.step_dt
     )
     state.locomotion_reward.copy_(reward)
 
@@ -152,9 +193,25 @@ def locomotion_tracking_reward(
     env._walk_sample = torch.stack((
         moving.float(), command[:, 0], velocity[:, 0], error, yaw_error,
         single.float(), contact.float(), feet.all(dim=1).float(),
+        (duration > 0).sum(dim=1).float(), duration.sum(dim=1), touchdown,
     ), dim=1).detach()
     env._stand_sample = torch.stack(((active & ~moving).float(), velocity.norm(dim=1)), dim=1)
     return reward
+
+
+def standing_joint_deviation(env, asset_cfg: SceneEntityCfg):
+    """零速 Locomotion 的关节角误差平方和，使用执行动作时的指令。"""
+    from .walk_rsi import standing_first_frame
+
+    state = goal_state(env)
+    robot = env.scene[asset_cfg.name]
+    if not hasattr(env, "_standing_target_q"):
+        frame = standing_first_frame(env.cfg.walk_rsi_cfg["manifest"], robot.joint_names, env.device)
+        env._standing_target_q = frame[7:][asset_cfg.joint_ids]
+    threshold = env.cfg.rewards.locomotion_tracking.params["stand_threshold"]
+    standing = (state.reward_mode == LOCOMOTION) & (state.reward_command.norm(dim=1) < threshold)
+    error = robot.data.joint_pos.torch[:, asset_cfg.joint_ids] - env._standing_target_q
+    return standing.float() * error.square().sum(dim=1)
 
 
 def foot_slip_penalty(env, slip_allowance: float = 0.08, slip_sigma: float = 0.30):

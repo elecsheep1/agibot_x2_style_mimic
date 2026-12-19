@@ -17,7 +17,13 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
     )
 
     amp_cfg: dict = {
+        "route_advantage_min_samples": 128,
+        # 在 PPO 反向传播前，按环境抽取完整时间序列，约束确定性动作均值。
+        "actor_smooth_coef": 0.01,
+        "actor_smooth_envs": 128,
         "manifest_file": str(AMP_MOTION_MANIFEST),
+        # AMP 单独细分 Locomotion，状态机与任务权重仍为三项。
+        "amp_pool_file": str(AMP_MOTION_MANIFEST.with_name("amp_pools.json")),
 
         # 完整关节集合用于重置数据检查。
         # MotionDataset 内部按名称映射，不依赖这里的排列。
@@ -30,7 +36,7 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "step_dt": 0.02,
         "num_steps": 5,
         # 顺序：Recovery、Locomotion、BalanceRecovery。
-        "task_reward_weights": (8.0, 12.0, 6.0),
+        "task_reward_weights": (10.0, 13.0, 0.0),
 
         # 在风格课程权重基础上，分别调整三阶段强度。
         "style_reward_mode_scales": (1.2, 1.25, 1.2),
@@ -59,7 +65,8 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "normalization_clip": 10.0,
 
         "multi_head": True,
-        "buffer_capacity_per_mode": (250_000, 500_000, 250_000),
+        # 顺序为 Recovery、Standing、BalanceRecovery、Walk，总量保持 100 万。
+        "buffer_capacity_per_mode": (250_000, 250_000, 250_000, 250_000),
         "updates_per_iteration": 5,
         "batch_size": 4096,
         # AMP 判别器训练时，各模式的采样预算分配。
@@ -80,7 +87,7 @@ class X2V140MultiMotionAMPRunnerCfg(PPORunnerCfg):
     run_name = "goalamp_x2_v140"
     obs_groups = {
         "actor": ["policy", "velocity_command"],
-        "critic": ["policy", "velocity_command", "privileged", "goal"],
+        "critic": ["policy", "velocity_command", "privileged", "goal", "specialist_context"],
     }
     resume = False
 

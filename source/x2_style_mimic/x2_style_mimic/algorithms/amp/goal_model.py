@@ -44,7 +44,7 @@ class GoalMLPModel(MLPModel):
             offset = 0
             for name in self.obs_groups:
                 width = obs[name].shape[-1]
-                if name in ("goal", "velocity_command"):
+                if name in ("goal", "velocity_command", "specialist_context"):
                     columns.extend(range(offset, offset + width))
                 offset += width
             self.obs_normalizer = GoalPassthroughNormalization(self.obs_dim, columns)

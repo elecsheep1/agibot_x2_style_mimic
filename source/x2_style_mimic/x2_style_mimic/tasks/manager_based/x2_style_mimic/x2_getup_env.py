@@ -13,7 +13,7 @@ from .mdp.amp import (
 )
 from .mdp.getup.getup_assist import GetUpAssist
 from .mdp.getup.getup_births import GETUP_BIRTH_NAMES, PUSH_RSI, ROLL_FAILURE_RSI, WALK_RSI
-from .mdp.getup.goal_mode import goal_state, reset_goal_mode
+from .mdp.getup.goal_mode import LOCOMOTION, goal_state, reset_goal_mode
 from .mdp.getup.push_curriculum import get_push_curriculum
 from .joint_names import POLICY_JOINT_NAMES
 from .mdp.self_contact import (
@@ -296,6 +296,16 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                 state = goal_state(self)
                 c = self.cfg.goal_mode_cfg
                 # Reserve an unbiased control cohort, including unsuccessful attempts.
+                slots = getattr(self, "_specialists", None)
+                if slots is not None:
+                    # 出生分组也会在 reset 时重抽，先保存刚结束的回合。
+                    walk_course = getattr(self, "_walk_rsi", None)
+                    if walk_course is not None:
+                        episode_stats["static_walk_birth"] = walk_course.static_start[env_ids].clone()
+                    # 自动重置会重装专项时钟，必须保留终止帧的任务结果。
+                    episode_stats["finished_walk_horizon"] = (
+                        (slots.remaining[env_ids] <= 0) & (state.next_mode[env_ids] == LOCOMOTION)
+                    )
                 episode_stats["quiet"] = (
                     (state.walk_draw[env_ids] >= c["walk_probability"])
                     & (state.push_draw[env_ids] >= self._push_curriculum.cfg["push_probability"]
@@ -379,6 +389,21 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                 log["WalkRSI/distance"] = episode_stats["walk_distance"][rsi].mean()
                 steps = episode_stats["moving_steps"][rsi].sum().clamp_min(1)
                 log["WalkRSI/tracking_rate"] = episode_stats["tracked_steps"][rsi].sum() / steps
+                if "finished_walk_horizon" in episode_stats:
+                    # 专项只留 1 秒收步，不能套用自然行走末态连续站稳 3 秒的条件。
+                    moving = episode_stats["moving_steps"][rsi]
+                    success = (
+                        episode_stats["finished_walk_horizon"][rsi]
+                        & ~episode_stats["walk_fell"][rsi]
+                        & (moving * self.step_dt >= 1.0)
+                        & (episode_stats["tracked_steps"][rsi] * 2 >= moving)
+                    ).float()
+                    log["WalkRSI/success_rate"] = success
+                    if "static_walk_birth" in episode_stats:
+                        static = episode_stats["static_walk_birth"][rsi]
+                        for label, mask in (("static", static), ("dynamic", ~static)):
+                            if mask.any():
+                                log[f"WalkRSI/{label}_success_rate"] = success[mask]
         births = episode_stats["birth_types"]
         push = births == PUSH_RSI
         log["PushRSI/episode_fraction"] = push.float().mean()
@@ -420,6 +445,19 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                     post_success[zero].float().mean().item()
                 )
         succeeded = episode_stats["succeeded"]
+        # 只对完整参考首帧统计。使用重置前的出生库 ID，避免中段 RSI 或再次摔倒改变分组。
+        initial = episode_stats["birth_types"] == 0
+        motion_ids = episode_stats["motion_ids"]
+        for label, names in (("prone", ("139_16", "139_17", "_prone_")),
+                             ("supine", ("_supine_",))):
+            selected = torch.zeros_like(initial)
+            for i, path in enumerate(self._getup_reference_motion_paths):
+                if any(token in str(path).split("/")[-1] for token in names):
+                    selected |= motion_ids == i
+            mask = initial & selected
+            if mask.any():
+                log[f"GetUp/{label}_initial/success_rate"] = succeeded[mask].float()
+
         first_time = episode_stats["first_success_time"]
         max_hold = episode_stats["max_hold_seconds"]
         final_hold = episode_stats["hold_seconds"]

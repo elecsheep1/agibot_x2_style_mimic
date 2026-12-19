@@ -21,6 +21,8 @@ class MotionDataset:
         self.device = torch.device(device)
         self.step_dt = float(step_dt)
         self.paths = []         # 参考动作文件路径列表
+        # 保存采集倒地库时的原文件，按相同 motion_id 校验近邻状态来源。
+        self.bank_reference_paths = []
         self.clips = []         # 参考动作片段字典列表，包含 root_pose、root_velocity、joint_pos、joint_vel
         self.amp_states = []    # AMP 观测状态列表，供 AMP 判别器训练使用
 
@@ -111,6 +113,8 @@ class MotionDataset:
                 }
 
             self.paths.append(path)
+            bank_source = entry.get("bank_reference_file", entry["file"])
+            self.bank_reference_paths.append((manifest.parent / bank_source).resolve())
             self.clips.append(clip)
             self.amp_states.append(amp_motion.states)
             weights.append(weight)
