@@ -11,6 +11,14 @@ from .reference_pool import PhaseReference
 from .history import AMPHistory
 from .replay_buffer import AMPWindowReplayBuffer
 
+def _checkpoint_settings(settings):
+    """兼容此前将 Walk 权重单列的存档，保留其余配置的一致性校验。"""
+    if "walk_task_weight" in settings and len(settings["task_reward_weights"]) == 3:
+        settings = settings.copy()
+        settings["task_reward_weights"] = (*settings["task_reward_weights"], settings.pop("walk_task_weight"))
+    return settings
+
+
 def amp_route(modes, commands, stand_threshold):
     """仅按当前指令拆分 Locomotion，物理状态机仍为三态。"""
     walking = (modes == 1) & (commands.norm(dim=-1) >= stand_threshold)
@@ -128,17 +136,19 @@ class GoalAMPWindowPPO(SmoothPPO):
             self.amp_cfg["weight_curriculum"],
             fixed_weight=self.amp_cfg["style_reward_weight"],
         )
-        self.num_modes = len(c["task_reward_weights"])
+        self.split_locomotion = bool(c.get("amp_pool_file"))
+        # V140 的四项任务共用三态观测。风格系数仍按物理状态索引。
+        self.num_modes = 3 if self.split_locomotion else len(c["task_reward_weights"])
         if self.num_modes not in (3, 4):
             raise ValueError("Expected three or four goal modes")
         self.multi_head = c.get("multi_head", False)
-        for name in (
-            "task_reward_weights",
-            "style_reward_mode_scales",
+        for name, expected in (
+            ("task_reward_weights", 4 if self.split_locomotion else self.num_modes),
+            ("style_reward_mode_scales", self.num_modes),
         ):
-            values = self.amp_cfg[name]
-            if len(values) != self.num_modes:
-                raise ValueError(f"{name} 必须匹配 {self.num_modes} 个任务状态")
+            values = c[name]
+            if len(values) != expected:
+                raise ValueError(f"{name} 必须包含 {expected} 项")
             if not all(
                 math.isfinite(float(x)) and float(x) >= 0.0
                 for x in values
@@ -148,7 +158,6 @@ class GoalAMPWindowPPO(SmoothPPO):
         style_reward_from_score(
             torch.zeros(1, device=self.device), mapping=c["style_reward_mapping"]
         )
-        self.split_locomotion = bool(c.get("amp_pool_file"))
         self.sampling = c.get("mode_sampling")
         if self.sampling and not (0 <= self.sampling["uniform"] <= 1 and
                                   0 <= self.sampling["ema"] < 1 and self.sampling["reuse_cap"] >= 1):
@@ -200,7 +209,7 @@ class GoalAMPWindowPPO(SmoothPPO):
         self.action_route = mode
         if self.split_locomotion:
             self.action_command = obs["velocity_command"].clone()
-            self.stand_threshold = self._getup_env.cfg.rewards.locomotion_tracking.params["stand_threshold"]
+            self.stand_threshold = self._getup_env.cfg.goal_mode_cfg["command_gate_start"]
             self.action_route = amp_route(mode, self.action_command, self.stand_threshold)
         self.mode_history[fresh] = -1
         self.mode_history[:, -1] = self.action_route
@@ -258,7 +267,12 @@ class GoalAMPWindowPPO(SmoothPPO):
         style_scales = rewards.new_tensor(c["style_reward_mode_scales"])[action_mode]
         # Task is already time-integrated by RewardManager; style is not.
         # Independent weights: raising style never reduces task or regularizers.
-        task_part = task_weights * task
+        if self.split_locomotion:
+            # 启停时两项可以同时非零。先拆分再加权，避免重复计入或误乘正则项。
+            walk_task = extras["walk_task_reward"].to(rewards.device)
+            task_part = task_weights * (task - walk_task) + c["task_reward_weights"][3] * walk_task
+        else:
+            task_part = task_weights * task
         style_part = (
             float(self.style_weight_curriculum.weight)
             * style_scales * raw.to(rewards.device) * float(c["step_dt"])
@@ -314,7 +328,7 @@ class GoalAMPWindowPPO(SmoothPPO):
         st = self.storage
         modes = st.observations["goal"][..., :3].argmax(dim=-1)
         commands = st.observations["velocity_command"]
-        threshold = self._getup_env.cfg.rewards.locomotion_tracking.params["stand_threshold"]
+        threshold = self._getup_env.cfg.goal_mode_cfg["command_gate_start"]
         st.advantages = route_advantages(st.returns - st.values, modes, commands, minimum, threshold)
 
     def update(self):
@@ -410,7 +424,7 @@ class GoalAMPWindowPPO(SmoothPPO):
                         *values, landings, seconds, bonus = values
                         prefix = key.removesuffix("_sample")
                         result[f"{prefix}/touchdowns_per_s"] = landings / (count * c["step_dt"])
-                        result[f"{prefix}/air_reward_per_step"] = bonus * c["task_reward_weights"][1] / count
+                        result[f"{prefix}/air_reward_per_step"] = bonus * c["task_reward_weights"][3 if self.split_locomotion else 1] / count
                         if landings:
                             result[f"{prefix}/air_time_s"] = seconds / landings
                     result.update({name: value/count for name, value in zip(fields, values, strict=True)})
@@ -435,6 +449,8 @@ class GoalAMPWindowPPO(SmoothPPO):
 
     def save(self):
         saved=super().save()
+        if hasattr(self.actor, "architecture"):
+            saved["actor_architecture"] = deepcopy(self.actor.architecture)
         saved['goal_amp_v1']=dict(settings=deepcopy(self.amp_cfg),reference_sha256=self.reference.sha256,
             goal_settings=deepcopy(self._getup_env.cfg.goal_mode_cfg),
             tracking_settings=deepcopy(self._getup_env.cfg.goal_tracking_cfg),
@@ -453,11 +469,13 @@ class GoalAMPWindowPPO(SmoothPPO):
         return saved
 
     def load(self,loaded_dict,load_cfg=None,strict=True):
+        if loaded_dict.get("actor_architecture") != getattr(self.actor, "architecture", None):
+            raise ValueError("Actor 架构或门控配置不匹配，无法续训")
         state=loaded_dict.get('goal_amp_v1')
         if state is None:raise ValueError('Old AMP checkpoints cannot be resumed as goal AMP; start a fresh run')
         if state.get("observation_normalization_version") != "physical_only_goal_raw_v1":
             raise ValueError("Checkpoint used legacy goal normalization; start a fresh run with GoalMLPModel")
-        if (state['settings']!=self.amp_cfg or state['reference_sha256']!=self.reference.sha256
+        if (_checkpoint_settings(state['settings'])!=self.amp_cfg or state['reference_sha256']!=self.reference.sha256
             or state['goal_settings']!=self._getup_env.cfg.goal_mode_cfg
             or state['tracking_settings']!=self._getup_env.cfg.goal_tracking_cfg):raise ValueError('Goal AMP settings/reference mismatch')
         if state.get("reward_fusion_version") != "independent_weights_v1":

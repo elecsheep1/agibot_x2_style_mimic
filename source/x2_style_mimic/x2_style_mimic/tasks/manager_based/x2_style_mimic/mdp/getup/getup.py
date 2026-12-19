@@ -508,7 +508,7 @@ def balance_impact_penalty(env, threshold: float, coefficients: tuple[float, ...
         env._impact_sensors = tuple(
             SceneEntityCfg(name + "_ground_contact")
             for name in ("head_yaw", "head_pitch", "torso", "pelvis",
-                         "left_knee", "right_knee", "left_hand", "right_hand")
+                        "left_knee", "right_knee", "left_hand", "right_hand")
         )
 
     forces = torch.stack([

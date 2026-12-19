@@ -1,13 +1,29 @@
 """新版多动作、五帧 AMP 训练配置。"""
 
 from isaaclab.utils.configclass import configclass
-from isaaclab_rl.rsl_rl import RslRlPpoAlgorithmCfg
+from isaaclab_rl.rsl_rl import RslRlMLPModelCfg, RslRlPpoAlgorithmCfg
 from isaaclab_rl.rsl_rl.symmetry_cfg import RslRlSymmetryCfg
 
+from x2_style_mimic.utils.command_gate import COMMAND_GATE_START, COMMAND_GATE_END
 from .rsl_rl_ppo_cfg import PPORunnerCfg
 from .symmetry import mirror_actor
 from ..x2_v140_getup_env_cfg import AMP_MOTION_MANIFEST
 from ..joint_names import POLICY_JOINT_NAMES
+
+
+@configclass
+class X2MoEActorCfg(RslRlMLPModelCfg):
+    """前两层共享，第三层为各专家独立隐藏层。"""
+
+    class_name = "x2_style_mimic.algorithms.moe.moe_actor:HierarchicalMoEActor"
+    hidden_dims = [512, 256, 128]
+    activation = "elu"
+    obs_normalization = True
+    distribution_cfg = RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0)
+    gate_width: int = 64
+    command_gate_start: float = COMMAND_GATE_START
+    command_gate_end: float = COMMAND_GATE_END
+
 
 @configclass
 class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
@@ -21,6 +37,9 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         # 在 PPO 反向传播前，按环境抽取完整时间序列，约束确定性动作均值。
         "actor_smooth_coef": 0.01,
         "actor_smooth_envs": 128,
+        # 监督当前动作所属的物理模式，不参与奖励和 GAE。
+        "gate_loss_coef": 0.10,
+        "gate_aux_detach_encoder": True,
         "manifest_file": str(AMP_MOTION_MANIFEST),
         # AMP 单独细分 Locomotion，状态机与任务权重仍为三项。
         "amp_pool_file": str(AMP_MOTION_MANIFEST.with_name("amp_pools.json")),
@@ -35,8 +54,13 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
 
         "step_dt": 0.02,
         "num_steps": 5,
-        # 顺序：Recovery、Locomotion、BalanceRecovery。
-        "task_reward_weights": (10.0, 13.0, 0.0),
+        # 四项任务独立加权，Standing 和 Walk 同属 Locomotion。
+        "task_reward_weights": (
+            10.0,  # Recovery
+            13.0,  # Standing
+            0.0,   # BalanceRecovery
+            13.0,  # Walk
+        ),
 
         # 在风格课程权重基础上，分别调整三阶段强度。
         "style_reward_mode_scales": (1.2, 1.25, 1.2),
@@ -89,12 +113,10 @@ class X2V140MultiMotionAMPRunnerCfg(PPORunnerCfg):
         "actor": ["policy", "velocity_command"],
         "critic": ["policy", "velocity_command", "privileged", "goal", "specialist_context"],
     }
+    actor = X2MoEActorCfg()
     resume = False
 
     def __post_init__(self):
-        # 速度指令保留原始尺度。
-        self.actor.class_name = "x2_style_mimic.algorithms.amp.goal_model:GoalMLPModel"
-
         # Critic 保留 goal，只归一化身体和 privileged 观测。
         self.critic.class_name = (
             "x2_style_mimic.algorithms.amp.goal_model:GoalMLPModel"

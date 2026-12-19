@@ -18,9 +18,8 @@ class PhaseReference:
         self.cfg = cfg
         self.num_modes = len(cfg.get("task_reward_weights", (1, 1, 1)))
         if split:
-            if not cfg.get("multi_head") or self.num_modes != 3:
-                raise ValueError("独立站走参考池仅用于三状态多头 AMP")
-            self.num_modes = 4
+            if not cfg.get("multi_head") or self.num_modes != 4:
+                raise ValueError("独立站走参考池需要多头 AMP 和四项任务权重")
         self.device = device
         self.steps = int(cfg["num_steps"])
         if self.steps < 2:

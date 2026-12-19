@@ -3,6 +3,7 @@ import math
 
 import torch
 from isaaclab.managers import SceneEntityCfg
+from x2_style_mimic.utils.command_gate import walk_weight
 
 from ..getup.getup import current_ground_contact_force, goal_pose_score
 from ..getup.getup_births import WALK_RSI
@@ -120,69 +121,140 @@ def swing_touchdown(steps, feet, moving, dt, minimum, cap):
     return duration, score
 
 
-def locomotion_tracking_reward(
+def _walk_fraction(env, command):
+    """只由动作下发时的指令决定，静止不动无法改变任务。"""
+    cfg = env.cfg.goal_mode_cfg
+    return walk_weight(command, cfg["command_gate_start"], cfg["command_gate_end"]).squeeze(-1)
+
+
+def _foot_contacts(env, threshold):
+    return torch.stack([current_ground_contact_force(env, cfg) for cfg in _FEET], dim=1) > threshold
+
+
+def standing_tracking_reward(
     env,
-    linear_sigma_min: float = 0.25,
-    linear_sigma_max: float = 0.50,
-    contact_weight: float = 0.10,
-    contact_window_s: float = 0.20,
-    stand_threshold: float = 0.10,
-    angular_std: float = 0.50,
-    linear_weight: float = 0.65,
-    angular_weight: float = 0.15,
     pose_weight: float = 0.30,
+    linear_xy_weight: float = 0.30,
+    linear_xy_sigma: float = 0.25,
+    linear_z_weight: float = 0.15,
+    linear_z_sigma: float = 0.30,
+    angular_xy_weight: float = 0.15,
+    angular_xy_sigma: float = 0.65,
+    angular_z_weight: float = 0.05,
+    angular_z_sigma: float = 0.50,
+    support_weight: float = 0.05,
     contact_threshold: float = 5.0,
-    moving_contact_weight: float = 0.45,
+):
+    """静站在世界系抑制上下弹动和摇摆，抬脚调整只失去支撑分。"""
+    state = goal_state(env)
+    active = state.reward_mode == LOCOMOTION
+    command = state.reward_command
+    vel = env.scene["robot"].data.root_link_vel_w.torch
+    pose = goal_pose_score(env, pose_cfg=env.cfg.goal_tracking_cfg["standing"])
+    both = _foot_contacts(env, contact_threshold).all(dim=1)
+
+    score = (
+        pose_weight * pose
+        + linear_xy_weight * torch.exp(-vel[:, :2].square().sum(-1) / linear_xy_sigma**2)
+        + linear_z_weight * torch.exp(-vel[:, 2].square() / linear_z_sigma**2)
+        + angular_xy_weight * torch.exp(-vel[:, 3:5].square().sum(-1) / angular_xy_sigma**2)
+        + angular_z_weight * torch.exp(-vel[:, 5].square() / angular_z_sigma**2)
+        + support_weight * both.float()
+    )
+    reward = active * (1.0 - _walk_fraction(env, command)) * score
+    state.standing_reward.copy_(reward)
+    static = active & (command.norm(dim=1) < env.cfg.goal_mode_cfg["command_gate_start"])
+    env._stand_sample = torch.stack((static.float(), vel[:, :2].norm(dim=1)), dim=1).detach()
+    return reward
+
+
+def _progress_gate(state, moving, velocity, yaw_rate, command, dt, window_s, start, full):
+    """在同一段行走内累计有符号进展，前后摆动相互抵消。仅调制步态项。"""
+    if not 0 <= start < full or window_s <= 0:
+        raise ValueError("行走进展窗口和门控阈值无效")
+    window = math.ceil(window_s / dt - 1e-8)
+    history = state.walk_progress_history
+    if history is None:
+        with torch.inference_mode(False):
+            history = command.new_zeros((window, len(command), 2))
+        state.walk_progress_history = history
+
+    # 平移时统计沿指令方向的速度。纯转向时改用同向角速度。
+    target = command[:, :2]
+    speed = target.norm(dim=1)
+    projected = (velocity * target).sum(dim=1) / speed.clamp_min(1e-6)
+    turn = speed < 1e-6
+    actual = torch.where(turn, yaw_rate * command[:, 2].sign(), projected)
+    requested = torch.where(turn, command[:, 2].abs(), speed)
+
+    # 每个环境独立清除历史，启动不足一个窗口时按已采集的指令总量归一化。
+    i = state.walk_progress_index
+    history[i, :, 0].copy_(actual)
+    history[i, :, 1].copy_(requested)
+    history.masked_fill_(~moving[None, :, None], 0.0)
+    state.walk_progress_index = (i + 1) % window
+    net, demand = history.sum(dim=0).unbind(dim=1)
+    ratio = net / demand.clamp_min(1e-6)
+    return smoothstep((ratio - start) / (full - start))
+
+
+def walk_tracking_reward(
+    env,
+    linear_weight: float = 0.95,
+    speed_floor: float = 0.40,
+    angular_weight: float = 0.15,
+    angular_std: float = 0.50,
+    pose_weight: float = 0.15,
+    moving_contact_weight: float = 0.20,
+    contact_window_s: float = 0.20,
+    contact_threshold: float = 5.0,
+    progress_window_s: float = 0.40,
+    progress_start: float = 0.05,
+    progress_full: float = 0.60,
     air_time_min_s: float = 0.10,
     air_time_cap_s: float = 0.46,
     air_time_bonus: float = 0.03,
 ):
-    """以零速度指令表示站立。速度、姿态和支撑评分共用同一个任务权重。"""
+    """速度跟踪始终提供起步反馈，单支撑与落脚收益随有效进展增大。"""
     state = goal_state(env)
-    active = state.reward_mode == LOCOMOTION
     data = env.scene["robot"].data
     command = state.reward_command
+    active = state.reward_mode == LOCOMOTION
+    moving = active & (command.norm(dim=1) >= env.cfg.goal_mode_cfg["command_gate_start"])
+    alpha = active * _walk_fraction(env, command)
 
-    # ==================== 机身坐标系速度跟踪 ====================
-    target_speed = command[:, :2].norm(dim=1)
-    sigma = linear_sigma_min + (linear_sigma_max - linear_sigma_min) * smoothstep(target_speed / 0.6)
     velocity = data.root_lin_vel_b.torch[:, :2]
+    yaw_rate = data.root_ang_vel_b.torch[:, 2]
     error = (velocity - command[:, :2]).norm(dim=1)
-    yaw_error = (data.root_ang_vel_b.torch[:, 2] - command[:, 2]).abs()
-    linear = torch.exp(-(error / sigma).square())
+    scale = command[:, :2].norm(dim=1).clamp_min(speed_floor)
+    linear = (1.0 - (error / scale).square()).clamp(-1.0, 1.0)
+    yaw_error = (yaw_rate - command[:, 2]).abs()
     angular = torch.exp(-(yaw_error / angular_std).square())
-    moving = active & (command.norm(dim=1) >= stand_threshold)
-    tracking = env.cfg.goal_tracking_cfg
-    pose = torch.where(
-        moving,
-        goal_pose_score(env, pose_cfg=tracking["locomotion"]),
-        goal_pose_score(env, pose_cfg=tracking["standing"]),
+    pose = goal_pose_score(env, pose_cfg=env.cfg.goal_tracking_cfg["locomotion"])
+    progress = _progress_gate(
+        state, moving, velocity, yaw_rate, command, env.step_dt,
+        progress_window_s, progress_start, progress_full,
     )
 
-    # ==================== CReF 单支撑历史 ====================
-    forces = [current_ground_contact_force(env, cfg) for cfg in _FEET]
-    feet = torch.stack(forces, dim=1) > contact_threshold
+    # 保留 0.2 秒单支撑历史，离开行走后清零。
+    feet = _foot_contacts(env, contact_threshold)
     single = feet[:, 0] ^ feet[:, 1]
     window = max(1, math.ceil(contact_window_s / env.step_dt - 1e-8))
     left = state.single_contact_left
     left.copy_(torch.where(moving, torch.where(single, window, (left - 1).clamp_min(0)), 0))
-    contact = ~moving | (left > 0)
+    contact = left > 0
 
-    # ==================== 落脚事件 ====================
-    # 与速度跟踪使用同一步的模式和指令。仅对事件项抵消 RewardManager 的 dt。
+    # 离散落脚事件只抵消一次 RewardManager 的 dt，并记录实际发放的分值。
     duration, score = swing_touchdown(
         state.swing_steps, feet, moving, env.step_dt, air_time_min_s, air_time_cap_s
     )
-    touchdown = air_time_bonus * score.sum(dim=1)
-
-    reward = active * (
+    touchdown = alpha * progress * air_time_bonus * score.sum(dim=1)
+    reward = alpha * (
         linear_weight * linear
         + angular_weight * angular
         + pose_weight * pose
-        # 零指令保留常量项，理想站立总分仍为 1.20。
-        + torch.where(moving, moving_contact_weight * contact.float(), contact_weight)
-        + touchdown / env.step_dt
-    )
+        + moving_contact_weight * progress * contact.float()
+    ) + touchdown / env.step_dt
     state.locomotion_reward.copy_(reward)
 
     # ==================== 终止前采样，按有效控制步加权 ====================
@@ -195,7 +267,6 @@ def locomotion_tracking_reward(
         single.float(), contact.float(), feet.all(dim=1).float(),
         (duration > 0).sum(dim=1).float(), duration.sum(dim=1), touchdown,
     ), dim=1).detach()
-    env._stand_sample = torch.stack(((active & ~moving).float(), velocity.norm(dim=1)), dim=1)
     return reward
 
 
@@ -208,8 +279,7 @@ def standing_joint_deviation(env, asset_cfg: SceneEntityCfg):
     if not hasattr(env, "_standing_target_q"):
         frame = standing_first_frame(env.cfg.walk_rsi_cfg["manifest"], robot.joint_names, env.device)
         env._standing_target_q = frame[7:][asset_cfg.joint_ids]
-    threshold = env.cfg.rewards.locomotion_tracking.params["stand_threshold"]
-    standing = (state.reward_mode == LOCOMOTION) & (state.reward_command.norm(dim=1) < threshold)
+    standing = (state.reward_mode == LOCOMOTION) * (1.0 - _walk_fraction(env, state.reward_command))
     error = robot.data.joint_pos.torch[:, asset_cfg.joint_ids] - env._standing_target_q
     return standing.float() * error.square().sum(dim=1)
 

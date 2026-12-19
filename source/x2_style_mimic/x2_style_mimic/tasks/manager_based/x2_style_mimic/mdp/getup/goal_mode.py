@@ -31,6 +31,9 @@ class GoalModeState:
             self.standing_reward = torch.zeros(n, device=device)
             self.balance_reward = torch.zeros(n, device=device)
             self.locomotion_reward = torch.zeros_like(self.balance_reward)
+            # 按控制周期和窗口秒数延迟分配，分环境清理。
+            self.walk_progress_history = None
+            self.walk_progress_index = 0
             self.single_contact_left = torch.zeros_like(self.mode)
             # 每只脚独立记录连续离地步数，-1 表示还未观察到行走支撑。
             self.swing_steps = torch.full((n, 2), -1, dtype=torch.long, device=device)
@@ -278,6 +281,8 @@ class GoalModeState:
     def reset(self, ids, height, standing):
         self.natural_push[ids] = False
         self.push_sent[ids] = False
+        if self.walk_progress_history is not None:
+            self.walk_progress_history[:, ids] = 0.
         self.single_contact_left[ids] = 0
         self.swing_steps[ids] = -1
         self.walk_end[ids] = 0

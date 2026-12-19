@@ -240,6 +240,8 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
             state.recovery_reward + state.standing_reward + state.balance_reward + state.locomotion_reward
         )
         if "walk_probability" in self.cfg.goal_mode_cfg:
+            # 行走分量已包含在 goal_task_reward 中，额外传递是为了独立加权。
+            extras["walk_task_reward"] = self.step_dt * state.locomotion_reward
             log["Goal/locomotion_fraction"] = (state.next_mode == 1).float().mean()
         else:
             log["Goal/standing_fraction"] = (state.next_mode == 1).float().mean()

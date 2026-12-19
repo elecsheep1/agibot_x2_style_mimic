@@ -87,7 +87,7 @@ def main():
             # 仅导出 Actor，旧策略无需加载已变化的 Critic 和判别器。
             checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
             actor_state = checkpoint["actor_state_dict"]
-            width = select_actor(agent, actor_state)
+            width = select_actor(agent, actor_state, checkpoint.get("actor_architecture"))
             runner = OnPolicyRunner(wrapped, agent.to_dict(), log_dir=None, device=agent.device)
             runner.alg.actor.load_state_dict(actor_state, strict=True)
             policy = runner.get_inference_policy(device=env.device)

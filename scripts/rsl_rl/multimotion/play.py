@@ -168,8 +168,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             from common.replay_cfg import (
                 restore_training_gains, select_actor,
             )
-            actor_state = torch.load(resume_path, map_location="cpu", weights_only=False)["actor_state_dict"]
-            select_actor(agent_cfg, actor_state)
+            checkpoint = torch.load(resume_path, map_location="cpu", weights_only=False)
+            actor_state = checkpoint["actor_state_dict"]
+            select_actor(agent_cfg, actor_state, checkpoint.get("actor_architecture"))
+            del checkpoint
             env_file = os.path.join(log_dir, "params", "env.yaml")
             if os.path.isfile(env_file):
                 with open(env_file) as stream:

@@ -13,6 +13,9 @@ CONSOLE_KEYS = {
     "GetUp/success_rate", "GetUp/stable_at_end_rate", "Assist/stage",
     "Push/active", "Push/level", "Push/recovery_rate",
     "Mean amp/regularization loss",
+    *(f"Mean moe/{key} loss" for key in (
+        "gate_loss", "recovery_gate", "standing_gate", "walk_gate", "balance_gate",
+    )),
     "Locomotion/success_rate",
     "Push/stand_recovery_rate", "Push/walk_recovery_rate",
     "Assist/zero_force_success_rate",
@@ -159,6 +162,9 @@ def install_goal_tensorboard_summary(runner):
                 write(key, value)
             for key, value in action_values.items():
                 write("Action/" + key, value)
+            for key, value in losses.items():
+                if key.startswith("moe/"):
+                    write("MoE/" + key[4:], value)
             for key, tag in LOSS_TAGS.items():
                 if key in losses:
                     write(tag, losses[key])

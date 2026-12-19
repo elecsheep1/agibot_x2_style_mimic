@@ -9,6 +9,8 @@ import torch
 import torch.nn as nn
 from rsl_rl.algorithms import PPO
 
+from ..moe.metrics import MoEMetrics, routing_metrics
+
 
 def mean_acceleration_loss(actor, storage, count):
     """沿同一环境的时间轴计算均值二阶差分。仅适用于当前前馈高斯策略。"""
@@ -37,9 +39,13 @@ class SmoothPPO(PPO):
     def update(self) -> dict[str, float]:
         """Run optimization epochs over stored batches and return mean losses."""
         coeff = float(self.amp_cfg.get("actor_smooth_coef", 0.0))
-        if coeff == 0.0:
+        moe = hasattr(self.actor, "gate_loss")
+        gate_coef = float(self.amp_cfg.get("gate_loss_coef", 0.0)) if moe else 0.0
+        if not 0.0 <= gate_coef < float("inf"):
+            raise ValueError("gate_loss_coef 无效")
+        if not moe and coeff == 0.0:
             return super().update()
-        if not 0.0 < coeff < float("inf"):
+        if not 0.0 <= coeff < float("inf"):
             raise ValueError("actor_smooth_coef 无效")
         count = int(self.amp_cfg.get("actor_smooth_envs", 128))
         smooth_sum = torch.zeros((), device=self.device)
@@ -51,6 +57,11 @@ class SmoothPPO(PPO):
         mean_rnd_loss = 0 if self.rnd else None
         # Symmetry loss
         mean_symmetry_loss = 0 if self.symmetry else None
+
+        if moe:
+            metrics = MoEMetrics(self.actor)
+            routing = routing_metrics(self.actor, self.storage, self.stand_threshold, self.symmetry)
+            detach_encoder = self.amp_cfg["gate_aux_detach_encoder"]
 
         # Get mini batch generator
         if self.actor.is_recurrent or self.critic.is_recurrent:
@@ -66,6 +77,10 @@ class SmoothPPO(PPO):
             if self.normalize_advantage_per_mini_batch:
                 with torch.no_grad():
                     batch.advantages = (batch.advantages - batch.advantages.mean()) / (batch.advantages.std() + 1e-8)  # type: ignore
+
+            # 镜像观测只保留 Actor 输入，必须先使用原始批次的三态标签。
+            if moe:
+                gate_loss = self.actor.gate_loss(batch.observations, detach_encoder)
 
             # Perform symmetric augmentation
             if self.symmetry and self.symmetry["use_data_augmentation"]:
@@ -146,6 +161,9 @@ class SmoothPPO(PPO):
 
             loss = surrogate_loss + self.value_loss_coef * value_loss - self.entropy_coef * entropy.mean()
 
+            if moe:
+                loss = loss + gate_coef * gate_loss
+
             # Symmetry loss
             if self.symmetry:
                 # Obtain the symmetric actions
@@ -212,6 +230,8 @@ class SmoothPPO(PPO):
             # Apply the gradients for PPO
             nn.utils.clip_grad_norm_(self.actor.parameters(), self.max_grad_norm)
             nn.utils.clip_grad_norm_(self.critic.parameters(), self.max_grad_norm)
+            if moe:
+                metrics.record(gate_loss)
             self.optimizer.step()
             # Apply the gradients for RND
             if self.rnd_optimizer:
@@ -255,4 +275,7 @@ class SmoothPPO(PPO):
         loss_dict["actor_smooth_raw"] = (smooth_sum / num_updates).item()
         loss_dict["actor_smooth_weighted"] = coeff * loss_dict["actor_smooth_raw"]
         loss_dict["actor_smooth_valid"] = (valid_sum / num_updates).item()
+        if moe:
+            routing.update(metrics.finish(num_updates, gate_coef))
+            loss_dict.update({"moe/" + key: value for key, value in routing.items()})
         return loss_dict

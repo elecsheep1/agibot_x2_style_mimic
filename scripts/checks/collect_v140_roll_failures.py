@@ -184,7 +184,10 @@ def main():
     from isaaclab_tasks.utils import add_launcher_args, launch_simulation, resolve_task_config, setup_preset_cli
     from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
     import x2_style_mimic.tasks
-    from x2_style_mimic.algorithms.amp.goal_model import GoalMLPModel
+    from importlib.metadata import version
+    from isaaclab_rl.rsl_rl import handle_deprecated_rsl_rl_cfg
+    from rsl_rl.utils import resolve_callable
+    from common.replay_cfg import select_actor
 
     parser = argparse.ArgumentParser(description=__doc__)
     add_launcher_args(parser)
@@ -228,11 +231,11 @@ def main():
             dataset.weights.zero_()
             dataset.weights[ids] = .5
             obs, _ = env.reset()
+            agent = handle_deprecated_rsl_rl_cfg(agent, version("rsl-rl-lib"))
+            select_actor(agent, model["actor_state_dict"], model.get("actor_architecture"))
             opt = agent.to_dict()["actor"]
-            actor = GoalMLPModel(
-                obs, agent.obs_groups, "actor", env.num_actions, hidden_dims=opt["hidden_dims"],
-                activation=opt["activation"], obs_normalization=True, distribution_cfg=opt["distribution_cfg"],
-            )
+            actor_class = resolve_callable(opt.pop("class_name"))
+            actor = actor_class(obs, agent.obs_groups, "actor", env.num_actions, **opt)
             actor.load_state_dict(model["actor_state_dict"], strict=True)
             actor.to(u.device).eval()
             print("Roll RSI start", args.checkpoint, ids, flush=True)

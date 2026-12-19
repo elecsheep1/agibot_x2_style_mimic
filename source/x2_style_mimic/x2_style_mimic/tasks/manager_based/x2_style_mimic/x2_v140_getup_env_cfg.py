@@ -6,6 +6,7 @@ from isaaclab.envs import ManagerBasedRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.assets import AssetBaseCfg, ArticulationCfg
 from x2_style_mimic.assets.x2_ultra_v140_cfg import X2_ULTRA_V140_CFG as X2_ULTRA_CFG
+from x2_style_mimic.utils.command_gate import COMMAND_GATE_START, COMMAND_GATE_END
 from .mdp.joint_dynamics import randomize_joint_dynamics
 from .mdp.locomotion import locomotion as loco_mdp
 from .mdp.getup import goal_mode as goal_mdp, specialist
@@ -417,32 +418,40 @@ class GetUpRewardsCfg:
 
     # Balance 只使用 AMP、冲击惩罚和全局正则化，不计算直立姿态任务分。
 
-    locomotion_tracking = RewTerm(
-        func=loco_mdp.locomotion_tracking_reward,
+    # 两个任务按执行动作时的指令平滑交接。外层权重在 AMP 配置中分别设置。
+    standing_tracking = RewTerm(
+        func=loco_mdp.standing_tracking_reward,
         weight=1.0,
         params={
-            "linear_sigma_min": 0.25,
-            "linear_sigma_max": 0.50,
-            "contact_weight": 0.10,
-            "moving_contact_weight": 0.45,
-            # 按脚首次落地结算。事件分数在任务权重 13 下最高为 0.39。
-            "air_time_min_s": 0.10,
-            "air_time_cap_s": 0.46,
-            "air_time_bonus": 0.03,
-            "contact_window_s": 0.20,
-            "stand_threshold": 0.10,
-            "angular_std": 0.5,
-            "linear_weight": 0.65,
-            "angular_weight": 0.15,
             "pose_weight": 0.30,
-            "contact_threshold": 5.0,
+            "linear_xy_weight": 0.30, "linear_xy_sigma": 0.25,
+            "linear_z_weight": 0.15, "linear_z_sigma": 0.30,
+            "angular_xy_weight": 0.15, "angular_xy_sigma": 0.65,
+            "angular_z_weight": 0.05, "angular_z_sigma": 0.50,
+            "support_weight": 0.05, "contact_threshold": 5.0,
+        },
+    )
+
+    walk_tracking = RewTerm(
+        func=loco_mdp.walk_tracking_reward,
+        weight=1.0,
+        params={
+            "linear_weight": 0.95, "speed_floor": 0.40,
+            "angular_weight": 0.15, "angular_std": 0.50,
+            "pose_weight": 0.15,
+            "moving_contact_weight": 0.20,
+            "contact_window_s": 0.20, "contact_threshold": 5.0,
+            "progress_window_s": 0.40,
+            "progress_start": 0.05, "progress_full": 0.60,
+            "air_time_min_s": 0.10, "air_time_cap_s": 0.46,
+            "air_time_bonus": 0.03,
         },
     )
 
     # 静站只跟踪受控关节。作为独立正则项，不乘 Locomotion 的任务权重。
     standing_joint_deviation = RewTerm(
         func=loco_mdp.standing_joint_deviation,
-        weight=-0.5,
+        weight=0.0,
         params={
             "asset_cfg": SceneEntityCfg(
                 "robot", joint_names=POLICY_JOINT_NAMES, preserve_order=True,
@@ -716,6 +725,8 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "walk_decel_s": 0.6,
         "walk_final_standing_s": 5.0,
         "walk_tracking_tolerance": 0.35,
+        "command_gate_start": COMMAND_GATE_START,
+        "command_gate_end": COMMAND_GATE_END,
         "enter_height": STANDING_HEIGHT,          # 根部高度下限
         "enter_tilt_deg": 25.0,        # 倾角上限
         "enter_speed": 0.50,           # 线速度上限
