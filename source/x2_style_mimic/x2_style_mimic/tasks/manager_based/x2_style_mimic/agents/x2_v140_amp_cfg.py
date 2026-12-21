@@ -12,6 +12,19 @@ from ..joint_names import POLICY_JOINT_NAMES
 
 
 @configclass
+class X2ExpertGaussianCfg(RslRlMLPModelCfg.DistributionCfg):
+    """三个专家的初始标准差，训练后由各专家逐关节学习。"""
+
+    class_name = "x2_style_mimic.algorithms.moe.moe_actor:ExpertGaussianDistribution"
+    init_std: tuple[float, float, float] = (
+        1.0,  # Recovery / Balance
+        0.6,  # Standing
+        1.0,  # Walk
+    )
+    std_type: str = "log"
+
+
+@configclass
 class X2MoEActorCfg(RslRlMLPModelCfg):
     """前两层共享，第三层为各专家独立隐藏层。"""
 
@@ -19,7 +32,7 @@ class X2MoEActorCfg(RslRlMLPModelCfg):
     hidden_dims = [512, 256, 128]
     activation = "elu"
     obs_normalization = True
-    distribution_cfg = RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0)
+    distribution_cfg = X2ExpertGaussianCfg()
     gate_width: int = 64
     command_gate_start: float = COMMAND_GATE_START
     command_gate_end: float = COMMAND_GATE_END
@@ -33,10 +46,13 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
     )
 
     amp_cfg: dict = {
+        # 与环境一致，使用原始 175 维刚体特征，不附加关节位置和速度。
         "route_advantage_min_samples": 128,
-        # 在 PPO 反向传播前，按环境抽取完整时间序列，约束确定性动作均值。
-        "actor_smooth_coef": 0.01,
-        "actor_smooth_envs": 128,
+        # 每次 PPO 小批次更新，另抽连续观测对，约束融合后动作均值对身体观测扰动的敏感度。
+        "actor_smooth_coef": 0.01,          # 平滑损失在 PPO 优化中的权重。
+        "actor_smooth_envs": 128,           # 每次 PPO 小批次更新时，用多少个环境的连续轨迹计算平滑损失。
+        "actor_smooth_kind": "local_mean",  # 局部观测扰动平滑
+        "actor_smooth_radius": 0.5,         # 每维扰动半径为相邻观测变化绝对值的一半
         # 监督当前动作所属的物理模式，不参与奖励和 GAE。
         "gate_loss_coef": 0.10,
         "gate_aux_detach_encoder": True,
@@ -57,14 +73,14 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         # 四项任务独立加权，Standing 和 Walk 同属 Locomotion。
         "task_reward_weights": (
             8.0,  # Recovery
-            13.0,  # Standing
+            12.0,  # Standing
             0.0,   # BalanceRecovery
             13.0,  # Walk
         ),
 
         # 在风格课程权重基础上，分别调整三阶段强度。
         "style_reward_mode_scales": (1.2, 1.25, 1.2),
-        "style_reward_mapping": "softplus",
+        "style_reward_mapping": "lsgan",
         # 动态课程关闭时使用；启用后实际权重由课程维护。
         "style_reward_weight": 40.0,
 
@@ -144,7 +160,7 @@ class X2V140MultiMotionAMPRunnerCfg(PPORunnerCfg):
                 use_data_augmentation=False,
                 use_mirror_loss=True,
                 data_augmentation_func=mirror_actor,
-                mirror_loss_coeff=0.05,
+                mirror_loss_coeff=0.10,
             ),
         )
     )

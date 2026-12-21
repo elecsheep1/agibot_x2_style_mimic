@@ -21,6 +21,7 @@ QUALITY_COLUMNS = ('ground_force_n', 'self_force_n', 'ground_min_separation_m',
 PUSH_RSI = 5
 WALK_RSI = 6
 ROLL_FAILURE_RSI = 7
+STANDING_RSI = 8
 GETUP_BIRTH_NAMES = {
     0: "reference_initial",
     1: "perturbed_initial",
@@ -35,16 +36,19 @@ def resolve_birth_probabilities(config, *, walk_probability=0.0, training=True):
     """把出生配置转换为按出生编号排列的概率，供一次互斥抽样使用。"""
     if isinstance(config, Mapping):
         expected = set(GETUP_BIRTH_NAMES.values())
-        if set(config) == expected | {"walk_rsi", "push_rsi"}:
+        branches = expected | {"walk_rsi", "push_rsi"}
+        if set(config) in (branches, branches | {"standing_rsi"}):
             # 全部份额均为绝对概率，不能再按行走概率二次缩放。
             labels = {**GETUP_BIRTH_NAMES, PUSH_RSI: "push_rsi", WALK_RSI: "walk_rsi"}
-            values = [float(config[labels[i]]) for i in range(8)]
+            if "standing_rsi" in config:
+                labels[STANDING_RSI] = "standing_rsi"
+            values = [float(config[labels[i]]) for i in range(len(labels))]
             if (any(not math.isfinite(x) or not 0 <= x <= 1 for x in values)
                     or not math.isclose(sum(values), 1., abs_tol=1e-6) or walk_probability):
                 raise ValueError("独立出生概率必须非负、总和为 1，且不能重复分配 Walk")
             if not training:
                 # 回放不分配训练专用出生，固定首帧验收沿用下方五元组。
-                for index in (PUSH_RSI, WALK_RSI, ROLL_FAILURE_RSI):
+                for index in range(PUSH_RSI, len(values)):
                     values[2] += values[index]
                     values[index] = 0.
             return values

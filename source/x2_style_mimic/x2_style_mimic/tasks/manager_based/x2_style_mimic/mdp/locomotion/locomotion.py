@@ -5,7 +5,7 @@ import torch
 from isaaclab.managers import SceneEntityCfg
 from x2_style_mimic.utils.command_gate import walk_weight
 
-from ..getup.getup import current_ground_contact_force, goal_pose_score
+from ..getup.getup import current_ground_contact_force, goal_pose_score, ground_contact_force
 from ..getup.getup_births import WALK_RSI
 from ..getup.goal_mode import LOCOMOTION, RECOVERY, goal_state
 
@@ -18,7 +18,10 @@ def smoothstep(x):
 def command_gain(state, cfg, dt):
     """加速从每次恢复开始计时，减速使用距绝对截止点的剩余步数。"""
     acceleration = smoothstep((state.walk_steps + 1) * dt / cfg["walk_accel_s"])
-    braking = smoothstep(state.walk_end * dt / cfg["walk_decel_s"])
+    normal_s = cfg["walk_decel_s"]
+    rsi_s = cfg.get("walk_rsi_decel_s", normal_s)
+    brake_s = torch.where(state.walk_rsi, rsi_s, normal_s)
+    braking = smoothstep(state.walk_end * dt / brake_s)
     return acceleration * braking * state.walk_active
 
 
@@ -74,7 +77,8 @@ def update_locomotion(env, state, height, min_up, supported, speed, spin):
     state.walk_interrupted |= state.walk_active & ~ready
     state.walk_fell |= (pending | dedicated_walk) & (state.mode == RECOVERY)
     # 首次分配遵守 walk_min_remaining_s，恢复时至少要容纳完整加减速。
-    enough = left >= ramps
+    rsi_ramps = steps(cfg["walk_accel_s"]) + steps(cfg.get("walk_rsi_decel_s", cfg["walk_decel_s"]))
+    enough = left >= torch.where(dedicated_walk, rsi_ramps, ramps)
     active = ready & pending & (state.walk_active | enough)
     state.walk_resumed |= state.walk_interrupted & active
     state.walk_steps.copy_(torch.where(active & state.walk_active, state.walk_steps + 1, 0))
@@ -133,34 +137,25 @@ def _foot_contacts(env, threshold):
 
 def standing_tracking_reward(
     env,
-    pose_weight: float = 0.30,
-    linear_xy_weight: float = 0.30,
-    linear_xy_sigma: float = 0.25,
-    linear_z_weight: float = 0.15,
-    linear_z_sigma: float = 0.30,
-    angular_xy_weight: float = 0.15,
-    angular_xy_sigma: float = 0.65,
-    angular_z_weight: float = 0.05,
-    angular_z_sigma: float = 0.50,
-    support_weight: float = 0.05,
+    linear_sigma: float = 0.25,
+    angular_sigma: float = 0.60,
     contact_threshold: float = 5.0,
 ):
-    """静站在世界系抑制上下弹动和摇摆，抬脚调整只失去支撑分。"""
+    """按部署版的姿态、根速度和双脚支撑乘积评分，随行走指令淡出。"""
     state = goal_state(env)
     active = state.reward_mode == LOCOMOTION
     command = state.reward_command
     vel = env.scene["robot"].data.root_link_vel_w.torch
     pose = goal_pose_score(env, pose_cfg=env.cfg.goal_tracking_cfg["standing"])
-    both = _foot_contacts(env, contact_threshold).all(dim=1)
-
-    score = (
-        pose_weight * pose
-        + linear_xy_weight * torch.exp(-vel[:, :2].square().sum(-1) / linear_xy_sigma**2)
-        + linear_z_weight * torch.exp(-vel[:, 2].square() / linear_z_sigma**2)
-        + angular_xy_weight * torch.exp(-vel[:, 3:5].square().sum(-1) / angular_xy_sigma**2)
-        + angular_z_weight * torch.exp(-vel[:, 5].square() / angular_z_sigma**2)
-        + support_weight * both.float()
+    stable = torch.exp(
+        -vel[:, :3].square().sum(dim=-1) / linear_sigma**2
+        - vel[:, 3:].square().sum(dim=-1) / angular_sigma**2
     )
+    # 与站稳计时一致，每只脚分别取最近三个控制采样点的峰值。
+    both = torch.stack(
+        [ground_contact_force(env, cfg) > contact_threshold for cfg in _FEET], dim=1
+    ).all(dim=1)
+    score = pose * (0.25 + 0.75 * stable) * (0.25 + 0.75 * both.float())
     reward = active * (1.0 - _walk_fraction(env, command)) * score
     state.standing_reward.copy_(reward)
     static = active & (command.norm(dim=1) < env.cfg.goal_mode_cfg["command_gate_start"])

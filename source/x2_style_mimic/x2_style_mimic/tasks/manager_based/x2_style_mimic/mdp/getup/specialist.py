@@ -3,7 +3,7 @@ import math
 
 import torch
 
-from .getup_births import PUSH_RSI, WALK_RSI
+from .getup_births import PUSH_RSI, STANDING_RSI, WALK_RSI
 
 
 class SpecialistSlots:
@@ -18,22 +18,34 @@ class SpecialistSlots:
         push = min(n - walk, round(n * probabilities[PUSH_RSI]))
         self.branch[order[:walk]] = WALK_RSI
         self.branch[order[walk:walk + push]] = PUSH_RSI
+        stand = 0
+        if len(probabilities) > STANDING_RSI:
+            stand = min(n - walk - push, round(n * probabilities[STANDING_RSI]))
+            self.branch[order[walk + push:walk + push + stand]] = STANDING_RSI
         self.active = self.branch != 0
-        self.only_specialists = walk + push == n
+        self.only_specialists = walk + push + stand == n
         self.weights = torch.tensor(probabilities, dtype=torch.float64, device=env.device)
         self.weights[[WALK_RSI, PUSH_RSI]] = 0
+        if len(probabilities) > STANDING_RSI:
+            self.weights[STANDING_RSI] = 0
         if not self.only_specialists and self.weights.sum() <= 0:
             raise ValueError("固定配额需要普通起身来源")
         self.walk_steps = math.ceil(cfg["walk_s"] / dt)
         self.reserve = math.ceil(cfg["walk_stand_s"] / dt)
         push_steps = math.ceil(cfg["push_s"] / dt)
         c = env.cfg.goal_mode_cfg
-        if not 0 <= cfg["walk_stand_s"] < cfg["walk_s"] - c["walk_accel_s"] - c["walk_decel_s"]:
+        brake = c.get("walk_rsi_decel_s", c["walk_decel_s"])
+        if not 0 <= cfg["walk_stand_s"] < cfg["walk_s"] - c["walk_accel_s"] - brake:
             raise ValueError("Walk RSI 时长不足以完成加减速")
         p = env.cfg.push_curriculum_cfg
         if cfg["push_s"] <= p["rsi_time_range"][1] + p["recovery_timeout"]:
             raise ValueError("Push RSI 时长不足以评估首次推扰")
         self.limit = torch.where(self.branch == WALK_RSI, self.walk_steps, push_steps)
+        if stand:
+            required = env.cfg.terminations.progress.params["hold_time"]
+            if not math.isfinite(cfg["standing_s"]) or cfg["standing_s"] < required:
+                raise ValueError("Standing RSI 时长必须覆盖完整的站稳判定")
+            self.limit[self.branch == STANDING_RSI] = math.ceil(cfg["standing_s"] / dt)
         self.remaining = self.limit.clone()
 
     def draw(self, ids):
@@ -45,7 +57,10 @@ class SpecialistSlots:
 
 
 def sample_births(env, ids, probabilities):
-    if getattr(env.cfg, "specialist_cfg", None) and (probabilities[WALK_RSI] or probabilities[PUSH_RSI]):
+    if getattr(env.cfg, "specialist_cfg", None) and (
+        probabilities[WALK_RSI] or probabilities[PUSH_RSI]
+        or (len(probabilities) > STANDING_RSI and probabilities[STANDING_RSI])
+    ):
         if not hasattr(env, "_specialists"):
             with torch.inference_mode(False):
                 env._specialists = SpecialistSlots(env, probabilities)
@@ -55,7 +70,7 @@ def sample_births(env, ids, probabilities):
 
 
 def critic_context(env):
-    """专项任务及剩余时间仅对价值网络可见，普通任务三个量均为零。"""
+    """普通任务三项为零，静站专项仅剩余时间为正，Walk/Push 另有各自标记。"""
     slots = getattr(env, "_specialists", None)
     if slots is None:
         return torch.zeros(env.num_envs, 3, device=env.device)

@@ -101,7 +101,11 @@ class WalkRSI:
         self.hold_steps = math.ceil(c["static_hold_s"] / env.step_dt - 1e-8)
         slots = env.cfg.specialist_cfg
         available = slots["walk_s"] - slots["walk_stand_s"]
-        ramps = env.cfg.goal_mode_cfg["walk_accel_s"] + env.cfg.goal_mode_cfg["walk_decel_s"]
+        goal = env.cfg.goal_mode_cfg
+        brake = goal.get("walk_rsi_decel_s", goal["walk_decel_s"])
+        if not 0 < brake < math.inf:
+            raise ValueError("Walk RSI 减速时间无效")
+        ramps = goal["walk_accel_s"] + brake
         if c["static_hold_s"] < 0 or self.hold_steps * env.step_dt + ramps + 1. > available:
             raise ValueError("静止起步后必须保留完整启停和至少一秒巡航")
         self.static_frame = standing_first_frame(c["manifest"], env.scene["robot"].joint_names, env.device)
@@ -109,6 +113,21 @@ class WalkRSI:
         self.active = True
         self.frames, self.weights = load_walk_frames(
             c["manifest"], env.scene["robot"].joint_names, env.step_dt, env.device)
+        # 只在初始化时筛选一次。加速帧按预期巡航速度筛选，保留实际出生速度。
+        lo, hi = env.cfg.commands.base_velocity.ranges.lin_vel_x
+        stages = 1 + len(self.promotions)
+        caps = c.get("speed_caps", (hi,) * stages)
+        if len(caps) != stages or not all(0 < lo <= v <= hi for v in caps):
+            raise ValueError("Walk RSI 速度上限和课程阶段不匹配")
+        self.stage_limits = [(lo, cap) for cap in caps]
+        self.stage_weights = []
+        ref = self.frames[:, -2]
+        for lower, upper in self.stage_limits:
+            match = (ref >= lower - c["command_noise"]) & (ref <= upper + c["command_noise"])
+            weights = self.weights * match
+            if not weights.sum().item() > 0:
+                raise ValueError(f"Walk RSI 找不到 {lower}～{upper} m/s 的参考帧")
+            self.stage_weights.append(weights / weights.sum())
         self.command = torch.zeros(env.num_envs, device=env.device)
         self.start_steps = torch.zeros_like(self.command, dtype=torch.long)
 
@@ -157,7 +176,7 @@ class WalkRSI:
         self.static_start[ids] = static
         self.birth_stage[ids] = self.stage
         stationary = ids[static]
-        limits = env.cfg.commands.base_velocity.ranges.lin_vel_x
+        limits = self.stage_limits[self.stage]
         if stationary.numel():
             pose[static] = self.static_frame[:7]
             q[static] = self.static_frame[7:]
@@ -170,13 +189,16 @@ class WalkRSI:
         mask = mask & ~static
         selected = ids[mask]
         if selected.numel():
-            indices = torch.multinomial(self.weights, len(selected), replacement=True)
+            indices = torch.multinomial(self.stage_weights[self.stage], len(selected), replacement=True)
             rows = self.frames[indices]
             n = q.shape[1]
             pose[mask], velocity[mask] = rows[:, :7], rows[:, 7:13]
             q[mask], dq[mask] = rows[:, 13:13+n], rows[:, 13+n:13+2*n]
             noise = self.cfg["command_noise"]
-            self.command[selected] = (rows[:, -2] + torch.empty_like(rows[:, -2]).uniform_(-noise, noise)).clamp(*limits)
+            # 从允许区间与参考速度邻域的交集采样，避免越界后全堆在上限。
+            low = (rows[:, -2] - noise).clamp(*limits)
+            high = (rows[:, -2] + noise).clamp(*limits)
+            self.command[selected] = low + torch.rand_like(low) * (high - low)
             # 反解 smoothstep，使首条速度指令接近参考速度，避免巡航帧从零起步。
             ratio = (rows[:, -1] * rows[:, -2] / self.command[selected]).clamp(0, 1)
             phase = .5 - torch.sin(torch.asin(1 - 2 * ratio) / 3)

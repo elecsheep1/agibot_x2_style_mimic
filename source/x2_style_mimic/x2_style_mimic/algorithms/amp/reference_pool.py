@@ -6,6 +6,9 @@ from pathlib import Path
 
 import torch
 from ...tasks.manager_based.x2_style_mimic.mdp.motion_dataset import MotionDataset
+from ...tasks.manager_based.x2_style_mimic.mdp.amp.amp_process import (
+    AMP_JOINT_NAMES, AMP_JOINT_VERSION, align_joint_velocity, name_indices,
+)
 
 
 class PhaseReference:
@@ -54,6 +57,14 @@ class PhaseReference:
             cfg["manifest_file"], cfg["robot_joint_names"], cfg["joint_names"],
             device, cfg["step_dt"],
         )
+        if cfg.get("amp_joint_version") is not None:
+            if cfg["amp_joint_version"] != AMP_JOINT_VERSION:
+                raise ValueError("未知关节 AMP 参考版本")
+            ids = name_indices(list(cfg["robot_joint_names"]), AMP_JOINT_NAMES)
+            for i, clip in enumerate(self.dataset.clips):
+                self.dataset.amp_states[i] = torch.cat((
+                    self.dataset.amp_states[i], clip["joint_pos"][:, ids], clip["joint_vel"][:, ids],
+                ), dim=-1)
         self.pools = [[] for _ in range(self.num_modes)]
         self.report = []
         weights = [[] for _ in range(self.num_modes)]
@@ -171,4 +182,6 @@ class PhaseReference:
                 continue
             ids = starts[torch.randint(len(starts), (len(rows),), device=self.device)]
             output[rows] = self.dataset.amp_states[clip][ids[:, None] + offsets[None, :]]
+        if self.cfg.get("amp_joint_version"):
+            align_joint_velocity(output, self.cfg["step_dt"])
         return output

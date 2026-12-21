@@ -3,6 +3,7 @@
 from collections import deque
 import torch
 
+from .getup_births import PUSH_RSI, STANDING_RSI, WALK_RSI
 from .assistance import (
     HeightAssistanceCfg,
     height_assistance,
@@ -159,9 +160,9 @@ class GetUpAssist:
             ),
         )
 
-        # 旧站立出生和 Walk 不施加辅助。翻身失败 RSI 与普通起身共用辅助课程。
+        # 三种专项均不施加辅助。翻身失败 RSI 与普通起身共用辅助课程。
         birth = self.env._getup_birth_types[ids]
-        standing_birth = (birth == 5) | (birth == 6)
+        standing_birth = (birth == PUSH_RSI) | (birth == WALK_RSI) | (birth == STANDING_RSI)
         self.episode_force[ids[standing_birth]] = 0.0
 
         self.episode_stage[ids] = self.stage                # 记录当前阶段索引，便于课程学习统计每条动作的成功率。

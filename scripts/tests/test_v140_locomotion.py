@@ -38,6 +38,8 @@ class WalkTests(unittest.TestCase):
             'torso_link', 'left_ankle_roll_link', 'right_ankle_roll_link']))
         scene.sensors = {side+'_foot_ground_contact': NS(data=NS(
             force_matrix_w=NS(torch=torch.zeros(n, 1, 1, 3)))) for side in ('left','right')}
+        for sensor in scene.sensors.values():
+            sensor.data.force_matrix_w_history = NS(torch=sensor.data.force_matrix_w.torch.unsqueeze(1))
         scene.env_origins = torch.zeros(n, 3)
         self.cfg = dict(config.X2V140MultiMotionGetUpEnvCfg().goal_mode_cfg)
         self.env = NS(_goal_state=s, scene=scene, step_dt=.02, cfg=NS(goal_mode_cfg=self.cfg, goal_tracking_cfg=config.X2V140MultiMotionGetUpEnvCfg().goal_tracking_cfg),
@@ -88,36 +90,56 @@ class WalkTests(unittest.TestCase):
         e, s = self.env, self.s
         s.reward_mode.fill_(gm.LOCOMOTION)
         d = e.scene["robot"].data
-        d.root_pos_w.torch[:, 2] = .67
+        d.root_pos_w.torch[:, 2] = .64
         for sensor in e.scene.sensors.values():
             sensor.data.force_matrix_w.torch[:, 0, 0, 2] = 30.
         e.scene.sensors["right_foot_ground_contact"].data.force_matrix_w.torch[7].zero_()
-        d.root_link_vel_w.torch[1:7] = torch.diag(torch.tensor([.25, .25, .30, .65, .65, .50]))
-        expected = 1 - (1 - torch.exp(torch.tensor(-1.))) * torch.tensor([0., .3, .3, .15, .15, .15, .05, 0.])
-        expected[7] = .95
+        d.root_link_vel_w.torch[1:7] = torch.diag(torch.tensor([.25, .25, .25, .60, .60, .60]))
+        expected = torch.ones(8)
+        expected[1:7] = .25 + .75 * torch.exp(torch.tensor(-1.))
+        expected[7] = .25
         torch.testing.assert_close(walk.standing_tracking_reward(e), expected)
         torch.testing.assert_close(walk.walk_tracking_reward(e), torch.zeros(8))
 
         params = config.X2V140MultiMotionGetUpEnvCfg().rewards.standing_tracking.params
-        configured = 1.30 - (1 - torch.exp(torch.tensor(-1.))) * torch.tensor(
-            [0., .50, .50, .10, .15, .15, .20, 0.])
-        configured[7] = 1.25
-        torch.testing.assert_close(walk.standing_tracking_reward(e, **params), configured)
+        torch.testing.assert_close(walk.standing_tracking_reward(e, **params), expected)
+
+    def test_standing_deployment_contact_history_and_product(self):
+        e = self.env
+        self.s.reward_mode.fill_(gm.LOCOMOTION)
+        e.cfg.control_contact_stride = 10
+        robot = e.scene["robot"].data
+        robot.root_pos_w.torch[:, 2] = .64
+        for sensor in e.scene.sensors.values():
+            sensor.data.force_matrix_w_history = NS(torch=torch.zeros(8, 21, 1, 1, 3))
+        left, right = [sensor.data.force_matrix_w_history.torch[:, :, 0, 0, 2]
+                       for sensor in e.scene.sensors.values()]
+        left[:, 0] = 30.
+        right[0, 0], right[1, 10], right[2, 20] = 30., 30., 30.
+        right[3, 1], right[4, 0] = 30., 5.
+        left[5, 0] = 0.
+        robot.root_link_vel_w.torch[6:, [0, 5]] = torch.tensor([.25, .60])
+        robot.root_pos_w.torch[7, 2] += .20
+        expected = torch.tensor([1., 1., 1., .25, .25, .25, .25, .25 / 1.5])
+        expected[6:] *= .25 + .75 * torch.exp(torch.tensor(-2.))
+        term = config.X2V140MultiMotionGetUpEnvCfg().rewards.standing_tracking
+        torch.testing.assert_close(term.func(e, **term.params), expected)
+        torch.testing.assert_close(self.s.standing_reward, expected)
 
     def test_v140_assist_withdrawal(self):
         from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.assistance import (
             HeightAssistanceCfg, height_assistance,
         )
         cfg = config.X2V140MultiMotionGetUpEnvCfg()
-        self.assertEqual(cfg.assist_force_levels, (220., 165., 110., 55., 0.))
+        self.assertEqual(cfg.assist_force_levels, (100., 75., 50., 25., 0.))
         self.assertEqual(cfg.assist_zero_probability, .30)
         curve = HeightAssistanceCfg(cfg.assist_full_below_height, cfg.assist_zero_above_height)
-        height = torch.tensor([.20, .39, .58])
+        height = torch.tensor([.20, .35, .50])
         cap = torch.full_like(height, cfg.assist_force_levels[0])
         force, latch = height_assistance(height, cap, torch.zeros_like(height, dtype=torch.bool), curve)
-        torch.testing.assert_close(force, torch.tensor([220., 110., 0.]))
+        torch.testing.assert_close(force, torch.tensor([100., 50., 0.]))
         force, _ = height_assistance(torch.zeros_like(height), cap, latch, curve)
-        torch.testing.assert_close(force, torch.tensor([220., 220., 0.]))
+        torch.testing.assert_close(force, torch.tensor([100., 100., 0.]))
 
     def test_command_blend_and_mode_masks(self):
         e, s = self.env, self.s
@@ -444,7 +466,8 @@ class WalkTests(unittest.TestCase):
         self.assertGreater(pose[1], default[1])
         static_pose = walk.goal_pose_score(e, pose_cfg=e.cfg.goal_tracking_cfg["standing"])
         r = walk.standing_tracking_reward(e)
-        torch.testing.assert_close(r[0] - r[1], .30 * (static_pose[0] - static_pose[1]))
+        torch.testing.assert_close(static_pose, default)
+        torch.testing.assert_close(r, .25 * static_pose)  # 无双脚支撑
         self.s.reward_command[:, 0] = .6
         r = walk.walk_tracking_reward(e)
         torch.testing.assert_close(r[0] - r[1], .15 * (pose[0] - pose[1]))
@@ -655,7 +678,7 @@ class WalkTests(unittest.TestCase):
         self.assertFalse(s.ever_succeeded[1])
         self.assertTrue(s.ever_succeeded[2])
 
-    def test_separate_clocks_and_unchanged_fallback(self):
+    def test_recovery_clock_pauses_in_locomotion_and_resumes_on_fallback(self):
         s = self.s
         s.reset(torch.arange(8), .62, torch.zeros(8, dtype=torch.bool))
         s.recovery_age.fill_(7.8)
@@ -664,7 +687,6 @@ class WalkTests(unittest.TestCase):
             self.step(height=.62, speed=.30)
             self.assertFalse(gm.no_height_progress_in_recovery(self.env).any())
         self.assertTrue((s.mode == gm.LOCOMOTION).all())
-        self.assertFalse(s.unstable_loco_steps.any())
         age = s.recovery_age.clone()
         self.step(height=.52)
         self.assertTrue((s.mode == gm.LOCOMOTION).all())
@@ -673,21 +695,21 @@ class WalkTests(unittest.TestCase):
         self.assertTrue((s.mode == gm.RECOVERY).all())
         self.assertTrue(gm.no_height_progress_in_recovery(self.env).all())
         torch.testing.assert_close(s.recovery_age, age)
-        self.assertTrue((s.unstable_loco_steps == 2).all())
 
-    def test_loco_budget_survives_retry_and_partial_reset(self):
+    def test_unsettled_locomotion_continues_past_eight_seconds(self):
+        cfg = config.X2V140MultiMotionGetUpEnvCfg()
+        self.assertIsNone(getattr(cfg.terminations, "standing_timeout", None))
+        self.assertEqual(cfg.episode_length_s, 24.)
         s = self.s
         s.succeeded.zero_()
-        s.unstable_loco_steps.fill_(398)
-        self.step(height=.49)
-        for _ in range(10):
-            self.step(height=.62)
-        self.assertTrue((s.unstable_loco_steps == 399).all())
-        self.assertFalse(gm.locomotion_standing_timeout(self.env).any())
-        self.step(height=.62)
-        self.assertTrue(gm.locomotion_standing_timeout(self.env).all())
-        s.reset(torch.tensor([0]), .62, torch.tensor([True]))
-        self.assertEqual(s.unstable_loco_steps[:2].tolist(), [0, 400])
+        self.env._getup_progress_snapshot["hold_seconds"].zero_()
+        for _ in range(450):
+            self.step(height=.62, speed=.30)
+        self.assertTrue((s.mode == gm.LOCOMOTION).all())
+        self.assertFalse(s.succeeded.any())
+        self.assertFalse(gm.no_height_progress_in_recovery(self.env).any())
+        self.assertFalse(s.recovery_age.any())
+        self.assertFalse(s.idle_s.any())
 
     def test_no_confirmation_exemption_in_recovery(self):
         s = self.s
@@ -717,7 +739,6 @@ class WalkTests(unittest.TestCase):
         torch.testing.assert_close(s.best_height, best)
         torch.testing.assert_close(s.recovery_age, age)
         torch.testing.assert_close(s.idle_s, idle)
-        self.assertTrue((s.unstable_loco_steps == 2).all())
 
     def test_balance_timeout_vs_return_and_fall(self):
         s = self.s
@@ -763,7 +784,7 @@ class WalkTests(unittest.TestCase):
     def test_legacy_walk_checkpoint_weights(self):
         from x2_style_mimic.algorithms.amp.ppo_goal_window import _checkpoint_settings
         cfg = X2V140MultiMotionAMPRunnerCfg().algorithm.amp_cfg
-        old = dict(cfg, task_reward_weights=(10., 13., 0.), walk_task_weight=13.)
+        old = dict(cfg, task_reward_weights=cfg["task_reward_weights"][:3], walk_task_weight=13.)
         self.assertEqual(_checkpoint_settings(old), cfg)
         self.assertNotEqual(_checkpoint_settings(dict(old, walk_task_weight=17.)), cfg)
         self.assertEqual(len(cfg["style_reward_mode_scales"]), 3)
@@ -772,19 +793,30 @@ class WalkTests(unittest.TestCase):
         cfg = X2V140MultiMotionAMPRunnerCfg().algorithm.amp_cfg
         pool = PhaseReference(cfg, 'cpu')
         self.assertEqual(len(pool.pools), 4)
-        self.assertFalse(any("139_17" in str(path) for path in pool.dataset.paths))
+        # 只启用重新重定向的 10 秒版和镜像，旧的 139_17 仍不参与 AMP。
+        pair = {i: path.name for i, path in enumerate(pool.dataset.paths) if "139_17" in path.name}
+        self.assertCountEqual(pair.values(), [
+            "x2_getup_CMU139_17_umr_10s_50hz.npz",
+            "x2_getup_CMU139_17_umr_10s_50hz_mirror.npz",
+        ])
+        self.assertTrue(set(pair).issubset(dict(pool.pools[0])))
+        self.assertTrue(set(pair).isdisjoint(i for group in pool.pools[1:] for i, _ in group))
+        for i in pair:
+            torch.testing.assert_close(dict(pool.pools[0])[i], torch.arange(497))
         expected_loco = torch.tensor([.8] + [.20 / 7] * 7)
         torch.testing.assert_close(pool.weights[1], expected_loco)
         self.assertEqual(pool.sample(1, 4).shape, (4, 5, 175))
-        self.assertEqual(list(map(len, pool.pools)), [10, 8, 11, 3])
+        self.assertEqual(list(map(len, pool.pools)), [16, 8, 11, 3])
         added = {i for i, path in enumerate(pool.dataset.paths) if "wide_support" in str(path)}
         self.assertEqual(len(added), 4)
         self.assertTrue(added.issubset({i for i, _ in pool.pools[0]}))
         self.assertTrue(added.isdisjoint({i for group in pool.pools[1:] for i, _ in group}))
-        expected_recovery = torch.tensor([.05711834, .07615779, .19536885] * 2 + [.08567751] * 4)
+        expected_recovery = torch.tensor(
+            [.046875, .0625, .09] * 2 + [.0703125] * 4 + [.03] * 4 + [.10] * 2
+        )
         torch.testing.assert_close(pool.weights[0], expected_recovery)
         added_mass = sum(float(w) for (i, _), w in zip(pool.pools[0], pool.weights[0]) if i in added)
-        self.assertAlmostEqual(added_mass, .34271004, places=6)
+        self.assertAlmostEqual(added_mass, .28125, places=6)
         torch.testing.assert_close(pool.weights[3], torch.tensor([.3, .4, .3]))
         # 按初始根朝向下的胸部水平位移，以主轴划分四个摔倒方向。
         import json
@@ -817,7 +849,12 @@ class WalkTests(unittest.TestCase):
                         seen.add(name)
                         self.assertFalse(((starts <= hi) & (starts + 4 >= lo)).any())
         self.assertEqual(seen, set(excluded))
-        self.assertEqual(sum(r["excluded_windows"] for r in pool.report), 106)
+        # 零权重片段整条排除，启用片段仍只排除原来的 106 个窗口。
+        disabled = {i for i, entry in enumerate(entries) if entry.get("weight", 1.0) == 0}
+        self.assertTrue(recovery.isdisjoint(disabled))
+        for i in disabled:
+            self.assertEqual(pool.report[i]["excluded_windows"], len(pool.dataset.amp_states[i]) - pool.steps + 1)
+        self.assertEqual(sum(r["excluded_windows"] for i, r in enumerate(pool.report) if i not in disabled), 106)
 
     def test_tracking_error_and_resume(self):
         s, e = self.s, self.env
@@ -1058,8 +1095,6 @@ class WalkTests(unittest.TestCase):
         assist.applied_force = torch.zeros(8)
 
         for step in range(1, 212):
-            if step == 150:
-                s.unstable_loco_steps[:2] = 399
             e.episode_length_buf.add_(1)
             # 进入 Locomotion 后，第 60 步打断后两个环境的严格判定。
             d.root_lin_vel_w.torch[1:3, 0] = torch.tensor([.3, .6]) if step == 60 else 0.
@@ -1069,8 +1104,6 @@ class WalkTests(unittest.TestCase):
             self.assertEqual(s.succeeded[:3].tolist(), [step >= 150, step >= 210, step >= 210])
             self.assertEqual(s.walk_decided[0].item(), step >= 151)
             if step == 150:
-                self.assertEqual(gm.locomotion_standing_timeout(e)[:2].tolist(), [False, True])
-                self.assertEqual(s.unstable_loco_steps[:2].tolist(), [0, 400])
                 self.assertEqual(s.recovery_age[0].item(), 0.)
                 self.assertEqual(s.idle_s[0].item(), 0.)
                 self.assertGreater(s.recovery_age[1].item(), 0.)
@@ -1330,7 +1363,7 @@ class WalkTests(unittest.TestCase):
         self.assertFalse(hasattr(rewards, "balance_tracking"))
         self.assertEqual(rewards.balance_impact.weight, -1.5)
         cfg = X2V140MultiMotionAMPRunnerCfg().algorithm.amp_cfg
-        self.assertEqual(cfg["task_reward_weights"], (10., 13., 0., 13.))
+        self.assertEqual(cfg["task_reward_weights"], (8., 12., 0., 13.))
         modes = torch.tensor([0, 1, 2, 1])
         done = torch.zeros(4, dtype=torch.bool)
         stub = NS(waiting=True, device="cpu", style_weight_curriculum=NS(enabled=False, weight=40.),
@@ -1351,10 +1384,21 @@ class WalkTests(unittest.TestCase):
             GoalAMPWindowPPO.process_env_step(algo,obs,torch.full((4,),-.98),done,extras)
             self.assertEqual(algo.new_windows, [1,1,1,1])
             mixed = parent.call_args.args[1]
-            # score=0 gives softplus(0)=ln(2). Input -.98 includes .02 task and -1 regularization.
+            # LSGAN(0) = 0.75。环境输入 -.98 包含 .02 任务奖励和 -1 正则项。
+            self.assertEqual(cfg["style_reward_mapping"], "lsgan")
             expected = .02 * (torch.tensor([10., 14., 0., 17.])
-                              + 40 * torch.tensor(cfg["style_reward_mode_scales"])[modes] * torch.log(torch.tensor(2.))) - 1.
+                              + 40 * torch.tensor(cfg["style_reward_mode_scales"])[modes] * .75) - 1.
             torch.testing.assert_close(mixed, expected)
+
+            # 第二步 Standing 窗口无效，不能计入零奖励分子或有效窗口分母。
+            algo.waiting = True
+            algo.mode_history[1, -1] = 0
+            algo.discriminator = lambda *args: torch.tensor([-1., -1.2, 1.])
+            algo.process_env_step(obs, torch.full((4,), -.98), done, extras)
+            for name, valid_count, zeros in (("recovery", 2, 1), ("standing", 1, 0),
+                                             ("balance_recovery", 2, 1), ("walk", 2, 0)):
+                self.assertEqual(algo.online[name][1].item(), valid_count)
+                self.assertEqual(algo.online[name][-1].item(), zeros)
 
     def test_balance_stats_across_rollouts(self):
         from x2_style_mimic.algorithms.amp.ppo_goal_window import TransitionStats
@@ -1392,6 +1436,110 @@ class WalkTests(unittest.TestCase):
         valid = (history == route[:, None]).all(-1)
         self.assertEqual(valid.nonzero().flatten().tolist(), [0, 5, 10])
         self.assertEqual(route[valid].tolist(), [1, 3, 1])
+
+    def test_local_mean_loss(self):
+        from x2_style_mimic.algorithms.amp.smooth_ppo import local_mean_loss
+
+        class Actor(torch.nn.Module):
+            is_recurrent = False
+            obs_groups = ["policy", "velocity_command"]
+
+            def forward(self, obs, stochastic_output):
+                self.commands.append(obs["velocity_command"].clone())
+                return self.scale * obs["policy"]
+
+        actor = Actor()
+        actor.scale = torch.nn.Parameter(torch.tensor(1.))
+        actor.commands = []
+        goal = torch.nn.functional.one_hot(torch.tensor([[0], [0], [0], [1]]), 3).float()
+        obs = TensorDict({"policy": torch.arange(4.).reshape(4, 1, 1).expand(-1, -1, 465),
+                          "goal": goal, "velocity_command": torch.randn(4, 1, 3)}, [4, 1])
+        storage = NS(observations=obs, dones=torch.zeros(4, 1, 1))
+        storage.dones[1] = 1
+        loss, valid = local_mean_loss(actor, storage, 1, .5)
+        self.assertAlmostEqual(valid.item(), 1 / 3)
+        torch.testing.assert_close(actor.commands[0], actor.commands[1])
+        loss.backward()
+        self.assertGreater(actor.scale.grad.item(), 0.)
+        storage.dones.fill_(1.)
+        self.assertEqual(local_mean_loss(actor, storage, 1, .5)[0].item(), 0.)
+
+    def test_specialist_braking_and_speeds(self):
+        import json
+        import numpy as np
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.locomotion.walk_rsi import WalkRSI
+
+        e, s = self.env, self.s
+        e.cfg = config.X2V140MultiMotionGetUpEnvCfg()
+        e.num_envs, e.device = 8, "cpu"
+        manifest = config.AMP_MOTION_MANIFEST
+        with np.load(manifest.parent / json.loads(manifest.read_text())["motions"][0]["file"]) as clip:
+            names = e.scene["robot"].joint_names = clip["joint_names"].tolist()
+        course = WalkRSI(e)
+        s.walk_rsi[:4] = True
+        s.walk_active.fill_(True)
+        s.walk_steps.fill_(100)
+        s.walk_end.fill_(30)
+        gain = walk.command_gain(s, e.cfg.goal_mode_cfg, .02)
+        torch.testing.assert_close(gain, torch.tensor([.5] * 4 + [1.] * 4))
+        ids = torch.arange(8)
+        for stage, cap in enumerate((.8, 1., 1.2, 1.2)):
+            course.stage = stage
+            weights = course.stage_weights[stage]
+            self.assertAlmostEqual(weights.sum().item(), 1., places=5)
+            self.assertTrue((course.frames[weights > 0, -2] <= cap + .10).all())
+            for static in (False, True):
+                mask = torch.ones(8, dtype=torch.bool)
+                fields = [torch.zeros(8, d) for d in (7, 6, len(names), len(names))]
+                from unittest.mock import patch
+                with patch("torch.rand", return_value=torch.full((8,), 0. if static else .99)):
+                    course.draw(e, ids, mask, *fields)
+                self.assertTrue((course.static_start == static).all())
+                self.assertTrue(((course.command >= .6) & (course.command <= cap)).all())
+
+    def test_physics_delay_timing(self):
+        from unittest.mock import patch
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.actions import (
+            JointPositionAction, LimitedJointPositionAction,
+        )
+
+        # 单独检查发送目标、执行目标和部分 reset，不需要物理引擎。
+        class Stub(LimitedJointPositionAction):
+            num_envs, device = 11, "cpu"
+
+        def setup(term, cfg, env):
+            term.cfg = cfg
+            term._joint_names, term._joint_ids = ["joint"], [0]
+            term._scale, term._offset = 1., 0.
+            term._processed_actions = torch.zeros(11, 1)
+            term._asset = NS(data=NS(
+                joint_pos=NS(torch=torch.zeros(11, 1)),
+                joint_pos_limits=NS(torch=torch.tensor([[[-2., 2.]]]).repeat(11, 1, 1)),
+                joint_vel_limits=NS(torch=torch.full((11, 1), 100.)),
+            ))
+
+        def process(term, a):
+            term._raw_actions = a
+            term._processed_actions.copy_(a)
+
+        cfg = NS(track_substep_torque=False, target_velocity_fraction=.5,
+                 communication_delay_in_physics_steps=True,
+                 communication_delay_min_steps=0, communication_delay_max_steps=10)
+        with patch.object(JointPositionAction, "__init__", setup),              patch.object(JointPositionAction, "process_actions", process),              patch.object(JointPositionAction, "apply_actions"),              patch.object(JointPositionAction, "reset"):
+            term = Stub(cfg, NS(step_dt=.02, cfg=NS(decimation=10)))
+            delays = torch.arange(11)
+            term._communication_delay_steps.copy_(delays)
+            term.process_actions(torch.full((11, 1), 3.))
+            torch.testing.assert_close(term.sent_action, torch.ones(11, 1))
+            for k in range(10):
+                term.apply_actions()
+                torch.testing.assert_close(term._processed_actions[:, 0], (delays <= k).float())
+            term.reset(torch.tensor([10]))
+            term._communication_delay_steps[10] = 10
+            term.process_actions(torch.zeros(11, 1))
+            term.apply_actions()
+            self.assertEqual(term._processed_actions[10, 0].item(), 0.)
+            self.assertEqual(term._processed_actions[9, 0].item(), 1.)
 
     def test_actor_smooth_gradient(self):
         from x2_style_mimic.algorithms.amp.smooth_ppo import mean_acceleration_loss

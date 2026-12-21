@@ -9,10 +9,13 @@ from isaaclab.managers import SceneEntityCfg
 from .mdp.amp import (
     AMP_KEY_BODY_NAMES,
     AMP_STATE_DIM,
+    AMP_JOINT_STATE_DIM,
     amp_observation,
 )
 from .mdp.getup.getup_assist import GetUpAssist
-from .mdp.getup.getup_births import GETUP_BIRTH_NAMES, PUSH_RSI, ROLL_FAILURE_RSI, WALK_RSI
+from .mdp.getup.getup_births import (
+    GETUP_BIRTH_NAMES, PUSH_RSI, ROLL_FAILURE_RSI, STANDING_RSI, WALK_RSI,
+)
 from .mdp.getup.goal_mode import LOCOMOTION, goal_state, reset_goal_mode
 from .mdp.getup.push_curriculum import get_push_curriculum
 from .joint_names import POLICY_JOINT_NAMES
@@ -49,7 +52,7 @@ class X2AMPGetUpEnv(ManagerBasedRLEnv):
 
             self._amp_terminal_state = torch.empty(
                 self.num_envs,
-                AMP_STATE_DIM,
+                AMP_JOINT_STATE_DIM if getattr(self.cfg, "amp_joint_version", None) else AMP_STATE_DIM,
                 device=self.device,
             )
 
@@ -193,10 +196,14 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                 # 使用本步开始时的出生标签，隔离自然起身后行走与直接行走。
                 rsi = birth_types == WALK_RSI
                 push = birth_types == PUSH_RSI
+                stand = birth_types == STANDING_RSI
+                if hasattr(self, "_standing_rsi"):
+                    log["StandingRSI/sample_fraction"] = stand.float().mean()
+                    log["StandingRSI/snapshot_count"] = self._standing_rsi.available.float().sum()
                 log["PushRSI/sample_fraction"] = push.float().mean()
                 extras["walk_sample"] = self._walk_sample.masked_fill(rsi[:, None], 0.)
                 extras["walk_rsi_sample"] = self._walk_sample.masked_fill(~rsi[:, None], 0.)
-                extras["stand_sample"] = self._stand_sample.masked_fill((rsi | push)[:, None], 0.)
+                extras["stand_sample"] = self._stand_sample.masked_fill((rsi | push | stand)[:, None], 0.)
                 log["WalkRSI/sample_fraction"] = rsi.float().mean()
                 extras["slip_sample"] = self._slip_sample
             history = term.torque_history
@@ -304,8 +311,10 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                     # 出生分组也会在 reset 时重抽，先保存刚结束的回合。
                     if walk_course is not None:
                         episode_stats["static_walk_birth"] = walk_course.static_start[env_ids].clone()
+                    if hasattr(self, "_standing_rsi"):
+                        episode_stats["standing_source"] = self._standing_rsi.source[env_ids].clone()
                     # 自动重置会重装专项时钟，必须保留终止帧的任务结果。
-                    episode_stats["finished_walk_horizon"] = (
+                    episode_stats["finished_specialist_horizon"] = (
                         (slots.remaining[env_ids] <= 0) & (state.next_mode[env_ids] == LOCOMOTION)
                     )
                 episode_stats["quiet"] = (
@@ -334,11 +343,11 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
             episode_stats["recovery_row_ids"] = (
                 self._getup_recovery_row_ids[env_ids].clone()
             )
-            if "finished_walk_horizon" in episode_stats:
+            if "finished_specialist_horizon" in episode_stats:
                 # 专项只留 1 秒收步。晋级和日志共用终止帧判据，在重抽出生类型前结算。
                 moving = episode_stats["moving_steps"]
                 episode_stats["walk_success"] = (
-                    episode_stats["finished_walk_horizon"]
+                    episode_stats["finished_specialist_horizon"]
                     & ~episode_stats["walk_fell"]
                     & (moving * self.step_dt >= 1.0)
                     & (episode_stats["tracked_steps"] * 2 >= moving)
@@ -380,6 +389,8 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                 self._getup_assist = GetUpAssist(self)
 
         self._getup_assist.reset(env_ids)
+        if hasattr(self, "_standing_rsi"):
+            self._standing_rsi.start(self, env_ids, goal_state(self))
 
         if push_course is not None:
             push_course.reset(env_ids)
@@ -413,6 +424,20 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
                             if mask.any():
                                 log[f"WalkRSI/{label}_success_rate"] = success[mask]
         births = episode_stats["birth_types"]
+        stand = births == STANDING_RSI
+        if "standing_source" in episode_stats and stand.any():
+            # 末态必须完整走完专项时钟、仍在静站，并满足与普通起身相同的连续保持要求。
+            duration = self.cfg.terminations.progress.params["hold_time"]
+            finished = episode_stats["finished_specialist_horizon"][stand]
+            success = finished & (episode_stats["hold_seconds"][stand] + 1e-6 >= duration)
+            log["StandingRSI/success_rate"] = success.float()
+            log["StandingRSI/ever_stable_rate"] = episode_stats["succeeded"][stand].float()
+            source = episode_stats["standing_source"][stand]
+            for index, label in enumerate(("quiet", "transition", "drift")):
+                selected = source == index
+                log[f"StandingRSI/{label}_fraction"] = selected.float()
+                if selected.any():
+                    log[f"StandingRSI/{label}_success_rate"] = success[selected].float()
         push = births == PUSH_RSI
         log["PushRSI/episode_fraction"] = push.float().mean()
         if push.any():

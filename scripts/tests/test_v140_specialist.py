@@ -22,18 +22,30 @@ class SpecialistTests(unittest.TestCase):
 
     def test_slots_and_partial_resets(self):
         slots = self.env._specialists
-        self.assertEqual(slots.branch.bincount().tolist(), [3276, 0, 0, 0, 0, 410, 410])
+        self.assertEqual(slots.branch.bincount().tolist(), [2867, 0, 0, 0, 0, 0, 410, 0, 819])
+        self.assertFalse((self.births == sp.PUSH_RSI).any())
         slots.remaining.sub_(30)
         ids = self.ids[::3]
         again = sp.sample_births(self.env, ids, self.probs)
-        for branch in (5, 6):
+        for branch in (5, 6, 8):
             self.assertTrue(torch.equal(again == branch, self.births[ids] == branch))
         self.assertTrue(torch.equal(slots.remaining[ids], slots.limit[ids]))
         self.assertTrue(torch.equal(slots.remaining[1::3], slots.limit[1::3]-30))
         context = sp.critic_context(self.env)
         self.assertFalse(context[~slots.active].any())
+        self.assertFalse(context[self.births == 8, :2].any())
+        self.assertTrue((context[self.births == 8, 2] > 0).all())
         self.assertTrue((context[self.births == 6, 0] == 1).all())
-        self.assertTrue((context[self.births == 5, 1] == 1).all())
+        self.assertFalse(context[:, 1].any())
+
+    def test_push_slots_can_be_reenabled_for_finetuning(self):
+        mix = dict(self.env.cfg.events.reset_from_reference.params["birth_probabilities"],
+                   standing_rsi=.10, push_rsi=.10)
+        slots = sp.SpecialistSlots(self.env, resolve_birth_probabilities(mix))
+        self.env._specialists = slots
+        pushed = slots.draw(self.ids) == sp.PUSH_RSI
+        self.assertEqual(pushed.sum().item(), 410)
+        self.assertTrue(torch.equal(sp.critic_context(self.env)[:, 1].bool(), pushed))
 
     def test_terminal_and_timeout_disjoint(self):
         env = self.env
@@ -45,11 +57,13 @@ class SpecialistTests(unittest.TestCase):
         self.assertFalse(sp.specialist_end(env).any())
         slots.remaining.sub_(500)
         self.assertTrue(torch.equal(sp.specialist_end(env), self.births == 6))
-        slots.remaining.sub_(300)
+        slots.remaining.sub_(100)
+        self.assertTrue(torch.equal(sp.specialist_end(env), (self.births == 6) | (self.births == 8)))
+        slots.remaining.sub_(200)
         self.assertTrue(torch.equal(sp.specialist_end(env), slots.active))
 
     def test_specialists_excluded_after_temporary_flags_clear(self):
-        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.goal_mode import no_height_progress_in_recovery, locomotion_standing_timeout
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.goal_mode import no_height_progress_in_recovery
         env = self.env
         s = goal_state(env)
         s.recovery_age.fill_(9.)
@@ -58,8 +72,7 @@ class SpecialistTests(unittest.TestCase):
         self.assertTrue(torch.equal(no_height_progress_in_recovery(env), ~env._specialists.active))
         self.assertTrue(torch.equal(sp.specialist_end(env), env._specialists.active))
         s.mode.fill_(1)
-        s.unstable_loco_steps.fill_(400)
-        self.assertTrue(torch.equal(locomotion_standing_timeout(env), ~env._specialists.active))
+        self.assertFalse(no_height_progress_in_recovery(env).any())
 
     def test_route_normalization(self):
         raw = torch.tensor([1., 3., 40., 80., 7., 8., 2.]).view(1, 7, 1)

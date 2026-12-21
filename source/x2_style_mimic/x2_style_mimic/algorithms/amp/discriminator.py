@@ -5,7 +5,7 @@ import torch
 from torch import nn
 
 from ...tasks.manager_based.x2_style_mimic.mdp.amp.amp_process import (
-    AMP_STATE_DIM,
+    AMP_STATE_DIM, AMP_JOINT_STATE_DIM,
 )
 from .style_rewards import style_reward_from_score
 
@@ -24,8 +24,8 @@ class AMPDiscriminator(nn.Module):
     ):
         super().__init__()
 
-        if (reference_states.ndim != 2 or reference_states.shape[1] != AMP_STATE_DIM):
-            raise ValueError(f"参考状态必须为 [帧数, {AMP_STATE_DIM}]")
+        if (reference_states.ndim != 2 or reference_states.shape[1] not in (AMP_STATE_DIM, AMP_JOINT_STATE_DIM)):
+            raise ValueError(f"参考状态维度必须为 {AMP_STATE_DIM} 或 {AMP_JOINT_STATE_DIM}")
 
         if (len(reference_states) < 2 or not torch.isfinite(reference_states).all().item()):
             raise ValueError("参考状态数量或数值错误")
@@ -57,7 +57,7 @@ class AMPDiscriminator(nn.Module):
 
         # 相邻两帧输入
         self.network = nn.Sequential(
-            nn.Linear(2 * AMP_STATE_DIM, 1024),
+            nn.Linear(2 * states.shape[1], 1024),
             nn.ELU(),
             nn.Linear(1024, 512),
             nn.ELU(),
@@ -141,7 +141,7 @@ class AMPDiscriminator(nn.Module):
 
     def normalize(self, pairs):
         """相邻两帧分别使用同一套单帧统计量进行归一化。"""
-        expected_dim = 2 * AMP_STATE_DIM
+        expected_dim = 2 * self.state_mean.numel()
         if pairs.ndim != 2 or pairs.shape[1] != expected_dim:
             raise ValueError(f"判别器输入必须为 [批量, {expected_dim}]")
 

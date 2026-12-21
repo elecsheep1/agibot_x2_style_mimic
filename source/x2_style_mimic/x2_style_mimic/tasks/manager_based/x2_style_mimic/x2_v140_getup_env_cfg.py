@@ -327,16 +327,18 @@ class GetUpEventsCfg:
             "perturb_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/bank.npz"),
             "recovery_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/train.npz"),
             "roll_failure_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/roll_failure.npz"),
-            # 固定两个专项各 10%；其余 80% 在六类起身中按相对权重重抽。
+            # 基础训练固定 Standing 20%、Walk 10%，其余 70% 在六类起身中重抽。
+            # 独立 Push RSI 留到微调，普通起身后的自然推扰仍按原课程解锁。
             "birth_probabilities": {
                 "reference_initial": 0.24,
                 "perturbed_initial": 0.08,
-                "reference_rsi": 0.30,
+                "reference_rsi": 0.20,
+                "standing_rsi": 0.20,
                 "simulated_fall": 0.07,
                 "pre_entrapment": 0.01,
                 "roll_failure_rsi": 0.10,
                 "walk_rsi": 0.10,
-                "push_rsi": 0.10,
+                "push_rsi": 0.0,
             },
             "transition_frame_ranges": (
                 (0, 350),  # x2_getup_139_16_umr_v1_50hz.npz
@@ -423,12 +425,9 @@ class GetUpRewardsCfg:
         func=loco_mdp.standing_tracking_reward,
         weight=1.0,
         params={
-            "pose_weight": 0.30,
-            "linear_xy_weight": 0.50, "linear_xy_sigma": 0.25,
-            "linear_z_weight": 0.10, "linear_z_sigma": 0.30,
-            "angular_xy_weight": 0.15, "angular_xy_sigma": 0.65,
-            "angular_z_weight": 0.20, "angular_z_sigma": 0.50,
-            "support_weight": 0.05, "contact_threshold": 5.0,
+            "linear_sigma": 0.25,
+            "angular_sigma": 0.60,
+            "contact_threshold": 5.0,
         },
     )
 
@@ -600,13 +599,9 @@ class GetUpTerminationsCfg:
 
     specialist_end = DoneTerm(func=specialist.specialist_end, time_out=False)
 
-    # 普通起身分阶段早停。两个判断都在 progress 更新成功标记之后执行。
+    # 普通起身仅在 Recovery 检查高度停滞。站立未达标时继续练习到回合结束。
     no_height_progress = DoneTerm(
         func=goal_mdp.no_height_progress_in_recovery,
-        time_out=False,
-    )
-    standing_timeout = DoneTerm(
-        func=goal_mdp.locomotion_standing_timeout,
         time_out=False,
     )
 
@@ -622,7 +617,8 @@ class GetUpActionsCfg:
         track_substep_torque=True,
 
         communication_delay_min_steps=0,
-        communication_delay_max_steps=1,
+        communication_delay_max_steps=10,  # 物理周期 2 ms，下发延迟 0～20 ms
+        communication_delay_in_physics_steps=True,
     )
 
 
@@ -647,11 +643,11 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     actions: GetUpActionsCfg = GetUpActionsCfg()
 
     # 从零训练使用高度衰减辅助课程，保留 30% 零辅助回合。
-    assist_force_levels: tuple = (220.0, 165.0, 110.0, 55.0, 0.0)
+    assist_force_levels: tuple = (100.0, 75.0, 50.0, 25.0, 0.0)
     assist_initial_stage: int = 0
     assist_zero_probability: float = 0.30
     assist_full_below_height: float = 0.20
-    assist_zero_above_height: float = 0.58
+    assist_zero_above_height: float = 0.50
     assist_curriculum_enabled: bool = True
     assist_curriculum_window: int = 64
     assist_curriculum_threshold: float = 0.80
@@ -701,15 +697,25 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "lower_recovery_rate": 0.60,
     }
 
-    # 直接行走和受推站姿从首轮启用，均不依赖自然起身课程。
-    # 专项为有限时域任务，普通起身仍沿用 24 秒。
-    specialist_cfg: dict = {"walk_s": 10.0, "walk_stand_s": 1.0, "push_s": 16.0}
+    # AMP 只使用每帧 175 维刚体特征。
+    amp_joint_version: str | None = None
+
+    # 专项是否启用由出生配额决定，普通起身仍沿用 24 秒。
+    specialist_cfg: dict = {
+        "walk_s": 10.0, "walk_stand_s": 1.0, "push_s": 16.0,
+        "standing_s": 12.0,
+        # 专项内按静站、普通起身交接快照、轻度前后失衡分配。
+        "standing_mix": (0.30, 0.50, 0.20),
+        "standing_speed_range": (0.05, 0.15),
+    }
 
     walk_rsi_cfg: dict = {
         "manifest": str(AMP_MOTION_MANIFEST),
         "enabled": True,
         "command_noise": 0.10,
-        # Walk 专项内部抽样，剩余部分沿用原来的 40/30/30 动态参考。
+        # 对应原有课程的 0、1、2、3 四档。只影响专项出生。
+        "speed_caps": (0.80, 1.00, 1.20, 1.20),
+        # 动态出生以 40/30/30 为基础权重，筛选当前速度档可用的参考帧后重新归一化。
         "static_start_probability": 0.10,
         "static_hold_s": 0.50,
         # 两类出生分别滚动统计。晋级后只接收新阶段出生的回合。
@@ -732,6 +738,7 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "walk_min_remaining_s": 7.1,  # 5 秒站立 + 1.1 秒启停 + 至少 1 秒巡航
         "walk_accel_s": 0.5,
         "walk_decel_s": 0.6,
+        "walk_rsi_decel_s": 1.2,  # 专项 7.8～9.0 s 制动，末段留 1 s
         "walk_final_standing_s": 5.0,
         "walk_tracking_tolerance": 0.35,
         "command_gate_start": COMMAND_GATE_START,
@@ -760,8 +767,7 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         "balance_low_pelvis_height": 0.35,  # 跪姿时胸部可能仍然较高
         "balance_max_duration_s": 3.0,
 
-        # 未成功时按模式独立累计，切换仅暂停，Balance 不消耗两项预算。
-        "standing_timeout_s": 8.0,
+        # 未成功时仅累计 Recovery 时间，切到 Locomotion 或 Balance 时暂停。
         "min_progress": 0.02,
         "grace_time": 8.0,
         "patience": 6.0,
@@ -784,12 +790,12 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     }
     # 目标跟踪奖励：高度及其尺度为 m，倾角尺度为 rad，速度尺度为 m/s 或 rad/s。
     goal_tracking_cfg: dict = {
-        # 零速站立更强调直立，行走保留原有姿态调整空间。
+        # 零速站立使用部署版目标，行走单独保留姿态调整空间。
         "standing": {
-            "target_root_height": 0.67,
-            "height_sigma": 0.12,
-            "root_tilt_sigma": 0.35,
-            "torso_tilt_sigma": 0.40,
+            "target_root_height": 0.64,
+            "height_sigma": 0.20,
+            "root_tilt_sigma": 0.60,
+            "torso_tilt_sigma": 0.70,
         },
         "locomotion": {
             "target_root_height": 0.66,

@@ -35,6 +35,29 @@ def mean_acceleration_loss(actor, storage, count):
     return (cost * valid).sum() / valid.sum().clamp_min(1), valid.float().mean()
 
 
+def local_mean_loss(actor, storage, count, radius):
+    """L2C2 的 Actor 均值简化版。指令保持不变，只扰动身体历史观测。"""
+    obs = storage.observations
+    steps, envs = obs.batch_size
+    if steps < 2 or count < 1 or actor.is_recurrent or not 0 < radius <= 1:
+        raise ValueError("局部平滑需要至少两步、正采样数、前馈策略及 (0,1] 半径")
+    ids = torch.randperm(envs, device=storage.dones.device)[:count]
+    traj = obs.select(*actor.obs_groups)[:, ids]
+    mode = obs["goal"][:, ids, :3].argmax(-1)
+    valid = ~storage.dones[:-1, ids, 0].bool() & (mode[1:] == mode[:-1])
+
+    clean = traj[:-1].flatten(0, 1)
+    nearby = clean.clone()
+    dx = (traj["policy"][1:] - traj["policy"][:-1]).flatten(0, 1)
+    dx = dx.masked_fill(~valid.reshape(-1, 1), 0.)
+    nearby["policy"] = clean["policy"] + dx * torch.empty_like(dx).uniform_(-radius, radius)
+    # 两次前向都对融合后的均值求导，不对采样动作和探索标准差施加惩罚。
+    mu = actor(clean, stochastic_output=False)
+    mu_near = actor(nearby, stochastic_output=False)
+    cost = (mu_near - mu).square().mean(-1)
+    return (cost * valid.flatten()).sum() / valid.sum().clamp_min(1), valid.float().mean()
+
+
 class SmoothPPO(PPO):
     def update(self) -> dict[str, float]:
         """Run optimization epochs over stored batches and return mean losses."""
@@ -48,6 +71,10 @@ class SmoothPPO(PPO):
         if not 0.0 <= coeff < float("inf"):
             raise ValueError("actor_smooth_coef 无效")
         count = int(self.amp_cfg.get("actor_smooth_envs", 128))
+        kind = self.amp_cfg.get("actor_smooth_kind", "acceleration")
+        if kind not in ("acceleration", "local_mean"):
+            raise ValueError(f"未知的平滑损失 {kind}")
+        radius = float(self.amp_cfg.get("actor_smooth_radius", 0.5))
         smooth_sum = torch.zeros((), device=self.device)
         valid_sum = torch.zeros_like(smooth_sum)
         mean_value_loss = 0
@@ -210,7 +237,10 @@ class SmoothPPO(PPO):
                 mseloss = torch.nn.MSELoss()
                 rnd_loss = mseloss(predicted_embedding, target_embedding)
 
-            smooth, valid = mean_acceleration_loss(self.actor, self.storage, count)
+            if kind == "local_mean":
+                smooth, valid = local_mean_loss(self.actor, self.storage, count, radius)
+            else:
+                smooth, valid = mean_acceleration_loss(self.actor, self.storage, count)
             loss = loss + coeff * smooth
             smooth_sum += smooth.detach()
             valid_sum += valid.detach()

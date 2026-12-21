@@ -5,37 +5,37 @@
     {
       "file": "clips/x2_getup_139_16_arm_ik_A_50hz.npz",
       "mode": "recovery",
-      "weight": 0.057118340164,
+      "weight": 0.04079881440286,
       "reference_group": "original"
     },
     {
       "file": "clips/3a3123b119_x2_lafan_subject2_prone_getup_umr_50hz.npz",
       "mode": "recovery",
-      "weight": 0.076157786885,
+      "weight": 0.05439841920357,
       "reference_group": "original"
     },
     {
-      "file": "clips/x2_lafan_subject2_light_supine_roll_getup_50hz.npz",
+      "file": "clips/97a16b557c_x2_lafan_subject2_supine_roll_getup_umr_50hz.npz",
       "mode": "recovery",
-      "weight": 0.076615236258,
+      "weight": 0.0783337236534,
       "reference_group": "supine_roll"
     },
     {
       "file": "clips/x2_getup_139_16_arm_ik_A_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.057118340164,
+      "weight": 0.04079881440286,
       "reference_group": "original"
     },
     {
       "file": "clips/a21db0289d_x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.076157786885,
+      "weight": 0.05439841920357,
       "reference_group": "original"
     },
     {
-      "file": "clips/x2_lafan_subject2_light_supine_roll_getup_50hz_mirror.npz",
+      "file": "clips/0c6853f525_x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.076615236258,
+      "weight": 0.0783337236534,
       "reference_group": "supine_roll"
     },
     {
@@ -132,25 +132,25 @@
     {
       "file": "clips/x2_getup_CMU139_16_wide_support_50hz.npz",
       "mode": "recovery",
-      "weight": 0.085677510246,
+      "weight": 0.06119822160429,
       "reference_group": "cmu_wide_support"
     },
     {
       "file": "clips/x2_getup_CMU139_16_mirror_wide_support_50hz.npz",
       "mode": "recovery",
-      "weight": 0.085677510246,
+      "weight": 0.06119822160429,
       "reference_group": "cmu_wide_support"
     },
     {
       "file": "clips/x2_getup_CMU77_16_wide_support_50hz.npz",
       "mode": "recovery",
-      "weight": 0.085677510246,
+      "weight": 0.06119822160429,
       "reference_group": "cmu_wide_support"
     },
     {
       "file": "clips/x2_getup_CMU77_16_mirror_wide_support_50hz.npz",
       "mode": "recovery",
-      "weight": 0.085677510246,
+      "weight": 0.06119822160429,
       "reference_group": "cmu_wide_support"
     },
     {
@@ -233,26 +233,38 @@
     {
       "file": "clips/x2_lafan_fallAndGetUp2_subject2_f376_supine_roll_getup_50hz.npz",
       "mode": "recovery",
-      "weight": 0.073058100289,
+      "weight": 0.0261112412178,
       "reference_group": "supine_roll"
     },
     {
       "file": "clips/x2_lafan_fallAndGetUp2_subject2_f376_supine_roll_getup_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.073058100289,
+      "weight": 0.0261112412178,
       "reference_group": "supine_roll"
     },
     {
       "file": "clips/x2_lafan_fallAndGetUp1_subject1_f2097_supine_roll_getup_50hz.npz",
       "mode": "recovery",
-      "weight": 0.045695515911,
+      "weight": 0.0261112412178,
       "reference_group": "supine_roll"
     },
     {
       "file": "clips/x2_lafan_fallAndGetUp1_subject1_f2097_supine_roll_getup_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.045695515911,
+      "weight": 0.0261112412178,
       "reference_group": "supine_roll"
+    },
+    {
+      "file": "clips/x2_getup_CMU139_17_umr_10s_50hz.npz",
+      "mode": "recovery",
+      "weight": 0.087037470726,
+      "reference_group": "cmu_prone"
+    },
+    {
+      "file": "clips/x2_getup_CMU139_17_umr_10s_50hz_mirror.npz",
+      "mode": "recovery",
+      "weight": 0.087037470726,
+      "reference_group": "cmu_prone"
     }
   ]
 }

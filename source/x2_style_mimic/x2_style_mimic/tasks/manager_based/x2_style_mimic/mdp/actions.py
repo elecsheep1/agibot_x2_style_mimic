@@ -71,9 +71,14 @@ class LimitedJointPositionAction(JointPositionAction):
         ):
             raise ValueError("通信延迟必须是整数，并满足 0 <= min_steps <= max_steps")
 
+        self._physics_delay = cfg.communication_delay_in_physics_steps
+        if self._physics_delay and delay_max > env.cfg.decimation:
+            raise ValueError("物理步通信延迟最多支持一个控制周期")
+        self._substep_index = 0
         self._delay_min = delay_min
         self._delay_max = delay_max
-        self._delay_queue_size = delay_max + 1      # 创建历史命令队列时，队列至少需要保存 delay_max + 1 个槽位。
+        # 物理步模式只需缓存上个控制周期的发送目标。
+        self._delay_queue_size = 1 if self._physics_delay else delay_max + 1
         self._delay_write_index = 0
 
         # [历史槽位, 环境, 关节]
@@ -112,6 +117,14 @@ class LimitedJointPositionAction(JointPositionAction):
         return (self._previous_target - self._offset) / self._scale
 
     def apply_actions(self):
+        if self._physics_delay:
+            # 第 k 个子步，k < d 用上次目标，其余使用本次目标。
+            torch.where(
+                self._communication_delay_steps[:, None] > self._substep_index,
+                self._delay_targets[0], self._previous_target,
+                out=self._processed_actions,
+            )
+            self._substep_index += 1
         super().apply_actions()
         if self.torque_history is None:
             return
@@ -178,6 +191,10 @@ class LimitedJointPositionAction(JointPositionAction):
             max=max_delta,
         )
 
+        if self._physics_delay:
+            self._delay_targets[0].copy_(self._previous_target)
+            self._substep_index = 0
+
         # 保存本步经过限位、限速后的发送目标。
         # 同时作为下一步限速以及 last_action 的数据来源。
         self._previous_target.copy_(
@@ -189,6 +206,11 @@ class LimitedJointPositionAction(JointPositionAction):
 
         if self.frequency is not None:
             self.frequency_sample = self.frequency.push(self._raw_actions, self._previous_target)
+
+        if self._physics_delay:
+            # apply_actions 在每个物理子步设置 PD 目标，跳过旧的控制步队列。
+            self._processed_actions.copy_(self._previous_target)
+            return
 
         # ==================== 通信延迟 ====================
         write_index = self._delay_write_index

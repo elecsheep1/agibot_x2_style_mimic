@@ -16,17 +16,30 @@ def restore_training_gains(cfg, saved):
 
 def select_actor(agent, state, architecture=None):
     """仅回放和导出使用。速度门控阈值无法从权重反推，必须从训练存档读取。"""
-    if "mlp.encoder.0.weight" in state:
-        if not architecture or architecture.get("type") != "hierarchical_moe_v1":
-            raise ValueError("MoE checkpoint 缺少匹配的 Actor 结构与速度门控参数")
+    version = (architecture or {}).get("type")
+    is_moe = "mlp.encoder.0.weight" in state
+    if is_moe and version not in ("hierarchical_moe_v1", "hierarchical_moe_v2"):
+        raise ValueError("MoE checkpoint 缺少匹配的 Actor 结构与速度门控参数")
+    if not is_moe and (architecture is not None or "mlp.mirror_index" in state):
+        raise ValueError("该检查点不能按普通 MLP 回放或导出")
+
+    # 旧 MoE 和普通 MLP 使用一组共享的 std_param，保持严格加载。
+    distribution = agent.actor.distribution_cfg
+    if version == "hierarchical_moe_v2":
+        distribution.class_name = "x2_style_mimic.algorithms.moe.moe_actor:ExpertGaussianDistribution"
+        distribution.std_type = "log"
+    else:
+        distribution.class_name = "GaussianDistribution"
+        distribution.init_std = 1.0  # 旧版高斯构造函数只接受标量，随后严格加载已训练的标准差。
+        distribution.std_type = "scalar"
+
+    if is_moe:
         agent.actor.class_name = "x2_style_mimic.algorithms.moe.moe_actor:HierarchicalMoEActor"
         for key in ("hidden_dims", "gate_width", "command_gate_start", "command_gate_end"):
             setattr(agent.actor, key, architecture[key])
         agent.obs_groups["actor"] = ["policy", "velocity_command"]
         return 468
 
-    if architecture is not None or "mlp.mirror_index" in state:
-        raise ValueError("该检查点不能按普通 MLP 回放或导出")
     # agent.to_dict() 按实例属性序列化。旧 MLP 构造函数不接受 MoE 参数。
     for key in ("gate_width", "command_gate_start", "command_gate_end"):
         vars(agent.actor).pop(key, None)

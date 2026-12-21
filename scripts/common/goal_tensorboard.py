@@ -110,6 +110,7 @@ def task_success_summary(records, losses):
         ("SupineInitial", "GetUp/supine_initial/success_rate"),
         ("Walk", "Locomotion/walk_completion_rate"),
         ("Standing", "Locomotion/stand_success_rate"),
+        ("StandingRSI", "StandingRSI/success_rate"),
         ("WalkRSI", "WalkRSI/success_rate"),
     ):
         rows = [torch.as_tensor(row[key]).reshape(-1) for row in records if key in row]

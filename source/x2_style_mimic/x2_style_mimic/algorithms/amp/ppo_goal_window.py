@@ -9,6 +9,7 @@ from .style_rewards import style_reward_from_score
 from .weight_curriculum import AMPWeightCurriculum
 from .reference_pool import PhaseReference
 from .history import AMPHistory
+from ...tasks.manager_based.x2_style_mimic.mdp.amp.amp_process import align_joint_velocity
 from .replay_buffer import AMPWindowReplayBuffer
 
 def _checkpoint_settings(settings):
@@ -122,6 +123,8 @@ class GoalAMPWindowPPO(SmoothPPO):
     def construct_algorithm(obs, env, cfg, device):
         c=cfg['algorithm']['amp_cfg']
         if abs(env.unwrapped.step_dt-c['step_dt'])>1e-8:raise ValueError('AMP dt mismatch')
+        if c.get("amp_joint_version") != getattr(env.unwrapped.cfg, "amp_joint_version", None):
+            raise ValueError("策略与参考的 AMP 关节观测版本不同")
         algorithm=PPO.construct_algorithm(obs,env,cfg,device)
         algorithm._getup_env=env.unwrapped
         return algorithm
@@ -235,6 +238,9 @@ class GoalAMPWindowPPO(SmoothPPO):
         # next_mode is the transition snapshot BEFORE autoreset, not obs['goal'].
         following_mode=extras['goal_next_mode'].to(self.device).long()
         windows,valid=self.history.advance(extras['amp_next_state'].to(self.device),done)
+        if self.amp_cfg.get("amp_joint_version"):
+            # advance 返回独立窗口，差分不会改写历史或跨 reset。无效窗口不进奖励或经验池。
+            align_joint_velocity(windows, self.amp_cfg["step_dt"])
         modes = following_mode
         if self.split_locomotion:
             # 终止步的 obs 已经换成新回合，终态沿用本步指令。
@@ -286,11 +292,14 @@ class GoalAMPWindowPPO(SmoothPPO):
         if "walk_sample" in extras:
             groups["locomotion/walk"] = extras["walk_sample"][:, 0].bool()
             groups["locomotion/stand"] = extras["stand_sample"][:, 0].bool()
+        # 只统计判别器实际打分的窗口，排除重置或模式切换时的补零。
+        zero_style = valid & (raw == 0)
         for name, mask in groups.items():
             sums = torch.stack((
                 mask.sum(), (mask & valid).sum(), (mask * online_scores).sum(),
                 (mask * style_part).sum(), (mask * task_part).sum(),
                 (mask * regularization).sum(), (mask * style_part.square()).sum(),
+                (mask & zero_style).sum(),
             ))
             self.online[name] = self.online.get(name, 0) + sums
 
@@ -380,12 +389,13 @@ class GoalAMPWindowPPO(SmoothPPO):
             if k not in ('task', 'recovery_fraction', 'standing_fraction', 'balance_recovery_fraction', 'switch_fraction_per_step'):
                 result['amp/'+k]=v/max(self.metric_count,1)
         for name, sums in self.online.items():
-            count, valid_count, score, style, task, reg, second = sums.tolist()
+            count, valid_count, score, style, task, reg, second, zero_count = sums.tolist()
             prefix = f"amp/{name}/"
             if name == "balance_recovery" and count:
                 result["balance/valid_amp_fraction"] = valid_count / count
             if valid_count:
                 result[prefix + "online_score"] = score / valid_count
+                result[prefix + "zero_reward_fraction"] = zero_count / valid_count
             if count:
                 result[prefix + "style_reward"] = style / count
                 result[prefix + "style_std"] = math.sqrt(max(0., second/count - (style/count)**2))

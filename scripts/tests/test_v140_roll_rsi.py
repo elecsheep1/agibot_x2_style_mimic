@@ -46,14 +46,17 @@ class RollFailureTests(unittest.TestCase):
     def test_birth_probabilities_before_and_after_walk(self):
         cfg = config.X2V140MultiMotionGetUpEnvCfg()
         mix = cfg.events.reset_from_reference.params["birth_probabilities"]
-        expected = [.24, .08, .30, .07, .01, .10, .10, .10]
+        expected = [.24, .08, .20, .07, .01, 0., .10, .10, .20]
         for weights in (mix, dict(reversed(mix.items()))):
             np.testing.assert_allclose(resolve_birth_probabilities(weights), expected)
         np.testing.assert_allclose(
             resolve_birth_probabilities(mix, training=False),
-            [.24, .08, .60, .07, .01, 0., 0., 0.],
+            [.24, .08, .60, .07, .01, 0., 0., 0., 0.],
         )
-        self.assertEqual(mix["reference_rsi"], .30)
+        self.assertEqual(mix["reference_rsi"], .20)
+        legacy = dict(mix, reference_rsi=.30, push_rsi=.10)
+        del legacy["standing_rsi"]
+        np.testing.assert_allclose(resolve_birth_probabilities(legacy), [.24, .08, .30, .07, .01, .1, .1, .1])
 
     def test_legacy_and_fixed_births(self):
         for i in range(5):
@@ -126,16 +129,20 @@ class RollFailureTests(unittest.TestCase):
         self.assertEqual(len(supine), 6)
         originals = [name for name in supine if not name.endswith("_mirror.npz")]
         self.assertEqual(len(originals), 3)
-        per_window = []
+        # model_7000 的原动作和镜像使用各自的文件哈希前缀。
+        active = "clips/97a16b557c_x2_lafan_subject2_supine_roll_getup_umr_50hz.npz"
+        active_mirror = "clips/0c6853f525_x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz"
+        self.assertIn(active, originals)
         for name in originals:
-            mirror = name.removesuffix(".npz") + "_mirror.npz"
-            self.assertGreater(supine[name], 0)
+            mirror = active_mirror if name == active else name.removesuffix(".npz") + "_mirror.npz"
+            self.assertEqual(supine[name], 0.0783337236534 if name == active else 0.0261112412178)
             self.assertEqual(supine[name], supine[mirror])
+            per_window = []
             for path in (name, mirror):
                 with np.load(config.AMP_MOTION_MANIFEST.parent / path) as clip:
                     per_window.append(supine[path] / (len(clip["time_s"]) - 4))
-        np.testing.assert_allclose(per_window, per_window[0], rtol=1e-7)
-        self.assertAlmostEqual(sum(supine.values()) / sum(r["weight"] for r in recovery), .390737704918)
+            np.testing.assert_allclose(per_window, per_window[0], rtol=1e-7)
+        self.assertAlmostEqual(sum(supine.values()) / sum(r["weight"] for r in recovery), .30)
         self.assertFalse(any("roll_failure" in r["file"] for r in entries))
         originals = json.loads(config.MOTION_MANIFEST.read_text())["motions"]
         self.assertEqual([r["weight"] for r in originals], [1., 0., 1., 1.] * 2)

@@ -55,7 +55,6 @@ class GoalModeState:
             self.walk_draw = torch.ones_like(self.enter_s)
             self.walk_started = torch.zeros_like(self.succeeded)
             self.walk_decided = torch.zeros_like(self.succeeded)
-            self.unstable_loco_steps = torch.zeros_like(self.mode)
             self.recovery_age = torch.zeros(n, device=device)
             self.best_height = torch.full((n,), -torch.inf, device=device)
             self.idle_s = torch.zeros(n, device=device)
@@ -250,7 +249,6 @@ class GoalModeState:
         self.idle_s[fresh] = 0.
 
     def clear_progress(self, mask):
-        self.unstable_loco_steps.masked_fill_(mask, 0)
         self.recovery_age.masked_fill_(mask, 0.)
         self.idle_s.masked_fill_(mask, 0.)
         self.best_height.masked_fill_(mask, -torch.inf)
@@ -265,7 +263,6 @@ class GoalModeState:
         active = ordinary & (old == RECOVERY)
         self.clear_progress(self.succeeded)
         self.best_height.copy_(torch.where(fresh, height, self.best_height))
-        self.unstable_loco_steps.add_((ordinary & (old == LOCOMOTION)).long())
 
         improved = active & (height >= self.best_height + cfg["min_progress"])
         self.best_height.copy_(torch.where(improved, height, self.best_height))
@@ -307,7 +304,6 @@ class GoalModeState:
         # balance_exit、return_walk、return_upright 和 next_mode 一样保留终止步快照。
         self.enter_s[ids] = 0.
         self.exit_s[ids] = 0.
-        self.unstable_loco_steps[ids] = 0
         self.recovery_age[ids] = 0.
         self.best_height[ids] = height
         self.idle_s[ids] = 0.
@@ -407,6 +403,9 @@ def update_goal_mode(env):
         slots = getattr(env, "_specialists", None)
         if slots is not None:
             slots.remaining.sub_(1).clamp_min_(0)
+        standing = getattr(env, "_standing_rsi", None)
+        if standing is not None:
+            standing.capture(env, s)
         update_locomotion(env, s, h, torch.minimum(ru, tu), feet, speed, spin)
         s.return_walk.copy_(s.walk_started & (s.walk_end > 0))
     return torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
@@ -433,17 +432,6 @@ def _unfinished_ordinary(env, state):
     slots = getattr(env, "_specialists", None)
     specialist = slots.active if slots is not None else (state.walk_rsi | state.push_rsi)
     return ~specialist & ~state.succeeded
-
-
-def locomotion_standing_timeout(env):
-    """仅普通起身累计未站稳的 Locomotion 动作。progress 先执行，达标当步成功优先。"""
-    s = goal_state(env)
-    limit = math.ceil(env.cfg.goal_mode_cfg["standing_timeout_s"] / env.step_dt - 1e-8)
-    return (
-        _unfinished_ordinary(env, s)
-        & (s.mode == LOCOMOTION)
-        & (s.unstable_loco_steps >= limit)
-    )
 
 
 def no_height_progress_in_recovery(env):

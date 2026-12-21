@@ -12,6 +12,7 @@ from ..motion_dataset import MotionDataset
 from .getup_births import (
     PUSH_RSI,
     ROLL_FAILURE_RSI,
+    STANDING_RSI,
     WALK_RSI,
     FallenStateBank,
     RecoveryStateBank,
@@ -336,6 +337,19 @@ def reset_from_motion_dataset(
         recovery_row_ids[recovery] = (
             sampled_recovery["recovery_row"]
         )
+
+    if len(probabilities) > STANDING_RSI and probabilities[STANDING_RSI] > 0:
+        if not hasattr(env, "_specialists"):
+            raise ValueError("Standing RSI 需要固定的专项环境配额")
+        from ..locomotion.standing_rsi import StandingRSI
+
+        if not hasattr(env, "_standing_rsi"):
+            with torch.inference_mode(False):
+                env._standing_rsi = StandingRSI(env)
+        standing = birth_types == STANDING_RSI
+        env._standing_rsi.draw(env_ids, standing, root_pose, root_velocity, joint_pos, joint_vel)
+        motion_ids[standing] = -1
+        frame_ids[standing] = -1
 
     if probabilities[PUSH_RSI] > 0.0:
         push = birth_types == PUSH_RSI

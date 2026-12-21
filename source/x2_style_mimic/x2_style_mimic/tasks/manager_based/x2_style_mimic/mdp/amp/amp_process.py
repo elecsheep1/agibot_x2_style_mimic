@@ -10,6 +10,8 @@ from x2_style_mimic.utils.rotation import (
     inverse_rotate_vector as _inverse_rotate_vector,
 )
 
+from ...joint_names import POLICY_JOINT_NAMES as _POLICY_JOINT_NAMES
+
 AMP_KEY_BODY_NAMES = (
     "torso_link",
     "left_shoulder_yaw_link",
@@ -27,6 +29,27 @@ AMP_KEY_BODY_NAMES = (
 # 根状态 10 + 11 个刚体 × 15，不直接输入关节状态。
 AMP_STATE_DIM = 10 + 15 * len(AMP_KEY_BODY_NAMES)
 AMP_FEATURE_VERSION = "x2_amp_relative_body_v2_175_finite_difference"
+
+# V140 保留原有 175 维刚体特征。按策略关节顺序追加 19 维 q、19 维 dq。
+# 头部不在策略关节列表内。腕、踝仍有刚体特征，不单独输入关节量。
+AMP_JOINT_NAMES = tuple(
+    name for name in _POLICY_JOINT_NAMES
+    if not name.startswith(("head_", "left_wrist_", "right_wrist_", "left_ankle_", "right_ankle_"))
+)
+AMP_JOINT_STATE_DIM = AMP_STATE_DIM + 2 * len(AMP_JOINT_NAMES)
+AMP_JOINT_VERSION = "v140_19j_213_window_diff_v1"
+
+
+def align_joint_velocity(windows, dt):
+    """正负样本均在完整控制窗口内差分。首帧前向，其余帧后向，不读取窗口外数据。"""
+    if windows.ndim != 3 or windows.shape[-1] != AMP_JOINT_STATE_DIM or windows.shape[1] < 2 or dt <= 0:
+        raise ValueError("关节 AMP 窗口或控制周期错误")
+    n = len(AMP_JOINT_NAMES)
+    dq = windows[:, :, -n:]
+    q = windows[:, :, -2 * n:-n]
+    dq[:, 1:] = (q[:, 1:] - q[:, :-1]) / dt
+    dq[:, 0] = dq[:, 1]
+
 
 def normalize_quaternion(q):
     """保留 AMP 对无效四元数的检查。"""
@@ -167,16 +190,27 @@ def amp_observation(env, asset_cfg):
     root_pose = robot.data.root_link_pose_w.torch
     root_velocity = robot.data.root_link_vel_w.torch
 
-    return build_amp_state(
+    state = build_amp_state(
         root_pos_w=root_pose[:, :3],
         root_quat_xyzw=root_pose[:, 3:7],
         root_lin_vel_w=root_velocity[:, :3],
         root_ang_vel_w=root_velocity[:, 3:6],
-        # 不直接输入关节状态，而是通过刚体特征推导。
+        # 先构建共享的刚体特征，选定关节的位置和速度另行追加。
         key_pose_w=robot.data.body_link_pose_w.torch[:, asset_cfg.body_ids],
         key_vel_w=robot.data.body_link_vel_w.torch[:, asset_cfg.body_ids],
         ground_height=env.scene.env_origins[:, 2:3],
     )
+
+    if getattr(env.cfg, "amp_joint_version", None) is None:
+        return state
+    if env.cfg.amp_joint_version != AMP_JOINT_VERSION:
+        raise ValueError("未知关节 AMP 特征版本")
+    if not hasattr(env, "_amp_joint_ids"):
+        env._amp_joint_ids = name_indices(list(robot.joint_names), AMP_JOINT_NAMES)
+    ids = env._amp_joint_ids
+    # 单帧观察保留实测速度，判别器按统一的 50 Hz 窗口差分计算速度。
+    return torch.cat((state, robot.data.joint_pos.torch[:, ids], robot.data.joint_vel.torch[:, ids]), -1)
+
 
 def body_observation(env, asset_cfg, wrist_only=False):
     """策略侧相对观测；脚和躯干使用完整特征，手腕仅位置和线速度。"""

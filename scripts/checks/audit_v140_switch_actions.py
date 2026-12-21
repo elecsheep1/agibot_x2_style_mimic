@@ -58,6 +58,7 @@ def main():
    births=env._getup_birth_types.clone()
    robot=env.scene['robot'];term=env.action_manager.get_term('joint_pos')
    initial=dict(birth=births.cpu().tolist(),frame=env._getup_reference_frame_ids.cpu().tolist(),delay_steps=term._communication_delay_steps.cpu().tolist(),root_velocity=robot.data.root_link_vel_w.torch.cpu().tolist(),joint_velocity=robot.data.joint_vel.torch.cpu().tolist())
+   initial['delay_unit_ms']=1000. * (cfg.sim.dt if term._physics_delay else env.step_dt)
    report['initial']=initial
    report['joint_names']=list(robot.joint_names)
    report['action_joint_names']=[robot.joint_names[i] for i in term._joint_ids]
@@ -72,14 +73,16 @@ def main():
      alternative=obs.clone();alternative['goal'][:,:3]=0.;alternative['goal'][:,label]=1.
      mean=runner.alg.actor(alternative).clone();means.append(mean)
      requested=mean*term._scale+term._offset
-     # Predict next final target with current delay queue and rate limits; no mutation.
-     wi=term._delay_write_index
-     ri=(wi-term._communication_delay_steps)%term._delay_queue_size
-     delayed=term._delay_targets[ri,term._delay_env_ids].clone()
-     delayed=torch.where((term._communication_delay_steps==0)[:,None],requested,delayed)
-     desired=delayed.clamp(min=limits[...,0],max=limits[...,1])
+     # Predict the last substep target. Limit the sent command before applying delay.
      previous=term._previous_target.clamp(min=limits[...,0],max=limits[...,1])
-     targets.append((previous+(desired-previous).clamp(min=-max_delta,max=max_delta)).clamp(min=limits[...,0],max=limits[...,1]))
+     desired=requested.clamp(min=limits[...,0],max=limits[...,1])
+     sent=(previous+(desired-previous).clamp(min=-max_delta,max=max_delta)).clamp(min=limits[...,0],max=limits[...,1])
+     if term._physics_delay:
+      final=torch.where((term._communication_delay_steps>=cfg.decimation)[:,None],previous,sent)
+     else:
+      ri=(term._delay_write_index-term._communication_delay_steps)%term._delay_queue_size
+      final=torch.where((term._communication_delay_steps==0)[:,None],sent,term._delay_targets[ri,term._delay_env_ids])
+     targets.append(final)
     before_mode=s.mode.clone()
     obs,_,done,extras=wrapped.step(runner.alg.actor(obs,stochastic_output=True))
     latest.update(mean_recovery=means[0],mean_standing=means[1],predicted_target_recovery=targets[0],predicted_target_standing=targets[1])

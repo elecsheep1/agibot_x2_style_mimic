@@ -2,11 +2,37 @@
 import math
 
 import torch
+from rsl_rl.modules.distribution import GaussianDistribution
+from rsl_rl.utils import unpad_trajectories
 from torch import nn
+from torch.distributions import Normal
 from torch.nn import functional as F
 
 from ..amp.goal_model import GoalMLPModel
 from ...utils.command_gate import COMMAND_GATE_START, COMMAND_GATE_END, walk_weight
+
+
+class ExpertGaussianDistribution(GaussianDistribution):
+    """每个专家独立学习逐关节 log σ，PPO 使用融合后的单个对角高斯。"""
+
+    def __init__(self, output_dim, init_std=1.0, std_type="log"):
+        # 兼容旧配置的单个初值。新配置依次指定起身与保护、站立、行走。
+        if isinstance(init_std, (float, int)):
+            init_std = (init_std,) * 3
+        if (std_type != "log" or len(init_std) != 3
+                or not all(0 < value < math.inf for value in init_std)):
+            raise ValueError("专家分布要求 log 参数化和三个正有限初始标准差")
+        super().__init__(output_dim, init_std=init_std[0], std_type=std_type)
+        scales = self.log_std_param.new_tensor(init_std)
+        self.log_std_param = nn.Parameter(scales.log().unsqueeze(1).repeat(1, output_dim))
+
+    def update(self, mlp_output):
+        mean, g, alpha = mlp_output
+        # 仅方差分支停止门控梯度，避免熵奖励驱动路由偏向高噪声专家。
+        g, alpha = g.detach(), alpha.detach()
+        weights = torch.cat((1.0 - g, g * (1.0 - alpha), g * alpha), dim=-1)
+        variance = weights @ self.log_std_param.exp().square()
+        self._distribution = Normal(mean, variance.clamp_min(1e-8).sqrt())
 
 
 class HierarchicalMoENetwork(nn.Module):
@@ -56,14 +82,18 @@ class HierarchicalMoENetwork(nn.Module):
             self.walk_head(features),
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward_with_gates(self, x: torch.Tensor):
         g, alpha, recovery, standing, walk = self.components(x)
         locomotion = (1.0 - alpha) * standing + alpha * walk
-        return (1.0 - g) * recovery + g * locomotion
+        mean = (1.0 - g) * recovery + g * locomotion
+        return mean, g, alpha
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.forward_with_gates(x)[0]
 
 
 class HierarchicalMoEActor(GoalMLPModel):
-    """沿用 RSL-RL 归一化、单个高斯分布和导出器，专家只生成动作均值。"""
+    """训练时均值和方差共用一次路由，确定性回放和导出仅使用均值。"""
 
     def __init__(self, obs, obs_groups, obs_set, output_dim, *, hidden_dims=(512, 256, 128),
                  gate_width=64, command_gate_start=COMMAND_GATE_START, command_gate_end=COMMAND_GATE_END,
@@ -76,9 +106,22 @@ class HierarchicalMoEActor(GoalMLPModel):
                          activation=activation, **kwargs)
         self.mlp = HierarchicalMoENetwork(hidden_dims, gate_width, command_gate_start, command_gate_end)
         self.architecture = dict(
-            type="hierarchical_moe_v1", hidden_dims=list(hidden_dims), gate_width=gate_width,
+            type=("hierarchical_moe_v2" if isinstance(self.distribution, ExpertGaussianDistribution)
+                  else "hierarchical_moe_v1"),
+            hidden_dims=list(hidden_dims), gate_width=gate_width,
             command_gate_start=command_gate_start, command_gate_end=command_gate_end,
         )
+
+    def forward(self, obs, masks=None, hidden_state=None, stochastic_output=False):
+        if not stochastic_output or not isinstance(self.distribution, ExpertGaussianDistribution):
+            return super().forward(obs, masks, hidden_state, stochastic_output)
+
+        # 与 RSL-RL 前馈 Actor 的批次处理保持一致，采集和 PPO 重算共用此路径。
+        if masks is not None:
+            obs = unpad_trajectories(obs, masks)
+        latent = self.get_latent(obs, masks, hidden_state)
+        self.distribution.update(self.mlp.forward_with_gates(latent))
+        return self.distribution.sample()
 
     def gate_loss(self, obs, detach_encoder=True):
         # 仅辅助 BCE 切断编码器梯度。PPO、镜像、平滑损失均使用正常的融合前向。

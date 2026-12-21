@@ -60,6 +60,11 @@ def routing_metrics(actor, storage, threshold, symmetry):
         "action_diff_recovery_walk": (recovery - walk).abs().mean(),
         "action_diff_standing_walk": (standing - walk).abs().mean(),
     }
+    # 每行取 29 个关节的平均标准差，和终端显示的融合后探索幅度区分开。
+    log_std = getattr(actor.distribution, "log_std_param", None)
+    if log_std is not None and log_std.ndim == 2:
+        for name, std in zip(("recovery", "standing", "walk"), log_std.exp().mean(-1), strict=True):
+            values["std_" + name] = std
     counts = {}
     def masked(key, value, mask):
         counts[key] = mask.sum()

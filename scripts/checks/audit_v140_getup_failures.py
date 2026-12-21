@@ -1,4 +1,4 @@
-"""Read-only paired birth audit: actor mean versus stochastic actions, delays 0/1."""
+"""Read-only paired birth audit: actor mean versus stochastic actions, delays 0/1 control periods."""
 import argparse
 import inspect
 import json
@@ -90,7 +90,10 @@ def main():
             robot = env.scene['robot']
             term = env.action_manager.get_term('joint_pos')
             ids = torch.arange(env.num_envs, device=env.device)
-            term._communication_delay_steps.copy_(ids % 2)
+            # 报告的 delay 仍按控制周期计，换算到当前训练使用的延迟单位。
+            period = cfg.decimation if term._physics_delay else 1
+            term._communication_delay_steps.copy_((ids % 2) * period)
+            report["delay_unit_ms"] = env.step_dt * 1000.0
             stochastic = ids % 4 >= 2
             if args.swap_stochastic:
                 stochastic = ~stochastic
@@ -105,9 +108,9 @@ def main():
                                                        robot.data.root_quat_w.torch), -1).cpu().tolist())
             update = state.update
 
-            def capture(height, ru, tu, feet, speed, spin, dt, c):
+            def capture(height, ru, tu, feet, speed, spin, dt, c, **kwargs):
                 old = state.mode.clone()
-                update(height, ru, tu, feet, speed, spin, dt, c)
+                update(height, ru, tu, feet, speed, spin, dt, c, **kwargs)
                 values = dict(height=height, root_tilt=ru.clamp(-1, 1).acos() * 180 / math.pi,
                               torso_tilt=tu.clamp(-1, 1).acos() * 180 / math.pi,
                               speed=speed, spin=spin, old_mode=old, new_mode=state.mode,
