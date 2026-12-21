@@ -102,3 +102,14 @@ docs/superpowers/
 /data/motions/x2_v140_repaired/work/
 
 /data/motions/x2_v140_proxy/work/
+
+# Local simulator sessions and generated Sim2Sim data. Keep Python tools tracked.
+:memory:.ses
+/sim2sim_v140/policies/*/alignment_samples.npz
+/sim2sim_v140/policies/*/collision_shapes.json
+/sim2sim_v140/policies/*/deployment.json
+/sim2sim_v140/policies/*/*.onnx.data
+/sim2sim_v140/reports/**/*.json
+/sim2sim_v140/reports/**/*.csv
+/sim2sim_v140/reports/**/*.npy
+/sim2sim_v140/reports/**/*.npz

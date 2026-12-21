@@ -11,7 +11,7 @@
   ],
   "originals_preserved": true,
   "training_manifest_changed": false,
-  "failed_experiments": "../support_twist_v2",
+  "failed_experiments_git": "7323173:data/motions/lafan_standingandrecovery/support_twist_v2",
   "right_arm_low_support_preserved": true,
   "replacement": "../support_twist_v4/motions.json"
 }
