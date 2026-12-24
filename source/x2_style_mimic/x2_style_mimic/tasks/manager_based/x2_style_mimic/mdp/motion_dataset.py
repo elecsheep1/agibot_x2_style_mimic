@@ -250,17 +250,13 @@ class MotionDataset:
         return result
 
     def sample_amp_windows(self, batch_size, num_steps=5):
-        """返回 [batch, time, feature]，窗口不跨动作边界。用于 AMP 训练。"""
+        """旧版 AMPWindowPPO 使用的整库采样。V140 按 reference_pool.py 分池采样。"""
         if num_steps < 2:
             raise ValueError("AMP 窗口至少需要两帧")
         if bool((self.lengths < num_steps).any()):
             raise ValueError("motions 中至少有一条动作帧数小于 num_steps")
 
         motion_ids = self._sample_motion_ids(batch_size)            # 选择 batch_size 条动作。
-        # 计算每个样本的合法起始帧数量
-        '''
-        对于每条动作，其合法的起始帧数量为：动作总帧数 - 窗口大小 + 1
-        '''
         valid_starts = self.lengths[motion_ids] - num_steps + 1
         # 随机选择每个窗口的起始帧
         start_frames = torch.floor(

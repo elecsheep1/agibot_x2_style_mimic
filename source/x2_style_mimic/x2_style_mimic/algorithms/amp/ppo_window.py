@@ -1,4 +1,4 @@
-"""多动作、五帧 AMP：新版算法，独立于旧版 AMPPPO。"""
+"""历史算法 AMPWindowPPO，保留旧模型加载路径。V140 训练见 ppo_goal_window.py。"""
 
 from copy import deepcopy
 

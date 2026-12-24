@@ -10,13 +10,12 @@ from typing import TYPE_CHECKING
 import torch
 
 from isaaclab.managers import ManagerTermBase, SceneEntityCfg
-from isaaclab.utils.math import wrap_to_pi
 
 if TYPE_CHECKING:
-    from isaaclab.assets import Articulation
     from isaaclab.envs import ManagerBasedRLEnv
 
 
+# 旧速度任务使用此项。V140 的滑移惩罚见 mdp/locomotion/locomotion.py。
 def feet_slide(
     env: ManagerBasedRLEnv,
     sensor_cfg: SceneEntityCfg,
@@ -59,16 +58,6 @@ def self_contact_history_count(
     """
     return (force_history > force_threshold).sum(dim=-1).float()
 
-
-# def self_contact_penalty(
-#     env: ManagerBasedRLEnv,
-#     sensor_cfg: SceneEntityCfg,
-# ) -> torch.Tensor:
-#     """历史自身接触计数，读取缓存而不推进传感器。"""
-#     sensor = env.scene.sensors[sensor_cfg.name]
-#     return self_contact_history_count(
-#         sensor.force_history, sensor.cfg.force_threshold
-#     )
 
 def self_contact_pressure_cost(
     pair_force: torch.Tensor,           # 每个刚体配对之间的接触力大小。

@@ -1,7 +1,6 @@
-"""新版多动作环境：保留 AMP 终止状态，并输出独立成功统计。"""
+"""V140 与 v1.3 共用的环境步进、重置及回合统计。"""
 
 import torch
-import math
 
 from isaaclab.envs import ManagerBasedRLEnv
 from isaaclab.managers import SceneEntityCfg
@@ -13,34 +12,18 @@ from .mdp.amp import (
     amp_observation,
 )
 from .mdp.getup.getup_assist import GetUpAssist
-from .mdp.getup.getup_births import (
-    GETUP_BIRTH_NAMES, PUSH_RSI, ROLL_FAILURE_RSI, STANDING_RSI, WALK_RSI,
-)
+from .mdp.getup.getup_births import PUSH_RSI, STANDING_RSI, WALK_RSI
+from .episode_metrics import log_episode_metrics
 from .mdp.getup.goal_mode import LOCOMOTION, goal_state, reset_goal_mode
 from .mdp.getup.push_curriculum import get_push_curriculum
 from .joint_names import POLICY_JOINT_NAMES
-from .mdp.self_contact import (
-    reset_ground_contact_sensors,
-)
-from .mdp.getup import ground_contact_force
+from .mdp.self_contact import reset_ground_contact_sensors
+
 
 class X2AMPGetUpEnv(ManagerBasedRLEnv):
     """保留普通环境返回值，额外返回 AMP 的真实步后状态。"""
 
     def step(self, action):
-        # 势函数奖励需要本步动作执行前的状态。
-        # 放在共同父类里，X2MultiMotionGetUpEnv 和 X2SuperMimicEnv 都会经过。
-        for term_name in self.reward_manager.active_terms:
-            term_cfg = self.reward_manager.get_term_cfg(term_name)
-
-            capture = getattr(
-                term_cfg.func,
-                "capture_before_step",
-                None,
-            )
-
-            if term_cfg.weight != 0.0 and capture is not None:
-                capture(self)
         if not hasattr(self, "_amp_asset_cfg"):
             self._amp_asset_cfg = SceneEntityCfg(
                 "robot",
@@ -400,183 +383,5 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         if push_course is not None:
             log.update(push_course.metrics())
 
-        if episode_stats is None:
-            return
-
-        # 站姿出生不能抬高起身成功率或辅助课程指标。
-        if walk_course is not None:
-            rsi = episode_stats["birth_types"] == WALK_RSI
-            log["WalkRSI/active"] = float(walk_course.active)
-            log["WalkRSI/stage"] = float(walk_course.stage)
-            log["WalkRSI/static_probability"] = walk_course.static_probability
-            log["WalkRSI/episode_fraction"] = rsi.float().mean()
-            if rsi.any():
-                log["WalkRSI/fall_rate"] = episode_stats["walk_fell"][rsi].float().mean()
-                log["WalkRSI/distance"] = episode_stats["walk_distance"][rsi].mean()
-                steps = episode_stats["moving_steps"][rsi].sum().clamp_min(1)
-                log["WalkRSI/tracking_rate"] = episode_stats["tracked_steps"][rsi].sum() / steps
-                if "walk_success" in episode_stats:
-                    success = episode_stats["walk_success"][rsi].float()
-                    log["WalkRSI/success_rate"] = success
-                    if "static_walk_birth" in episode_stats:
-                        static = episode_stats["static_walk_birth"][rsi]
-                        for label, mask in (("static", static), ("dynamic", ~static)):
-                            if mask.any():
-                                log[f"WalkRSI/{label}_success_rate"] = success[mask]
-        births = episode_stats["birth_types"]
-        stand = births == STANDING_RSI
-        if "standing_source" in episode_stats and stand.any():
-            # 末态必须完整走完专项时钟、仍在静站，并满足与普通起身相同的连续保持要求。
-            duration = self.cfg.terminations.progress.params["hold_time"]
-            finished = episode_stats["finished_specialist_horizon"][stand]
-            success = finished & (episode_stats["hold_seconds"][stand] + 1e-6 >= duration)
-            log["StandingRSI/success_rate"] = success.float()
-            log["StandingRSI/ever_stable_rate"] = episode_stats["succeeded"][stand].float()
-            source = episode_stats["standing_source"][stand]
-            for index, label in enumerate(("quiet", "transition", "drift")):
-                selected = source == index
-                log[f"StandingRSI/{label}_fraction"] = selected.float()
-                if selected.any():
-                    log[f"StandingRSI/{label}_success_rate"] = success[selected].float()
-        push = births == PUSH_RSI
-        log["PushRSI/episode_fraction"] = push.float().mean()
-        if push.any():
-            log["PushRSI/sent_rate"] = episode_stats["push_sent"][push].float()
-        getup_episode = (births < 5) | (births == ROLL_FAILURE_RSI)
-        if hasattr(self, "_roll_failure_bank"):
-            log["RollRSI/episode_fraction"] = (births == ROLL_FAILURE_RSI).float()
-        if not bool(getup_episode.any()):
-            return
-        episode_stats = {
-            key: value[getup_episode] for key, value in episode_stats.items()
-        }
-
-        # 父类重置会重建 extras["log"]，所以在它之后写入。
-        log = self.extras.setdefault("log", {})
-        log["Assist/stage"] = float(
-            self._getup_assist.stage
-        )
-        log["Assist/force_cap_n"] = float(
-            self._getup_assist.levels[
-                self._getup_assist.stage
-            ]
-        )
-
-        if "post_assist_succeeded" in episode_stats:
-            post_success = episode_stats[
-                "post_assist_succeeded"
-            ]
-            log["Assist/post_withdraw_success_rate"] = (
-                post_success.float().mean().item()
-            )
-
-            zero = (
-                episode_stats["assist_episode_force_n"] == 0
-            )
-            if bool(zero.any()):
-                log["Assist/zero_force_success_rate"] = (
-                    post_success[zero].float().mean().item()
-                )
-        succeeded = episode_stats["succeeded"]
-        # 只对完整参考首帧统计。使用重置前的出生库 ID，避免中段 RSI 或再次摔倒改变分组。
-        initial = episode_stats["birth_types"] == 0
-        motion_ids = episode_stats["motion_ids"]
-        for label, names in (("prone", ("139_16", "139_17", "_prone_")),
-                             ("supine", ("_supine_",))):
-            selected = torch.zeros_like(initial)
-            for i, path in enumerate(self._getup_reference_motion_paths):
-                if any(token in str(path).split("/")[-1] for token in names):
-                    selected |= motion_ids == i
-            mask = initial & selected
-            if mask.any():
-                log[f"GetUp/{label}_initial/success_rate"] = succeeded[mask].float()
-
-        first_time = episode_stats["first_success_time"]
-        max_hold = episode_stats["max_hold_seconds"]
-        final_hold = episode_stats["hold_seconds"]
-        log["GetUp/success_rate"] = (
-            succeeded.float().mean().item()
-        )
-        log["GetUp/max_hold_seconds"] = (
-            max_hold.mean().item()
-        )
-        log["GetUp/final_hold_seconds"] = (
-            final_hold.mean().item()
-        )
-
-        required_hold = float(self.cfg.terminations.progress.params["hold_time"])
-        log["GetUp/stable_at_end_rate"] = (
-            (final_hold + 1e-6 >= required_hold).float().mean().item()
-        )
-        if "walk_started" in episode_stats:
-            walked = episode_stats["walk_started"]
-            pushed = episode_stats["natural_push"]
-            decided = episode_stats["walk_decided"]
-            if decided.any():
-                rate = walked[decided].float().mean().item()
-                log["Locomotion/walk_assignment_rate"] = rate
-                log["Locomotion/stand_assignment_rate"] = 1 - rate
-                log["Push/assignment_rate"] = pushed[decided].float().mean().item()
-                log["Push/actual_push_rate"] = episode_stats["push_sent"][decided].float().mean().item()
-            # 分母只包含抽中推扰的回合，避免静止组掩盖行走组未实际受推的情况。
-            for label, selected in (("walk", pushed & walked), ("stand", pushed & ~walked)):
-                if selected.any():
-                    log[f"Push/{label}_sent_given_assignment"] = (
-                        episode_stats["push_sent"][selected].float().mean().item()
-                    )
-            # 只统计实际完成分配的回合，保留逐回合结果供 RSL-RL 拼接后求均值。
-            # 站立要求末态站稳，行走还需至少 1 秒运动且至少一半运动步跟踪达标。
-            standing = decided & ~walked
-            stable_end = final_hold + 1e-6 >= required_hold
-            steps = episode_stats["moving_steps"]
-            walk_ok = (steps * self.step_dt >= 1.0) & (episode_stats["tracked_steps"] * 2 >= steps)
-            completed = stable_end & (~walked | walk_ok)
-            if decided.any():
-                log["Locomotion/success_rate"] = completed[decided].float()
-            if standing.any():
-                log["Locomotion/stand_success_rate"] = stable_end[standing].float()
-            if walked.any():
-                log["Locomotion/walk_distance"] = episode_stats["walk_distance"][walked].mean().item()
-                log["Locomotion/walk_fall_rate"] = episode_stats["walk_fell"][walked].float().mean().item()
-                log["Locomotion/walk_completion_rate"] = completed[walked].float()
-            interrupted = episode_stats["walk_interrupted"]
-            if interrupted.any():
-                log["Locomotion/walk_resume_rate"] = episode_stats["walk_resumed"][interrupted].float().mean().item()
-            for label, mask in (("walk", walked), ("natural_push", pushed), ("quiet", episode_stats["quiet"])):
-                if mask.any():
-                    log[f"GetUp/{label}/success_rate"] = succeeded[mask].float().mean().item()
-                    log[f"GetUp/{label}/stable_at_end_rate"] = (
-                        final_hold[mask] + 1e-6 >= required_hold
-                    ).float().mean().item()
-        if hasattr(self, "_roll_failure_bank"):
-            # 原仰卧首帧与补充 RSI 分开看，避免初态变化掩盖首帧退化。
-            for i, path in enumerate(self._getup_reference_motion_paths):
-                if "supine_roll" in path:
-                    mask = (episode_stats["birth_types"] == 0) & (episode_stats["motion_ids"] == i)
-                    if mask.any():
-                        side = "mirror" if "mirror" in path else "original"
-                        log[f"GetUp/supine_{side}/success_rate"] = succeeded[mask].float()
-        for birth_id, birth_name in GETUP_BIRTH_NAMES.items():
-            selected = episode_stats["birth_types"] == birth_id
-            if not bool(selected.any()):
-                continue
-            prefix = f"GetUp/{birth_name}"
-            log[f"{prefix}/success_rate"] = (
-                succeeded[selected].float().mean().item()
-            )
-
-            log[f"{prefix}/stable_at_end_rate"] = (
-                (final_hold[selected] + 1e-6 >= required_hold)
-                .float()
-                .mean()
-                .item()
-            )
-
-        # 只对成功回合计算首次成功时间。
-        # 本批没有成功回合时不写该指标。
-        if bool(succeeded.any()):
-            log["GetUp/first_success_seconds"] = (
-                first_time[succeeded].mean().item()
-            )
-
-        # Per-motion/row metadata remain in extras for offline acceptance reports.
+        if episode_stats is not None:
+            log_episode_metrics(self, log, episode_stats, walk_course)

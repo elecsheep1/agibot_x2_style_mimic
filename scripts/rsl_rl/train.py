@@ -3,17 +3,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Script to train RL agent with RSL-RL."""
-
-import warnings
-
-warnings.warn(
-    "scripts/reinforcement_learning/rsl_rl/train.py is deprecated. Use "
-    "`./isaaclab.sh train --rl_library rsl_rl --task <TASK>` instead. "
-    "Example: `./isaaclab.sh train --rl_library rsl_rl --task Isaac-Cartpole-v0`.",
-    DeprecationWarning,
-    stacklevel=1,
-)
+"""X2 训练入口。--task 从 Gym 注册表选择环境和 Agent 配置。"""
 
 import argparse
 import contextlib
@@ -198,7 +188,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
             env = multi_agent_to_single_agent(env)
 
-        # save resume path before creating a new log_dir
+        # 创建 runner 前确定恢复路径，避免搜索到本次训练目录。
+        resume_path = None
         if agent_cfg.resume or agent_cfg.algorithm.class_name == "Distillation":
             resume_path = get_checkpoint_path(log_root_path, agent_cfg.load_run, agent_cfg.load_checkpoint)
 
@@ -239,7 +230,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         # write git state to logs
         runner.add_git_repo_to_log(__file__)
         # load the checkpoint
-        if agent_cfg.resume or agent_cfg.algorithm.class_name == "Distillation":
+        if resume_path is not None:
             print(f"[INFO]: Loading model checkpoint from: {resume_path}")
             # load previously trained model
             runner.load(resume_path)

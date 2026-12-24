@@ -5,37 +5,37 @@
     {
       "file": "clips/x2_getup_139_16_arm_ik_A_50hz.npz",
       "mode": "recovery",
-      "weight": 0.04079881440286,
+      "weight": 0.035,
       "reference_group": "original"
     },
     {
       "file": "clips/3a3123b119_x2_lafan_subject2_prone_getup_umr_50hz.npz",
       "mode": "recovery",
-      "weight": 0.05439841920357,
+      "weight": 0.055,
       "reference_group": "original"
     },
     {
       "file": "clips/97a16b557c_x2_lafan_subject2_supine_roll_getup_umr_50hz.npz",
       "mode": "recovery",
-      "weight": 0.0783337236534,
+      "weight": 0.09,
       "reference_group": "supine_roll"
     },
     {
       "file": "clips/x2_getup_139_16_arm_ik_A_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.04079881440286,
+      "weight": 0.035,
       "reference_group": "original"
     },
     {
       "file": "clips/a21db0289d_x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.05439841920357,
+      "weight": 0.055,
       "reference_group": "original"
     },
     {
       "file": "clips/0c6853f525_x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.0783337236534,
+      "weight": 0.09,
       "reference_group": "supine_roll"
     },
     {
@@ -132,25 +132,25 @@
     {
       "file": "clips/x2_getup_CMU139_16_wide_support_50hz.npz",
       "mode": "recovery",
-      "weight": 0.06119822160429,
+      "weight": 0.05,
       "reference_group": "cmu_wide_support"
     },
     {
       "file": "clips/x2_getup_CMU139_16_mirror_wide_support_50hz.npz",
       "mode": "recovery",
-      "weight": 0.06119822160429,
+      "weight": 0.05,
       "reference_group": "cmu_wide_support"
     },
     {
       "file": "clips/x2_getup_CMU77_16_wide_support_50hz.npz",
       "mode": "recovery",
-      "weight": 0.06119822160429,
+      "weight": 0.05,
       "reference_group": "cmu_wide_support"
     },
     {
       "file": "clips/x2_getup_CMU77_16_mirror_wide_support_50hz.npz",
       "mode": "recovery",
-      "weight": 0.06119822160429,
+      "weight": 0.05,
       "reference_group": "cmu_wide_support"
     },
     {
@@ -233,38 +233,62 @@
     {
       "file": "clips/x2_lafan_fallAndGetUp2_subject2_f376_supine_roll_getup_50hz.npz",
       "mode": "recovery",
-      "weight": 0.0261112412178,
+      "weight": 0.03,
       "reference_group": "supine_roll"
     },
     {
       "file": "clips/x2_lafan_fallAndGetUp2_subject2_f376_supine_roll_getup_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.0261112412178,
+      "weight": 0.03,
       "reference_group": "supine_roll"
     },
     {
       "file": "clips/x2_lafan_fallAndGetUp1_subject1_f2097_supine_roll_getup_50hz.npz",
       "mode": "recovery",
-      "weight": 0.0261112412178,
+      "weight": 0.03,
       "reference_group": "supine_roll"
     },
     {
       "file": "clips/x2_lafan_fallAndGetUp1_subject1_f2097_supine_roll_getup_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.0261112412178,
+      "weight": 0.03,
       "reference_group": "supine_roll"
     },
     {
       "file": "clips/x2_getup_CMU139_17_umr_10s_50hz.npz",
       "mode": "recovery",
-      "weight": 0.087037470726,
+      "weight": 0.07,
       "reference_group": "cmu_prone"
     },
     {
       "file": "clips/x2_getup_CMU139_17_umr_10s_50hz_mirror.npz",
       "mode": "recovery",
-      "weight": 0.087037470726,
+      "weight": 0.07,
       "reference_group": "cmu_prone"
+    },
+    {
+      "file": "clips/90ea21b53b_x2_getup_139_16_umr_v1_50hz.npz",
+      "mode": "recovery",
+      "weight": 0.06,
+      "reference_group": "original"
+    },
+    {
+      "file": "clips/8de5b449c6_x2_getup_139_16_umr_v1_50hz_mirror.npz",
+      "mode": "recovery",
+      "weight": 0.06,
+      "reference_group": "original"
+    },
+    {
+      "file": "clips/28cd62e4f0_x2_getup_139_17_umr_v1_50hz.npz",
+      "mode": "recovery",
+      "weight": 0.03,
+      "reference_group": "original"
+    },
+    {
+      "file": "clips/982af5ecb1_x2_getup_139_17_umr_v1_50hz_mirror.npz",
+      "mode": "recovery",
+      "weight": 0.03,
+      "reference_group": "original"
     }
   ]
 }

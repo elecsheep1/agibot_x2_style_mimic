@@ -1,11 +1,11 @@
-"""新版多动作、五帧 AMP 训练配置。"""
+"""V140 的 MoE、AMP 与镜像设置。共用 PPO 和 Critic 配置见 rsl_rl_ppo_cfg.py。"""
 
 from isaaclab.utils.configclass import configclass
-from isaaclab_rl.rsl_rl import RslRlMLPModelCfg, RslRlPpoAlgorithmCfg
+from isaaclab_rl.rsl_rl import RslRlMLPModelCfg
 from isaaclab_rl.rsl_rl.symmetry_cfg import RslRlSymmetryCfg
 
 from x2_style_mimic.utils.command_gate import COMMAND_GATE_START, COMMAND_GATE_END
-from .rsl_rl_ppo_cfg import PPORunnerCfg
+from .rsl_rl_ppo_cfg import AMPAlgorithmCfg, PPORunnerCfg
 from .symmetry import mirror_actor
 from ..x2_v140_getup_env_cfg import AMP_MOTION_MANIFEST
 from ..joint_names import POLICY_JOINT_NAMES
@@ -18,7 +18,7 @@ class X2ExpertGaussianCfg(RslRlMLPModelCfg.DistributionCfg):
     class_name = "x2_style_mimic.algorithms.moe.moe_actor:ExpertGaussianDistribution"
     init_std: tuple[float, float, float] = (
         1.0,  # Recovery / Balance
-        0.6,  # Standing
+        1.0,  # Standing
         1.0,  # Walk
     )
     std_type: str = "log"
@@ -39,7 +39,7 @@ class X2MoEActorCfg(RslRlMLPModelCfg):
 
 
 @configclass
-class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
+class V140MultiMotionAMPAlgorithmCfg(AMPAlgorithmCfg):
     class_name = (
         "x2_style_mimic.algorithms.amp."
         "ppo_goal_window:GoalAMPWindowPPO"
@@ -57,7 +57,7 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "gate_loss_coef": 0.10,
         "gate_aux_detach_encoder": True,
         "manifest_file": str(AMP_MOTION_MANIFEST),
-        # AMP 单独细分 Locomotion，状态机与任务权重仍为三项。
+        # AMP 将 Locomotion 拆为 Standing 和 Walk。任务权重有四项，风格倍率按三种物理状态设置。
         "amp_pool_file": str(AMP_MOTION_MANIFEST.with_name("amp_pools.json")),
 
         # 完整关节集合用于重置数据检查。
@@ -72,10 +72,10 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
         "num_steps": 5,
         # 四项任务独立加权，Standing 和 Walk 同属 Locomotion。
         "task_reward_weights": (
-            8.0,  # Recovery
-            12.0,  # Standing
+            30.0,  # Recovery
+            35.0,  # Standing
             0.0,   # BalanceRecovery
-            13.0,  # Walk
+            30.0,  # Walk
         ),
 
         # 在风格课程权重基础上，分别调整三阶段强度。
@@ -123,44 +123,18 @@ class V140MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
 
 @configclass
 class X2V140MultiMotionAMPRunnerCfg(PPORunnerCfg):
-    experiment_name = "x2_prone_multimotion"
     run_name = "goalamp_x2_v140"
     obs_groups = {
         "actor": ["policy", "velocity_command"],
         "critic": ["policy", "velocity_command", "privileged", "goal", "specialist_context"],
     }
     actor = X2MoEActorCfg()
-    resume = False
-
-    def __post_init__(self):
-        # Critic 保留 goal，只归一化身体和 privileged 观测。
-        self.critic.class_name = (
-            "x2_style_mimic.algorithms.amp.goal_model:GoalMLPModel"
-        )
-
-        self.actor.obs_normalization = True
-        self.critic.obs_normalization = True
-
-    algorithm: V140MultiMotionAMPAlgorithmCfg = (
-        V140MultiMotionAMPAlgorithmCfg(
-            value_loss_coef=1.0,
-            use_clipped_value_loss=True,
-            clip_param=0.2,
-            entropy_coef=0.002,
-            num_learning_epochs=5,
-            num_mini_batches=4,
-            learning_rate=1.0e-3,
-            schedule="adaptive",
-            gamma=0.99,
-            lam=0.95,
-            desired_kl=0.01,
-            max_grad_norm=1.0,
-            # 仅在训练时约束 Actor 左右对称，推理保持单次前向。
-            symmetry_cfg=RslRlSymmetryCfg(
-                use_data_augmentation=False,
-                use_mirror_loss=True,
-                data_augmentation_func=mirror_actor,
-                mirror_loss_coeff=0.10,
-            ),
-        )
+    algorithm: V140MultiMotionAMPAlgorithmCfg = V140MultiMotionAMPAlgorithmCfg(
+        # 仅在训练时约束 Actor 左右对称，推理保持单次前向。
+        symmetry_cfg=RslRlSymmetryCfg(
+            use_data_augmentation=False,
+            use_mirror_loss=True,
+            data_augmentation_func=mirror_actor,
+            mirror_loss_coeff=0.10,
+        ),
     )

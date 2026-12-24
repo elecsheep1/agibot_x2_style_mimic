@@ -28,12 +28,12 @@ class RollFailureTests(unittest.TestCase):
         entries = json.loads(manifest.read_text())["motions"]
         amp = json.loads(config.AMP_MOTION_MANIFEST.read_text())["motions"]
         recovery = {item["file"] for item in amp if item["mode"] == "recovery" and item["weight"] > 0}
-        revised = [item for item in entries if "bank_reference_file" in item]
+        revised = [item for item in entries if "arm_ik_A" in item["file"]]
         self.assertEqual(len(revised), 2)
         for item in revised:
             self.assertIn(item["file"], recovery)
             self.assertGreater(item["weight"], 0)
-            self.assertNotEqual(item["file"], item["bank_reference_file"])
+            self.assertNotIn(item["file"], [e["file"] for e in entries[:8]])
             with np.load(manifest.parent / item["file"]) as clip:
                 names = clip["joint_names"].tolist()
                 np.testing.assert_allclose(clip["time_s"].reshape(-1), np.arange(351) / 50, atol=1e-6)
@@ -46,17 +46,18 @@ class RollFailureTests(unittest.TestCase):
     def test_birth_probabilities_before_and_after_walk(self):
         cfg = config.X2V140MultiMotionGetUpEnvCfg()
         mix = cfg.events.reset_from_reference.params["birth_probabilities"]
-        expected = [.24, .08, .20, .07, .01, 0., .10, .10, .20]
+        expected = [.08, .14, .20, .12, .02, 0., .10, .04, .20, .10]
         for weights in (mix, dict(reversed(mix.items()))):
             np.testing.assert_allclose(resolve_birth_probabilities(weights), expected)
         np.testing.assert_allclose(
             resolve_birth_probabilities(mix, training=False),
-            [.24, .08, .60, .07, .01, 0., 0., 0., 0.],
+            [.08, .14, .64, .12, .02, 0., 0., 0., 0., 0.],
         )
         self.assertEqual(mix["reference_rsi"], .20)
-        legacy = dict(mix, reference_rsi=.30, push_rsi=.10)
+        legacy = dict(mix, reference_rsi=.40, push_rsi=.10)
+        del legacy["real_rsi"]
         del legacy["standing_rsi"]
-        np.testing.assert_allclose(resolve_birth_probabilities(legacy), [.24, .08, .30, .07, .01, .1, .1, .1])
+        np.testing.assert_allclose(resolve_birth_probabilities(legacy), [.08, .14, .40, .12, .02, .1, .1, .04])
 
     def test_legacy_and_fixed_births(self):
         for i in range(5):
@@ -122,7 +123,7 @@ class RollFailureTests(unittest.TestCase):
             torch.testing.assert_close(dest[mask], value[rows[mask]])
             self.assertFalse(dest[~mask].any())
 
-    def test_recovery_roll_weight_and_disabled_births(self):
+    def test_recovery_roll_weight_and_expanded_births(self):
         entries = json.loads(config.AMP_MOTION_MANIFEST.read_text())["motions"]
         recovery = [r for r in entries if r["mode"] == "recovery"]
         supine = {r["file"]: r["weight"] for r in recovery if "supine_roll" in r["file"]}
@@ -135,7 +136,7 @@ class RollFailureTests(unittest.TestCase):
         self.assertIn(active, originals)
         for name in originals:
             mirror = active_mirror if name == active else name.removesuffix(".npz") + "_mirror.npz"
-            self.assertEqual(supine[name], 0.0783337236534 if name == active else 0.0261112412178)
+            self.assertEqual(supine[name], .09 if name == active else .03)
             self.assertEqual(supine[name], supine[mirror])
             per_window = []
             for path in (name, mirror):
@@ -145,8 +146,19 @@ class RollFailureTests(unittest.TestCase):
         self.assertAlmostEqual(sum(supine.values()) / sum(r["weight"] for r in recovery), .30)
         self.assertFalse(any("roll_failure" in r["file"] for r in entries))
         originals = json.loads(config.MOTION_MANIFEST.read_text())["motions"]
-        self.assertEqual([r["weight"] for r in originals], [1., 0., 1., 1.] * 2)
-        self.assertTrue(all(("139_17" in r["file"]) == (r["weight"] == 0.) for r in originals))
+        self.assertEqual([r["weight"] for r in originals], [1.] * 10 + [.35] * 4)
+        self.assertEqual(sum("139_17" in r["file"] for r in originals), 2)
+        self.assertCountEqual([e["file"] for e in originals[10:]],
+                              [f for f in supine if "fallAndGetUp" in f])
+        params = config.X2V140MultiMotionGetUpEnvCfg().events.reset_from_reference.params
+        bounds = params["transition_frame_ranges"]
+        self.assertEqual(len(bounds), len(originals))
+        for entry, interval in zip(originals, bounds):
+            with np.load(config.MOTION_MANIFEST.parent / entry["file"]) as clip:
+                self.assertEqual(interval, (0, len(clip["time_s"]) - 1))
+        self.assertAlmostEqual(sum(e["weight"] for e in originals if "supine_roll" in e["file"])
+                               / sum(e["weight"] for e in originals), 3.4 / 11.4)
+
 
 
 if __name__ == "__main__":

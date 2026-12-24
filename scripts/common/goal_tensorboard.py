@@ -21,7 +21,7 @@ CONSOLE_KEYS = {
     "Assist/zero_force_success_rate",
     *(f"GetUp/{birth}/success_rate" for birth in (
         "reference_initial", "perturbed_initial", "reference_rsi",
-        "simulated_fall", "pre_entrapment", "roll_failure_rsi",
+        "simulated_fall", "pre_entrapment", "roll_failure_rsi", "real_rsi",
     )),
 }
 

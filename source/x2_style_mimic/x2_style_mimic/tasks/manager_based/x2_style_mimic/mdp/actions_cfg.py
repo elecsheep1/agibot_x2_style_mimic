@@ -8,6 +8,10 @@ class LimitedJointPositionActionCfg(JointPositionActionCfg):
         "mdp.actions:LimitedJointPositionAction"
     )
 
+    # 默认关闭，其他任务继续使用原来的动作链路。
+    average_policy_inputs: bool = False
+    wrist_roll_torque_fraction: float | None = None
+
     track_substep_torque: bool = False
     target_velocity_fraction: float = 0.5
     # 默认沿用控制步，V140 可以单独开启物理步延迟。

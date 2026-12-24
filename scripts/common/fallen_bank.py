@@ -121,6 +121,7 @@ def reset_from_bank_for_eval(
     zero_initial_frame_velocity=False, height_offset=0.01,
     transition_frame_ranges=None, perturb_state_bank=None, recovery_state_bank=None,
     birth_probabilities=None, bank_rows=None, bank_center_xy=False, roll_failure_state_bank=None,
+    real_state_bank=None, real_base_fraction=None,  # 固定验收仅使用指定的 bank_rows。
 ):
     """Fixed bank evaluation, independent of mixed training birth probabilities."""
     import torch

@@ -1,7 +1,7 @@
 """Recovery, Locomotion and BalanceRecovery. Update before rewards."""
 import math
 import torch
-from isaaclab.managers import ManagerTermBase, SceneEntityCfg
+from isaaclab.managers import SceneEntityCfg
 from .getup import ground_contact_force
 
 RECOVERY, LOCOMOTION, BALANCE_RECOVERY = 0, 1, 2

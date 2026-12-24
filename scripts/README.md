@@ -59,9 +59,17 @@ python scripts/replay/replay_x2_reference.py \
 
 ## 策略训练与验收
 
+V140 使用 [项目首页的训练命令和代码导航](../README.md)。回放时显式传入任务名，确保使用 V140 的模型和配置。
+
+```bash
+python scripts/rsl_rl/multimotion/play.py --task X2-V140-Prone-MultiMotion-v0 --checkpoint /absolute/path/model.pt --num_envs 16 --viz kit
+```
+
+旧版 `X2-Prone-MultiMotion-v0` 及其专项工具使用下面的入口。
+
 ```bash
 python scripts/rsl_rl/train.py --task X2-Prone-MultiMotion-v0 --num_envs 1024 --viz none
-python scripts/rsl_rl/multimotion/play.py --checkpoint /absolute/path/model.pt --num_envs 16 --viz kit
+python scripts/rsl_rl/multimotion/play.py --task X2-Prone-MultiMotion-v0 --checkpoint /absolute/path/model.pt --num_envs 16 --viz kit
 python scripts/rsl_rl/multimotion/play_transition.py --checkpoint /absolute/path/model.pt --num_envs 16 --birth-frames 215 340 450 270 --viz kit
 ```
 

@@ -277,7 +277,7 @@ class WalkTests(unittest.TestCase):
         symmetry = cfg.to_dict()["algorithm"]["symmetry_cfg"]
         self.assertTrue(symmetry["use_mirror_loss"])
         self.assertFalse(symmetry["use_data_augmentation"])
-        self.assertEqual(symmetry["mirror_loss_coeff"], 0.05)
+        self.assertEqual(symmetry["mirror_loss_coeff"], 0.10)
         self.assertIs(cfg.algorithm.symmetry_cfg.data_augmentation_func, mirror.mirror_actor)
         self.assertEqual(cfg.actor.class_name, "x2_style_mimic.algorithms.moe.moe_actor:HierarchicalMoEActor")
         obs = TensorDict({"policy": torch.randn(5, 465), "velocity_command": torch.randn(5, 3)}, [5])
@@ -793,30 +793,40 @@ class WalkTests(unittest.TestCase):
         cfg = X2V140MultiMotionAMPRunnerCfg().algorithm.amp_cfg
         pool = PhaseReference(cfg, 'cpu')
         self.assertEqual(len(pool.pools), 4)
-        # 只启用重新重定向的 10 秒版和镜像，旧的 139_17 仍不参与 AMP。
-        pair = {i: path.name for i, path in enumerate(pool.dataset.paths) if "139_17" in path.name}
-        self.assertCountEqual(pair.values(), [
-            "x2_getup_CMU139_17_umr_10s_50hz.npz",
-            "x2_getup_CMU139_17_umr_10s_50hz_mirror.npz",
-        ])
-        self.assertTrue(set(pair).issubset(dict(pool.pools[0])))
-        self.assertTrue(set(pair).isdisjoint(i for group in pool.pools[1:] for i, _ in group))
-        for i in pair:
-            torch.testing.assert_close(dict(pool.pools[0])[i], torch.arange(497))
+        # 部署版的两对动作只进 Recovery，保留新版 139_17 的全部窗口。
+        expected = {
+            "90ea21b53b_x2_getup_139_16_umr_v1_50hz.npz": (347, .06),
+            "8de5b449c6_x2_getup_139_16_umr_v1_50hz_mirror.npz": (347, .06),
+            "28cd62e4f0_x2_getup_139_17_umr_v1_50hz.npz": (513, .03),
+            "982af5ecb1_x2_getup_139_17_umr_v1_50hz_mirror.npz": (513, .03),
+            "x2_getup_CMU139_17_umr_10s_50hz.npz": (497, .07),
+            "x2_getup_CMU139_17_umr_10s_50hz_mirror.npz": (497, .07),
+        }
+        others = {i for group in pool.pools[1:] for i, _ in group}
+        actual = {}
+        for (i, starts), weight in zip(pool.pools[0], pool.weights[0]):
+            name = pool.dataset.paths[i].name
+            if name in expected:
+                self.assertNotIn(i, others)
+                count, prob = expected[name]
+                torch.testing.assert_close(starts, torch.arange(count))
+                self.assertAlmostEqual(float(weight), prob, places=6)
+                actual[name] = i
+        self.assertEqual(set(actual), set(expected))
         expected_loco = torch.tensor([.8] + [.20 / 7] * 7)
         torch.testing.assert_close(pool.weights[1], expected_loco)
         self.assertEqual(pool.sample(1, 4).shape, (4, 5, 175))
-        self.assertEqual(list(map(len, pool.pools)), [16, 8, 11, 3])
+        self.assertEqual(list(map(len, pool.pools)), [20, 8, 11, 3])
         added = {i for i, path in enumerate(pool.dataset.paths) if "wide_support" in str(path)}
         self.assertEqual(len(added), 4)
         self.assertTrue(added.issubset({i for i, _ in pool.pools[0]}))
         self.assertTrue(added.isdisjoint({i for group in pool.pools[1:] for i, _ in group}))
         expected_recovery = torch.tensor(
-            [.046875, .0625, .09] * 2 + [.0703125] * 4 + [.03] * 4 + [.10] * 2
+            [.035, .055, .09] * 2 + [.05] * 4 + [.03] * 4 + [.07] * 2 + [.06, .06, .03, .03]
         )
         torch.testing.assert_close(pool.weights[0], expected_recovery)
         added_mass = sum(float(w) for (i, _), w in zip(pool.pools[0], pool.weights[0]) if i in added)
-        self.assertAlmostEqual(added_mass, .28125, places=6)
+        self.assertAlmostEqual(added_mass, .20, places=6)
         torch.testing.assert_close(pool.weights[3], torch.tensor([.3, .4, .3]))
         # 按初始根朝向下的胸部水平位移，以主轴划分四个摔倒方向。
         import json

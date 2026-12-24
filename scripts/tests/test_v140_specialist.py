@@ -6,6 +6,7 @@ import torch
 
 from x2_style_mimic.algorithms.amp.ppo_goal_window import route_advantages
 from x2_style_mimic.tasks.manager_based.x2_style_mimic import x2_v140_getup_env_cfg as config
+from x2_style_mimic.tasks.manager_based.x2_style_mimic.episode_metrics import log_episode_metrics
 from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup import specialist as sp
 from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.getup_births import resolve_birth_probabilities
 from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.goal_mode import goal_state
@@ -19,6 +20,34 @@ class SpecialistTests(unittest.TestCase):
         self.probs = resolve_birth_probabilities(cfg.events.reset_from_reference.params["birth_probabilities"])
         self.ids = torch.arange(4096)
         self.births = sp.sample_births(self.env, self.ids, self.probs)
+
+    def test_episode_metrics_separate_specialist_births(self):
+        env = self.env
+        env._getup_assist = NS(stage=0, levels=[100.0])
+        env._getup_reference_motion_paths = ["example_prone_0.npz"]
+        course = NS(active=True, stage=0, static_probability=0.1)
+        stats = {
+            "birth_types": torch.tensor([0, sp.STANDING_RSI, sp.WALK_RSI]),
+            "motion_ids": torch.zeros(3, dtype=torch.long),
+            "hold_seconds": torch.tensor([0., 3., 1.]),
+            "max_hold_seconds": torch.tensor([1., 4., 1.]),
+            "first_success_time": torch.tensor([-1., 3., -1.]),
+            "succeeded": torch.tensor([False, True, False]),
+            "standing_source": torch.tensor([-1, 1, -1]),
+            "finished_specialist_horizon": torch.tensor([False, True, True]),
+            "walk_fell": torch.zeros(3, dtype=torch.bool),
+            "walk_distance": torch.tensor([0., 0., 2.]),
+            "moving_steps": torch.tensor([0, 0, 100]),
+            "tracked_steps": torch.tensor([0, 0, 80]),
+            "walk_success": torch.tensor([False, False, True]),
+        }
+        log = {}
+        log_episode_metrics(env, log, stats, course)
+        self.assertEqual(log["GetUp/success_rate"], 0.0)
+        self.assertNotIn("GetUp/first_success_seconds", log)
+        self.assertEqual(log["StandingRSI/transition_success_rate"].item(), 1.0)
+        self.assertEqual(log["WalkRSI/success_rate"].item(), 1.0)
+        self.assertAlmostEqual(log["WalkRSI/tracking_rate"].item(), 0.8)
 
     def test_slots_and_partial_resets(self):
         slots = self.env._specialists

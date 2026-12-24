@@ -32,12 +32,13 @@ class LimitedJointPositionAction(JointPositionAction):
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
 
-        if not 0.0 < cfg.target_velocity_fraction <= 1.0:
-            raise ValueError("target_velocity_fraction 必须在 (0, 1] 内")
+        if not 0.0 < cfg.target_velocity_fraction <= 1.5:
+            raise ValueError("target_velocity_fraction 必须在 (0, 1.5] 内")
 
         self._control_dt = env.step_dt
         self.action_metrics = None
         self.torque_history = None
+
         if cfg.track_substep_torque:
             self.torque_history = self._asset.data.joint_pos.torch.new_zeros(
                 (int(env.cfg.decimation), env.num_envs, len(self._joint_names)))
@@ -89,6 +90,25 @@ class LimitedJointPositionAction(JointPositionAction):
             .repeat(self._delay_queue_size, 1, 1)
         )
 
+        self._average_inputs = getattr(cfg, "average_policy_inputs", False)
+        self._roll_fraction = getattr(cfg, "wrist_roll_torque_fraction", None)
+
+        # 意图在腕部保护前保存，下一次限速仍以保护后发送的目标为准。
+        self._intent = self._previous_target.clone()
+        self._previous_intent = self._intent.clone()
+        self._previous_velocity = torch.zeros_like(self._intent)
+
+        self._has_previous = torch.zeros_like(
+            self._intent[:, :1], dtype=torch.bool
+        )
+
+        if self._roll_fraction is not None:
+            if not self._physics_delay or not 0.0 < self._roll_fraction <= 1.0:
+                raise ValueError("腕部投影要求物理步延迟，且比例在 (0, 1] 内")
+            names = ("left_wrist_roll_joint", "right_wrist_roll_joint")
+            self._roll_cols = [self._joint_names.index(name) for name in names]
+            self._roll_ids = [self._asset.joint_names.index(name) for name in names]
+
         self._delay_env_ids = torch.arange(
             self.num_envs,
             device=self.device,
@@ -111,10 +131,55 @@ class LimitedJointPositionAction(JointPositionAction):
     def sent_action(self) -> torch.Tensor:
         """
         限位、限速之后，通信延迟之前的位置目标残差。
-        - _previous_target 保存上一控制步发送的位置目标。
+        - _previous_target 保存腕部保护后的真实发送目标。
         - _offset 是默认关节位置。
         """
         return (self._previous_target - self._offset) / self._scale
+
+    def _velocity_rel(self):
+        data, ids = self._asset.data, self._joint_ids
+        return data.joint_vel.torch[:, ids] - data.default_joint_vel.torch[:, ids]
+
+    @property
+    def policy_velocity(self):
+        # 观测读取无副作用。reset 后首拍直接使用当前速度。
+        current = self._velocity_rel()
+        if not self._average_inputs:
+            return current
+        return torch.where(self._has_previous, (current + self._previous_velocity) * 0.5, current)
+
+    @property
+    def policy_action(self):
+        # C 方案只反馈限位限速后的意图，原 sent_action 继续代表真实发送目标。
+        current = (self._intent - self._offset) / self._scale
+        if not self._average_inputs:
+            return current
+        previous = (self._previous_intent - self._offset) / self._scale
+        return (current + previous) * 0.5
+
+    def _project_wrist_roll(self, previous, max_delta, lower, upper):
+        """按当前关节状态反解允许的目标位置，只修正两侧腕 Roll。"""
+        data, ids, cols = self._asset.data, self._roll_ids, self._roll_cols
+        kp = data.joint_stiffness.torch[:, ids]
+        kd = data.joint_damping.torch[:, ids]
+        q = data.joint_pos.torch[:, ids]
+        dq = data.joint_vel.torch[:, ids]
+        dq_target = data.joint_vel_target.torch[:, ids]
+        cap = self._roll_fraction * data.joint_effort_limits.torch[:, ids]
+        bias = kd * (dq - dq_target)
+        denom = kp.clamp_min(1.e-6)
+        low = q + (bias - cap) / denom
+        high = q + (bias + cap) / denom
+
+        hard_low = torch.maximum(lower[:, cols], previous[:, cols] - max_delta[:, cols])
+        hard_high = torch.minimum(upper[:, cols], previous[:, cols] + max_delta[:, cols])
+        intent = self._intent[:, cols]
+        # 优先取交集。无交集时，选离力矩区间最近的位置和限速允许值。
+        left = torch.maximum(low, hard_low)
+        right = torch.minimum(high, hard_high)
+        closest = torch.where(low > hard_high, hard_high, hard_low)
+        projected = torch.where(left <= right, intent.clamp(min=left, max=right), closest)
+        self._previous_target[:, cols] = torch.where(kp > 0, projected, intent)
 
     def apply_actions(self):
         if self._physics_delay:
@@ -195,14 +260,16 @@ class LimitedJointPositionAction(JointPositionAction):
             self._delay_targets[0].copy_(self._previous_target)
             self._substep_index = 0
 
-        # 保存本步经过限位、限速后的发送目标。
-        # 同时作为下一步限速以及 last_action 的数据来源。
-        self._previous_target.copy_(
-            (previous + delta).clamp(
-                min=lower,
-                max=upper,
-            )
-        )
+        # 每控制步推进一次。此时物理仿真尚未执行本步动作。
+        if self._average_inputs:
+            self._previous_velocity.copy_(self._velocity_rel())
+            self._previous_intent.copy_(self._intent)
+            self._has_previous.fill_(True)
+
+        self._intent.copy_((previous + delta).clamp(min=lower, max=upper))
+        self._previous_target.copy_(self._intent)
+        if self._roll_fraction is not None:
+            self._project_wrist_roll(previous, max_delta, lower, upper)
 
         if self.frequency is not None:
             self.frequency_sample = self.frequency.push(self._raw_actions, self._previous_target)
@@ -254,6 +321,10 @@ class LimitedJointPositionAction(JointPositionAction):
             max=limits[ids, :, 1],
         )
 
+        self._intent[ids] = target
+        self._previous_intent[ids] = target
+        self._previous_velocity[ids] = 0.0
+        self._has_previous[ids] = False
         self._previous_target[ids] = target
         self._processed_actions[ids] = target
         self._target_limit_cost[ids] = 0.0

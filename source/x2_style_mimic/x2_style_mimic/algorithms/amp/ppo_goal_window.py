@@ -194,21 +194,26 @@ class GoalAMPWindowPPO(SmoothPPO):
     def _clear_metrics(self):
         self.sample_sums = {}
         self.online = {}
-        self.metrics={};self.metric_count=0;self.new_windows=[0]*self.num_heads;self.opportunities=0
+        self.metrics = {}
+        self.metric_count = 0
+        self.new_windows = [0] * self.num_heads
+        self.opportunities = 0
 
-    def act(self,obs):
-        if self.waiting:raise RuntimeError('act called twice')
-        current=obs['amp'].to(self.device)
-        # Goal group: one-hot, enter timer, exit timer, success. Keep separate from history.
-        if obs['goal'].shape[-1] != self.num_modes + (6 if self.multi_head else 3):
+    def act(self, obs):
+        if self.waiting:
+            raise RuntimeError("act called twice")
+        current = obs["amp"].to(self.device)
+        if obs["goal"].shape[-1] != self.num_modes + (6 if self.multi_head else 3):
             raise ValueError("Goal observation and AMP mode count disagree")
-        mode=obs['goal'][:,:self.num_modes].argmax(-1).long().to(self.device)
+        mode = obs["goal"][:, :self.num_modes].argmax(-1).long().to(self.device)
         if self.history is None:
+            steps = self.amp_cfg["num_steps"]
             with torch.inference_mode(False):
-                self.history=AMPHistory(len(current),current.shape[-1],self.amp_cfg['num_steps'],self.device)
-                self.mode_history=torch.full((len(current),self.amp_cfg['num_steps']),-1,dtype=torch.long,device=self.device)
-        fresh=self.history.counts==0
+                self.history = AMPHistory(len(current), current.shape[-1], steps, self.device)
+                self.mode_history = torch.full((len(current), steps), -1, dtype=torch.long, device=self.device)
+        fresh = self.history.counts == 0
         self.history.begin(current)
+        # 同一物理状态 Locomotion 根据指令进入 Standing 或 Walk 判别头。
         self.action_route = mode
         if self.split_locomotion:
             self.action_command = obs["velocity_command"].clone()
@@ -216,28 +221,57 @@ class GoalAMPWindowPPO(SmoothPPO):
             self.action_route = amp_route(mode, self.action_command, self.stand_threshold)
         self.mode_history[fresh] = -1
         self.mode_history[:, -1] = self.action_route
-        self.action_mode=mode.clone();action=super().act(obs);self.waiting=True
+        self.action_mode = mode.clone()
+        action = super().act(obs)
+        self.waiting = True
         return action
 
-    def process_env_step(self,obs,rewards,dones,extras):
-        if not self.waiting:raise RuntimeError('process_env_step without act')
-        done=dones.to(self.device).bool()
-        if not torch.equal(done,extras['amp_terminal_mask'].to(self.device).bool()):raise RuntimeError('Terminal capture mismatch')
+    def process_env_step(self, obs, rewards, dones, extras):
+        """用执行动作时的模式加权，用步后且重置前的状态更新 AMP 窗口。"""
+        if not self.waiting:
+            raise RuntimeError("process_env_step without act")
+        done = dones.to(self.device).bool()
+        if not torch.equal(done, extras["amp_terminal_mask"].to(self.device).bool()):
+            raise RuntimeError("Terminal capture mismatch")
         if self.style_weight_curriculum.enabled:
-            progress = extras["getup_progress"]
-            birth_types = progress["birth_types"].to(self.device).long()
-            zero_assist = progress["zero_assist_episode"].to(self.device).bool()
-            eligible = done & zero_assist & (birth_types != 2) & (birth_types < 5)
-            if bool(eligible.any()):
-                success = progress["succeeded"].to(self.device).bool()
-                stable = progress["stable_at_end"].to(self.device).bool()
-                self.style_weight_curriculum.observe(
-                    success[eligible].detach().cpu().tolist(),
-                    stable[eligible].detach().cpu().tolist(),
-                )
-        # next_mode is the transition snapshot BEFORE autoreset, not obs['goal'].
-        following_mode=extras['goal_next_mode'].to(self.device).long()
-        windows,valid=self.history.advance(extras['amp_next_state'].to(self.device),done)
+            self._observe_style_curriculum(done, extras["getup_progress"])
+
+        following_mode = extras["goal_next_mode"].to(self.device).long()
+        raw, online_scores, valid = self._score_windows(obs, extras, done, following_mode)
+        action_mode = self.action_mode.to(rewards.device)
+        task = extras["goal_task_reward"].to(rewards.device)
+        task_part, style_part, regularization = self._mix_rewards(rewards, task, raw, action_mode, extras)
+        mixed = task_part + style_part + regularization
+
+        self._record_online(extras, action_mode, valid, raw, online_scores, task_part, style_part, regularization)
+        if self.transitions is not None:
+            self.transitions.record(action_mode, following_mode, done, self.mode_history, valid, mixed)
+        self.mode_history[done] = -1
+        if not torch.isfinite(mixed).all():
+            raise ValueError("Nonfinite mixed reward")
+        self._record_step_metrics(
+            action_mode, following_mode, task=task, task_scaled=task_part, style_raw=raw,
+            style_scaled=style_part, regularization=regularization, valid_window=valid.float(),
+        )
+        super().process_env_step(obs, mixed, dones, extras)
+        self.waiting = False
+
+    def _observe_style_curriculum(self, done, progress):
+        """动态风格课程启用时才收集无辅助回合。"""
+        birth_types = progress["birth_types"].to(self.device).long()
+        zero_assist = progress["zero_assist_episode"].to(self.device).bool()
+        eligible = done & zero_assist & (birth_types != 2) & (birth_types < 5)
+        if bool(eligible.any()):
+            success = progress["succeeded"].to(self.device).bool()
+            stable = progress["stable_at_end"].to(self.device).bool()
+            self.style_weight_curriculum.observe(
+                success[eligible].detach().cpu().tolist(),
+                stable[eligible].detach().cpu().tolist(),
+            )
+
+    def _score_windows(self, obs, extras, done, following_mode):
+        """只对同一判别头内连续有效的窗口打分、入池。"""
+        windows, valid = self.history.advance(extras["amp_next_state"].to(self.device), done)
         if self.amp_cfg.get("amp_joint_version"):
             # advance 返回独立窗口，差分不会改写历史或跨 reset。无效窗口不进奖励或经验池。
             align_joint_velocity(windows, self.amp_cfg["step_dt"])
@@ -249,30 +283,30 @@ class GoalAMPWindowPPO(SmoothPPO):
         self.mode_history[:, :-1] = self.mode_history[:, 1:].clone()
         self.mode_history[:, -1] = modes
         valid &= (self.mode_history == modes[:, None]).all(-1)
-        raw=torch.zeros(len(done),device=self.device)
+        raw = torch.zeros(len(done), device=self.device)
         online_scores = torch.zeros_like(raw)
         if bool(valid.any()):
             with torch.no_grad():
-                scores=self.discriminator(windows[valid],modes[valid])
+                scores = self.discriminator(windows[valid], modes[valid])
                 online_scores[valid] = scores
                 raw[valid] = style_reward_from_score(
                     scores, mapping=self.amp_cfg["style_reward_mapping"]
                 ).to(raw.dtype)
         for mode in range(self.num_heads):
-            selected=valid&(modes==mode);self.buffers[mode].add(windows,selected)
-            self.new_windows[mode]+=int(selected.sum())
-        self.opportunities+=len(done)
-        task=extras['goal_task_reward'].to(rewards.device)
-        if task.shape!=rewards.shape:raise ValueError('Task snapshot shape mismatch')
-        # RewardManager already integrated task and penalties by dt.
-        # Remove only the weight=1 task terms, keep physical regularizers untouched.
-        regularization=rewards-task
+            selected = valid & (modes == mode)
+            self.buffers[mode].add(windows, selected)
+            self.new_windows[mode] += int(selected.sum())
+        self.opportunities += len(done)
+        return raw, online_scores, valid
+
+    def _mix_rewards(self, rewards, task, raw, action_mode, extras):
+        """环境已对任务和正则项乘过 dt。这里只给 AMP 补 dt，正则项原样保留。"""
+        if task.shape != rewards.shape:
+            raise ValueError("Task snapshot shape mismatch")
+        regularization = rewards - task
         c = self.amp_cfg
-        action_mode = self.action_mode.to(rewards.device)
         task_weights = rewards.new_tensor(c["task_reward_weights"])[action_mode]
         style_scales = rewards.new_tensor(c["style_reward_mode_scales"])[action_mode]
-        # Task is already time-integrated by RewardManager; style is not.
-        # Independent weights: raising style never reduces task or regularizers.
         if self.split_locomotion:
             # 启停时两项可以同时非零。先拆分再加权，避免重复计入或误乘正则项。
             walk_task = extras["walk_task_reward"].to(rewards.device)
@@ -283,8 +317,9 @@ class GoalAMPWindowPPO(SmoothPPO):
             float(self.style_weight_curriculum.weight)
             * style_scales * raw.to(rewards.device) * float(c["step_dt"])
         )
-        mixed=task_part+style_part+regularization
-        # Per-rollout sums avoid dilution by idle environments and empty steps.
+        return task_part, style_part, regularization
+
+    def _record_online(self, extras, action_mode, valid, raw, online_scores, task_part, style_part, regularization):
         # 分数仅统计有效窗口，实际收益包含切换时的零奖励。
         groups = {name: self.action_route == i for i, name in enumerate(self.mode_names)}
         if self.split_locomotion:
@@ -308,12 +343,10 @@ class GoalAMPWindowPPO(SmoothPPO):
                 sample = extras[key]
                 total = (sample * sample[:, :1]).sum(0)
                 self.sample_sums[key] = self.sample_sums.get(key, 0.) + total
-        if self.transitions is not None:
-            self.transitions.record(action_mode, following_mode, done, self.mode_history, valid, mixed)
-        self.mode_history[done] = -1
-        if not torch.isfinite(mixed).all():raise ValueError('Nonfinite mixed reward')
-        for key,value in dict(task=task,task_scaled=task_part,style_raw=raw,style_scaled=style_part,regularization=regularization,valid_window=valid.float()).items():
-            self.metrics[key]=self.metrics.get(key,0.)+value.float().mean().item()
+
+    def _record_step_metrics(self, action_mode, following_mode, **rewards):
+        for key, value in rewards.items():
+            self.metrics[key] = self.metrics.get(key, 0.) + value.float().mean().item()
         # Rollout means of transition snapshots, including pre-reset terminal modes.
         for key, value in {
             "recovery_fraction": (following_mode == 0).float(),
@@ -323,8 +356,7 @@ class GoalAMPWindowPPO(SmoothPPO):
             "switch_fraction_per_step": (following_mode != action_mode).float(),
         }.items():
             self.metrics[key] = self.metrics.get(key, 0.) + value.mean().item()
-        self.metric_count+=1
-        super().process_env_step(obs,mixed,dones,extras);self.waiting=False
+        self.metric_count += 1
 
     def compute_returns(self, obs):
         super().compute_returns(obs)

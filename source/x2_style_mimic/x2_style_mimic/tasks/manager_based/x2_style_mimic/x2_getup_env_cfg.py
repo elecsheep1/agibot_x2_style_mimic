@@ -1,3 +1,5 @@
+"""v1.3 任务环境。V140 使用独立的 x2_v140_getup_env_cfg.py。"""
+
 from pathlib import Path
 import isaaclab.sim as sim_utils
 from isaaclab.envs import ManagerBasedRLEnvCfg

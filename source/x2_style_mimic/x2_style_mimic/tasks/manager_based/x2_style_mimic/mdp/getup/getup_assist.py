@@ -97,6 +97,10 @@ class GetUpAssist:
         self.final_threshold = float(                 # 读取课程最终成功率阈值，范围 (0, 1]，若最近若干回合的成功率超过该阈值则降低辅助力。
             env.cfg.assist_curriculum_final_threshold
         )
+        # 未配置单条下限的旧任务保留逐条达标规则。
+        self.motion_floor = getattr(env.cfg, "assist_curriculum_motion_floor", None)
+        if self.motion_floor is not None and not 0.0 <= self.motion_floor <= 1.0:
+            raise ValueError("单条动作成功率下限必须在 [0, 1]")
         self.required_hold = float(             # 与正式成功判定共用连续稳定时间要求。
             env.cfg.terminations.progress.params["hold_time"]
         )
@@ -280,7 +284,7 @@ class GetUpAssist:
         selected_final_successes = (
             final_hold[eligible] + 1e-6 >= self.required_hold
         ).tolist()
-        # 统计每条动作的成功率，若所有动作都达标就降低辅助力阶段。
+        # 每条动作单独维护等长窗口。
         for motion_id, succeeded, final_succeeded in zip(
             selected_motion_ids, selected_successes, selected_final_successes
         ):
@@ -288,16 +292,10 @@ class GetUpAssist:
             self.results[motion_id].append(
                 (bool(succeeded), bool(final_succeeded))
             )
-        ready = all(
-            len(values) == self.window_size                                         # 队列已满，才有资格推动课程进度
-            and sum(row[0] for row in values) / len(values) >= self.threshold       # 队列中“完全无辅助力期间成功保持稳定”的比例达标
-            and sum(row[1] for row in values) / len(values) >= self.final_threshold # 队列中“最终阶段成功保持稳定”的比例达标
-            for values in self.results.values()
-        )
-        if not ready:
+        if not self._ready_to_advance():
             return
 
-        # 所有动作都达标，降低辅助力阶段。
+        # 达标后降低辅助力上限。
         old_force = self.levels[self.stage]
         self.stage += 1
 
@@ -312,8 +310,26 @@ class GetUpAssist:
             flush=True,
         )
 
+    def _ready_to_advance(self):
+        """等长窗口汇总后每条参考贡献相同，不受出生采样权重影响。"""
+        if not self.results or any(len(v) != self.window_size for v in self.results.values()):
+            return False
+        total_success = total_final = 0
+        for values in self.results.values():
+            success = sum(row[0] for row in values)
+            final = sum(row[1] for row in values)
+            if self.motion_floor is None:
+                if success / self.window_size < self.threshold or final / self.window_size < self.final_threshold:
+                    return False
+            elif success / self.window_size < self.motion_floor:
+                return False
+            total_success += success
+            total_final += final
+        count = len(self.results) * self.window_size
+        return total_success / count >= self.threshold and total_final / count >= self.final_threshold
+
     def _curriculum_settings(self):
-        return {
+        settings = {
             "levels": self.levels,
             "zero_probability": self.zero_probability,
             "full_height": self.full_below_height,
@@ -325,6 +341,9 @@ class GetUpAssist:
             "evaluation": "reference_initial_birth_zero_assist",
             "active_motion_ids": self.active_motion_ids,
         }
+        if self.motion_floor is not None:
+            settings["equal_mean_motion_floor"] = self.motion_floor
+        return settings
 
     def state_dict(self):
         """只保存课程进度，不保存物理状态或当前回合历史。"""
@@ -342,7 +361,11 @@ class GetUpAssist:
         if state.get("version") != 2:
             raise ValueError("辅助力课程存档版本不匹配")
 
-        if state["settings"] != self._curriculum_settings():
+        expected = self._curriculum_settings()
+        # 旧版 v2 保存了同样的逐回合原始统计，仅缺少新判定规则。
+        if "equal_mean_motion_floor" not in state["settings"]:
+            expected.pop("equal_mean_motion_floor", None)
+        if state["settings"] != expected:
             raise ValueError("辅助力课程配置与存档不一致")
 
         stage = state["stage"]

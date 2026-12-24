@@ -1,4 +1,4 @@
-"""在 RSL-RL PPO 上加入 AMP 风格奖励和判别器更新。"""
+"""历史算法 AMPPPO，保留旧模型加载路径。V140 训练见 ppo_goal_window.py。"""
 
 from copy import deepcopy
 import hashlib

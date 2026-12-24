@@ -44,11 +44,11 @@ from .joint_names import POLICY_JOINT_NAMES
 from .mdp.self_contact_cfg import SelfContactSensorCfg
 
 PROJECT_DIR = Path(__file__).resolve().parents[6]
-# 自然起身采样 6 条。139_17 及镜像权重为零，保留索引以兼容倒地库。
+# 普通起身出生使用 6 条。旧 139_17 和镜像以零权重保留倒地库索引。
 MOTION_MANIFEST = (
     PROJECT_DIR / "data" / "motions" / "x2_v140_proxy" / "motions_birth.json"
 )
-# RSI 读取原始清单。AMP 额外读取 amp_pools.json 划分四个参考池。
+# AMP 和 Walk 专项读取这份清单，含新版 CMU139_17。AMP 还按 amp_pools.json 分池。
 AMP_MOTION_MANIFEST = (
     PROJECT_DIR / "data" / "motions" / "x2_v140_proxy" / "motions_locomotion.json"
 )
@@ -148,9 +148,12 @@ class GetUpSceneCfg(InteractiveSceneCfg):
         debug_vis=False,
     )
 
-def last_sent_action(env, action_name: str = "joint_pos"):
-    """读取发送目标，避免 Kit 启动前导入关节执行器。"""
-    return env.action_manager.get_term(action_name).sent_action
+def policy_joint_velocity(env, action_name: str = "joint_pos"):
+    return env.action_manager.get_term(action_name).policy_velocity
+
+
+def policy_last_action(env, action_name: str = "joint_pos"):
+    return env.action_manager.get_term(action_name).policy_action
 
 
 @configclass
@@ -210,18 +213,14 @@ class GetUpObservationsCfg:
                 ),
             },
         )
+
         joint_vel_rel = ObsTerm(
-            func=mdp.joint_vel_rel,
-            params={
-                "asset_cfg": SceneEntityCfg(
-                    "robot",
-                    joint_names=POLICY_JOINT_NAMES,
-                    preserve_order=True,
-                ),
-            },
+            func=policy_joint_velocity,
+            params={"action_name": "joint_pos"},
         )
+
         last_action = ObsTerm(
-            func=last_sent_action,
+            func=policy_last_action,
             params={"action_name": "joint_pos"},
         )
 
@@ -327,16 +326,19 @@ class GetUpEventsCfg:
             "perturb_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/bank.npz"),
             "recovery_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/train.npz"),
             "roll_failure_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/roll_failure.npz"),
-            # 基础训练固定 Standing 20%、Walk 10%，其余 70% 在六类起身中重抽。
+            "real_state_bank": str(PROJECT_DIR / "data/fallen_states/x2_v140_proxy/real_rsi.npz"),
+            "real_base_fraction": 0.20,  # 实机分支内 20% 无额外扰动，80% 随机化
+            # 基础训练固定 Standing 20%、Walk 10%，其余 70% 在七类起身中重抽。
             # 独立 Push RSI 留到微调，普通起身后的自然推扰仍按原课程解锁。
             "birth_probabilities": {
-                "reference_initial": 0.24,
-                "perturbed_initial": 0.08,
+                "reference_initial": 0.08,
+                "real_rsi": 0.10,
+                "perturbed_initial": 0.14,
                 "reference_rsi": 0.20,
                 "standing_rsi": 0.20,
-                "simulated_fall": 0.07,
-                "pre_entrapment": 0.01,
-                "roll_failure_rsi": 0.10,
+                "simulated_fall": 0.12,
+                "pre_entrapment": 0.02,
+                "roll_failure_rsi": 0.04,
                 "walk_rsi": 0.10,
                 "push_rsi": 0.0,
             },
@@ -349,6 +351,12 @@ class GetUpEventsCfg:
                 (0, 516),  # x2_getup_139_17_umr_v1_50hz_mirror.npz
                 (0, 339),  # x2_lafan_subject2_prone_getup_umr_50hz_mirror.npz
                 (0, 230),  # x2_lafan_subject2_supine_roll_getup_umr_50hz_mirror.npz
+                (0, 350),  # 139_16 手臂 IK 版
+                (0, 350),  # 139_16 手臂 IK 版镜像
+                (0, 270),  # x2_lafan_fallAndGetUp2_subject2_f376_supine_roll_getup_50hz.npz
+                (0, 270),  # x2_lafan_fallAndGetUp2_subject2_f376_supine_roll_getup_50hz_mirror.npz
+                (0, 170),  # x2_lafan_fallAndGetUp1_subject1_f2097_supine_roll_getup_50hz.npz
+                (0, 170),  # x2_lafan_fallAndGetUp1_subject1_f2097_supine_roll_getup_50hz_mirror.npz
             ),
         },
     )
@@ -447,7 +455,7 @@ class GetUpRewardsCfg:
         },
     )
 
-    # 静站只跟踪受控关节。作为独立正则项，不乘 Locomotion 的任务权重。
+    # 可选静站关节偏离正则项，当前权重为零。
     standing_joint_deviation = RewTerm(
         func=loco_mdp.standing_joint_deviation,
         weight=0.0,
@@ -489,12 +497,12 @@ class GetUpRewardsCfg:
 
     action_rate = RewTerm(
         func=mdp.action_rate_l2,
-        weight=-0.012,
+        weight=-0.010,
     )
 
     action_second_difference = RewTerm(
         func=ActionSecondDifferencePenalty,
-        weight=-0.006,
+        weight=-0.002,
     )
 
     joint_target_limits = RewTerm(
@@ -613,11 +621,16 @@ class GetUpActionsCfg:
         preserve_order=True,
         scale=0.25,
         use_default_offset=True,
-        target_velocity_fraction=0.5,
+
+        # 全部动作关节按速度上限限速，只有两侧腕 Roll 额外限制发送时的 PD 请求。
+        target_velocity_fraction=1.50,
+        average_policy_inputs=True,
+        wrist_roll_torque_fraction=1.00,
+
         track_substep_torque=True,
 
         communication_delay_min_steps=0,
-        communication_delay_max_steps=10,  # 物理周期 2 ms，下发延迟 0～20 ms
+        communication_delay_max_steps=10,
         communication_delay_in_physics_steps=True,
     )
 
@@ -650,8 +663,10 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     assist_zero_above_height: float = 0.50
     assist_curriculum_enabled: bool = True
     assist_curriculum_window: int = 64
+    # 各动作等权平均，另为每条动作保留最低起身成功率。
     assist_curriculum_threshold: float = 0.80
     assist_curriculum_final_threshold: float = 0.70
+    assist_curriculum_motion_floor: float = 0.40
 
     push_curriculum_cfg: dict = {
         "enabled": True,

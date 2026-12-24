@@ -31,6 +31,9 @@ class MoETests(unittest.TestCase):
 
     def test_expert_initialization_and_restore(self):
         dist = self.actor.distribution
+        torch.testing.assert_close(dist.log_std_param.exp(), torch.ones(3, 29))
+        # 单独验证不同专家标准差的方差混合，不依赖训练默认值。
+        dist = ExpertGaussianDistribution(29, init_std=(1., .6, 1.))
         expected = torch.tensor([1., .6, 1.])[:, None].expand(3, 29)
         torch.testing.assert_close(dist.log_std_param.exp(), expected)
         # 纯起身、纯站立、纯行走和零速半权重交接。
@@ -52,7 +55,7 @@ class MoETests(unittest.TestCase):
         actions = actor(self.obs, stochastic_output=True)
         old = actor.output_distribution_params
         g, a, *_ = actor.mlp.components(actor.get_latent(self.obs))
-        initial_std = (1 - .64 * g * (1 - a)).sqrt()
+        initial_std = torch.ones_like(g)
         torch.testing.assert_close(old[1], initial_std.expand_as(actions))
         torch.testing.assert_close(old[0], actor(self.obs))
         log_std = actor.distribution.log_std_param

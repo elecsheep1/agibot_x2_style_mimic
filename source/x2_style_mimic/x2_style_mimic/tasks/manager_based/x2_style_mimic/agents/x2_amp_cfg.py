@@ -1,14 +1,14 @@
-"""新版多动作、五帧 AMP 训练配置。"""
+"""v1.3 任务 X2-Prone-MultiMotion-v0 的训练配置。V140 使用 x2_v140_amp_cfg.py。"""
 
 from isaaclab.utils.configclass import configclass
-from isaaclab_rl.rsl_rl import RslRlPpoAlgorithmCfg
+from isaaclab_rl.rsl_rl import RslRlMLPModelCfg
 
-from .rsl_rl_ppo_cfg import PPORunnerCfg
+from .rsl_rl_ppo_cfg import AMPAlgorithmCfg, PPORunnerCfg
 from ..x2_getup_env_cfg import AMP_MOTION_MANIFEST
 from ..joint_names import POLICY_JOINT_NAMES
 
 @configclass
-class MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
+class MultiMotionAMPAlgorithmCfg(AMPAlgorithmCfg):
     class_name = (
         "x2_style_mimic.algorithms.amp."
         "ppo_goal_window:GoalAMPWindowPPO"
@@ -64,33 +64,16 @@ class MultiMotionAMPAlgorithmCfg(RslRlPpoAlgorithmCfg):
 
 @configclass
 class X2MultiMotionAMPRunnerCfg(PPORunnerCfg):
-    experiment_name = "x2_prone_multimotion"
     run_name = "goal_amp_v1"
     obs_groups = {
         "actor": ["policy", "goal"],
         "critic": ["policy", "privileged", "goal"],
     }
-    resume = False
-
-    def __post_init__(self):
-        # Goal bits/timers are already bounded; normalize physical groups only.
-        model = "x2_style_mimic.algorithms.amp.goal_model:GoalMLPModel"
-        self.actor.class_name = model
-        self.critic.class_name = model
-
-    algorithm: MultiMotionAMPAlgorithmCfg = (
-        MultiMotionAMPAlgorithmCfg(
-            value_loss_coef=1.0,
-            use_clipped_value_loss=True,
-            clip_param=0.2,
-            entropy_coef=0.002,
-            num_learning_epochs=5,
-            num_mini_batches=4,
-            learning_rate=1.0e-3,
-            schedule="adaptive",
-            gamma=0.99,
-            lam=0.95,
-            desired_kl=0.01,
-            max_grad_norm=1.0,
-        )
+    actor = RslRlMLPModelCfg(
+        class_name="x2_style_mimic.algorithms.amp.goal_model:GoalMLPModel",
+        hidden_dims=[512, 256, 128],
+        activation="elu",
+        obs_normalization=True,
+        distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0),
     )
+    algorithm: MultiMotionAMPAlgorithmCfg = MultiMotionAMPAlgorithmCfg()

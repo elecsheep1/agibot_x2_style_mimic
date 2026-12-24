@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import torch
 
@@ -12,6 +11,7 @@ from ..motion_dataset import MotionDataset
 from .getup_births import (
     PUSH_RSI,
     ROLL_FAILURE_RSI,
+    REAL_RSI,
     STANDING_RSI,
     WALK_RSI,
     FallenStateBank,
@@ -19,15 +19,9 @@ from .getup_births import (
     resolve_birth_probabilities,
 )
 from .roll_rsi import RollFailureBank
+from .real_rsi import RealStateBank
 
-if TYPE_CHECKING:
-    from isaaclab.envs import ManagerBasedRLEnv
 
-def smoothstep(x):
-    """平滑阶跃函数，输出范围为 [0, 1]。"""
-    return x.square() * (3.0 - 2.0 * x)
-
-# 重置
 def _write_reference_state(
         env,
         env_ids,
@@ -131,6 +125,8 @@ def reset_from_motion_dataset(
     perturb_state_bank=None,                # 初始状态扰动库
     recovery_state_bank=None,               # 摔倒分支内部的替换状态库
     birth_probabilities=(1.0, 0.0, 0.0, 0.0, 0.0),
+    real_state_bank=None,
+    real_base_fraction=0.20,
     roll_failure_state_bank=None,           # 翻身失败时的动态快照
 ):
     """按权重选择动作，默认从首帧、零速度出生。"""
@@ -173,11 +169,6 @@ def reset_from_motion_dataset(
         float(env.step_dt),
     )
     cache = getattr(env, "_getup_motion_dataset_cache", None)
-    '''
-    cache[0]  # key
-    cache[1]  # dataset
-    '''
-
     if cache is None or cache[0] != key:
         dataset = MotionDataset(
             manifest_file=manifest_file,
@@ -383,6 +374,27 @@ def reset_from_motion_dataset(
     elif hasattr(env, "_getup_roll_row_ids"):
         env._getup_roll_row_ids[env_ids] = -1
 
+    if len(probabilities) > REAL_RSI and probabilities[REAL_RSI] > 0:
+        if real_state_bank is None:
+            raise ValueError("实机 RSI 缺少 real_state_bank")
+        if not hasattr(env, "_real_state_bank"):
+            env._real_state_bank = RealStateBank(
+                real_state_bank, robot.joint_names, Path(robot.cfg.spawn.usd_path).resolve().parent,
+                env.step_dt, env.device, real_base_fraction,
+            )
+            env._getup_real_row_ids = torch.full(
+                (env.num_envs,), -1, dtype=torch.long, device=env.device,
+            )
+        real = birth_types == REAL_RSI
+        env._getup_real_row_ids[env_ids] = env._real_state_bank.draw(
+            real, root_pose, root_velocity, joint_pos, joint_vel,
+        )
+        motion_ids[real] = -1
+        frame_ids[real] = -1
+        perturbed |= real
+    elif hasattr(env, "_getup_real_row_ids"):
+        env._getup_real_row_ids[env_ids] = -1
+
     # 库中姿态已按复播时的离地间隙验证，不再次加高。
     root_pose[~perturbed, 2] += height_offset
     root_pose[:, :3] += env.scene.env_origins[env_ids]
@@ -572,188 +584,11 @@ def goal_pose_score(env, *, pose_cfg=None):
 
 
 def goal_recovery_tracking_reward(env):
-    from .goal_mode import goal_state, RECOVERY, STANDING
+    from .goal_mode import goal_state, RECOVERY
     s = goal_state(env)
     value = goal_pose_score(env) * (s.reward_mode == RECOVERY)
     s.recovery_reward.copy_(value)
     return value
-
-
-def goal_standing_tracking_reward(env):
-    from .goal_mode import goal_state, RECOVERY, STANDING
-    s = goal_state(env); cfg = env.cfg.goal_tracking_cfg
-    vel = env.scene['robot'].data.root_link_vel_w.torch
-    stable = torch.exp(-vel[:, :3].square().sum(-1) / cfg['linear_sigma']**2
-                    - vel[:, 3:].square().sum(-1) / cfg['angular_sigma']**2)
-    feet = torch.stack([ground_contact_force(env, SceneEntityCfg(side + '_foot_ground_contact')) > 5.
-                        for side in ('left', 'right')], -1).all(-1).float()
-    # Still one [0,1] task score, not a second old-style standing bonus.
-    quality = (
-        goal_pose_score(env)
-        * (.25 + .75 * stable)
-        * (.25 + .75 * feet)
-    )
-    value = quality * (s.reward_mode == STANDING)
-    s.standing_reward.copy_(value)
-    return value
-
-
-def goal_balance_pose_reward(env):
-    """V140 受扰恢复只跟踪与起身相同的根高、根部和胸部直立度。"""
-    from .goal_mode import goal_state, BALANCE_RECOVERY
-    s = goal_state(env)
-    value = goal_pose_score(env) * (s.reward_mode == BALANCE_RECOVERY)
-    s.balance_reward.copy_(value)
-    return value
-
-
-def goal_balance_tracking_reward(env):
-    """受扰平衡恢复：保持高度与直立，允许摆臂、迈步。"""
-    from .goal_mode import goal_state, BALANCE_RECOVERY
-    s = goal_state(env)
-    cfg = env.cfg.goal_tracking_cfg
-    robot = env.scene["robot"]
-    vel = robot.data.root_link_vel_w.torch
-    # 恢复阶段允许一定运动，只对过大的速度逐渐降分。
-    linear_speed = vel[:, :3].norm(dim=-1)
-    angular_speed = vel[:, 3:].norm(dim=-1)
-    linear_excess = (linear_speed - cfg["balance_linear_allowance"]).clamp_min(0.0)
-    angular_excess = (angular_speed - cfg["balance_angular_allowance"]).clamp_min(0.0)
-    motion_quality = torch.exp(
-        -(linear_excess / cfg["balance_linear_sigma"]).square()
-        -(angular_excess / cfg["balance_angular_sigma"]).square()
-    )
-    # 单脚与双脚支撑同等处理，允许迈步时转换支撑脚。
-    foot_contact = torch.stack(
-        [ground_contact_force(env, SceneEntityCfg(side + "_foot_ground_contact"),) > 5.0 for side in ("left", "right")],
-        dim=-1,
-    )
-    any_foot = foot_contact.any(dim=-1).float()
-    support_floor = cfg["balance_support_floor"]
-    support_quality = (support_floor + (1.0 - support_floor) * any_foot)
-    motion_floor = cfg["balance_motion_floor"]
-    quality = (
-        goal_pose_score(env)
-        * (
-            motion_floor
-            + (1.0 - motion_floor) * motion_quality
-        )
-        * support_quality
-    )
-    value = quality * (
-        s.reward_mode == BALANCE_RECOVERY
-    )
-    s.balance_reward.copy_(value)
-    return value
-
-
-# 扰动
-def perturb_standing_velocity(
-    env,
-    env_ids,
-    probability: float = 0.35,
-    min_delta_v: float = 0.15,
-    max_delta_v: float = 0.35,
-    ground_sensor_cfgs: tuple[SceneEntityCfg, SceneEntityCfg] = (),
-):
-    """只推扰已接近站稳的机器人；保留原有竖直和角速度。"""
-    robot = env.scene["robot"]
-    if env_ids is None:
-        env_ids = torch.arange(env.num_envs, device=env.device)
-
-    height = robot.data.root_pos_w.torch[env_ids, 2] - env.scene.env_origins[env_ids, 2]
-    root_up = -robot.data.projected_gravity_b.torch[env_ids, 2]
-    velocity = robot.data.root_link_vel_w.torch[env_ids]
-
-    feet_grounded = torch.stack(
-        [
-            current_ground_contact_force(env, cfg)[env_ids] > 5.0
-            for cfg in ground_sensor_cfgs
-        ],
-        dim=-1,
-    ).all(dim=-1)
-
-    eligible = (
-        (height > 0.60)
-        & (root_up > math.cos(math.radians(15.0)))
-        & (velocity[:, :2].norm(dim=-1) < 0.20)
-        & (torch.rand(len(env_ids), device=env.device) < probability)
-        & feet_grounded
-    )
-    selected = env_ids[eligible]
-    if selected.numel() == 0:
-        return
-
-    new_velocity = robot.data.root_link_vel_w.torch[selected].clone()
-    previous_velocity = new_velocity.clone()
-    angle = 2.0 * math.pi * torch.rand(len(selected), device=env.device)
-    magnitude = min_delta_v + (max_delta_v - min_delta_v) * torch.rand(
-        len(selected), device=env.device
-    )
-    new_velocity[:, 0] += magnitude * angle.cos()
-    new_velocity[:, 1] += magnitude * angle.sin()
-    robot.write_root_link_velocity_to_sim_index(
-        root_velocity=new_velocity,
-        env_ids=selected,
-    )
-    # 仅在 SuperMimic 正在采集转移时记录。
-    # 不改变普通 PPO 环境的行为。
-    if getattr(env, "_wm_capture_active", False):
-        env._wm_interval_delta_velocity[selected] += (
-            new_velocity - previous_velocity
-        )
-        env._wm_interval_push_mask[selected] = True
-
-# 终止与成功条件
-def out_of_bounds(
-    env,
-    max_distance: float,
-    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
-):
-    """机器人离开自己的实验区域时结束 episode。"""
-    robot = env.scene[asset_cfg.name]
-
-    # 根位置减去所属环境原点，得到机器人相对于自己出生区域的位置。
-    relative_position = robot.data.root_pos_w.torch - env.scene.env_origins
-
-    # 只计算水平面 xy 距离；超过允许半径时返回 True。
-    return (
-        torch.linalg.vector_norm(
-            relative_position[:, :2],
-            dim=-1,
-        )
-        > max_distance
-    )
-
-# ET
-class NoHeightProgress(ManagerTermBase):
-    """首次成功之前，骨盆高度长期无新进展则终止。"""
-
-    def __init__(self, cfg, env):
-        super().__init__(cfg, env)
-        for name, default in (("min_progress", 0.02), ("grace_time", 8.0), ("patience", 4.0)):
-            value = float(cfg.params.get(name, default))
-            if not math.isfinite(value) or value <= 0:
-                raise ValueError(f"{name} 必须为正的有限数")
-        self._best_height = torch.full((env.num_envs,), -torch.inf, device=env.device)
-        self._last_improvement = torch.zeros(env.num_envs, device=env.device)
-
-    def reset(self, env_ids=None):
-        ids = slice(None) if env_ids is None else env_ids
-        self._best_height[ids] = -torch.inf
-        self._last_improvement[ids] = 0.0
-
-    def __call__(self, env, min_progress=0.02, grace_time=8.0, patience=4.0):
-        height = env.scene["robot"].data.root_pos_w.torch[:, 2] - env.scene.env_origins[:, 2]
-        elapsed = env.episode_length_buf * env.step_dt
-        improved = height >= self._best_height + min_progress
-        self._best_height[improved] = height[improved]
-        self._last_improvement[improved] = elapsed[improved]
-        return (
-            ~env._getup_progress_snapshot["succeeded"]
-            & (elapsed >= grace_time)
-            & (elapsed - self._last_improvement >= patience)
-        )
 
 
 class GetUpSuccess(ManagerTermBase):
@@ -936,6 +771,181 @@ class GetUpSuccess(ManagerTermBase):
         return self._hold_steps >= required_steps
 
 
+# 以下函数保留原模块路径，供 v1.3 任务和历史配置解析。
+# V140 的站立、行走见 locomotion/locomotion.py，早停见 getup/goal_mode.py。
+def goal_standing_tracking_reward(env):
+    from .goal_mode import goal_state, STANDING
+    s = goal_state(env)
+    cfg = env.cfg.goal_tracking_cfg
+    vel = env.scene['robot'].data.root_link_vel_w.torch
+    stable = torch.exp(-vel[:, :3].square().sum(-1) / cfg['linear_sigma']**2
+                    - vel[:, 3:].square().sum(-1) / cfg['angular_sigma']**2)
+    feet = torch.stack([ground_contact_force(env, SceneEntityCfg(side + '_foot_ground_contact')) > 5.
+                        for side in ('left', 'right')], -1).all(-1).float()
+    # Still one [0,1] task score, not a second old-style standing bonus.
+    quality = (
+        goal_pose_score(env)
+        * (.25 + .75 * stable)
+        * (.25 + .75 * feet)
+    )
+    value = quality * (s.reward_mode == STANDING)
+    s.standing_reward.copy_(value)
+    return value
 
 
+def goal_balance_pose_reward(env):
+    """V140 受扰恢复只跟踪与起身相同的根高、根部和胸部直立度。"""
+    from .goal_mode import goal_state, BALANCE_RECOVERY
+    s = goal_state(env)
+    value = goal_pose_score(env) * (s.reward_mode == BALANCE_RECOVERY)
+    s.balance_reward.copy_(value)
+    return value
 
+
+def goal_balance_tracking_reward(env):
+    """受扰平衡恢复：保持高度与直立，允许摆臂、迈步。"""
+    from .goal_mode import goal_state, BALANCE_RECOVERY
+    s = goal_state(env)
+    cfg = env.cfg.goal_tracking_cfg
+    robot = env.scene["robot"]
+    vel = robot.data.root_link_vel_w.torch
+    # 恢复阶段允许一定运动，只对过大的速度逐渐降分。
+    linear_speed = vel[:, :3].norm(dim=-1)
+    angular_speed = vel[:, 3:].norm(dim=-1)
+    linear_excess = (linear_speed - cfg["balance_linear_allowance"]).clamp_min(0.0)
+    angular_excess = (angular_speed - cfg["balance_angular_allowance"]).clamp_min(0.0)
+    motion_quality = torch.exp(
+        -(linear_excess / cfg["balance_linear_sigma"]).square()
+        -(angular_excess / cfg["balance_angular_sigma"]).square()
+    )
+    # 单脚与双脚支撑同等处理，允许迈步时转换支撑脚。
+    foot_contact = torch.stack(
+        [ground_contact_force(env, SceneEntityCfg(side + "_foot_ground_contact"),) > 5.0 for side in ("left", "right")],
+        dim=-1,
+    )
+    any_foot = foot_contact.any(dim=-1).float()
+    support_floor = cfg["balance_support_floor"]
+    support_quality = (support_floor + (1.0 - support_floor) * any_foot)
+    motion_floor = cfg["balance_motion_floor"]
+    quality = (
+        goal_pose_score(env)
+        * (
+            motion_floor
+            + (1.0 - motion_floor) * motion_quality
+        )
+        * support_quality
+    )
+    value = quality * (
+        s.reward_mode == BALANCE_RECOVERY
+    )
+    s.balance_reward.copy_(value)
+    return value
+
+
+# 扰动
+def perturb_standing_velocity(
+    env,
+    env_ids,
+    probability: float = 0.35,
+    min_delta_v: float = 0.15,
+    max_delta_v: float = 0.35,
+    ground_sensor_cfgs: tuple[SceneEntityCfg, SceneEntityCfg] = (),
+):
+    """只推扰已接近站稳的机器人；保留原有竖直和角速度。"""
+    robot = env.scene["robot"]
+    if env_ids is None:
+        env_ids = torch.arange(env.num_envs, device=env.device)
+
+    height = robot.data.root_pos_w.torch[env_ids, 2] - env.scene.env_origins[env_ids, 2]
+    root_up = -robot.data.projected_gravity_b.torch[env_ids, 2]
+    velocity = robot.data.root_link_vel_w.torch[env_ids]
+
+    feet_grounded = torch.stack(
+        [
+            current_ground_contact_force(env, cfg)[env_ids] > 5.0
+            for cfg in ground_sensor_cfgs
+        ],
+        dim=-1,
+    ).all(dim=-1)
+
+    eligible = (
+        (height > 0.60)
+        & (root_up > math.cos(math.radians(15.0)))
+        & (velocity[:, :2].norm(dim=-1) < 0.20)
+        & (torch.rand(len(env_ids), device=env.device) < probability)
+        & feet_grounded
+    )
+    selected = env_ids[eligible]
+    if selected.numel() == 0:
+        return
+
+    new_velocity = robot.data.root_link_vel_w.torch[selected].clone()
+    previous_velocity = new_velocity.clone()
+    angle = 2.0 * math.pi * torch.rand(len(selected), device=env.device)
+    magnitude = min_delta_v + (max_delta_v - min_delta_v) * torch.rand(
+        len(selected), device=env.device
+    )
+    new_velocity[:, 0] += magnitude * angle.cos()
+    new_velocity[:, 1] += magnitude * angle.sin()
+    robot.write_root_link_velocity_to_sim_index(
+        root_velocity=new_velocity,
+        env_ids=selected,
+    )
+    # 仅在 SuperMimic 正在采集转移时记录。
+    # 不改变普通 PPO 环境的行为。
+    if getattr(env, "_wm_capture_active", False):
+        env._wm_interval_delta_velocity[selected] += (
+            new_velocity - previous_velocity
+        )
+        env._wm_interval_push_mask[selected] = True
+
+# 终止与成功条件
+def out_of_bounds(
+    env,
+    max_distance: float,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+):
+    """机器人离开自己的实验区域时结束 episode。"""
+    robot = env.scene[asset_cfg.name]
+
+    # 根位置减去所属环境原点，得到机器人相对于自己出生区域的位置。
+    relative_position = robot.data.root_pos_w.torch - env.scene.env_origins
+
+    # 只计算水平面 xy 距离；超过允许半径时返回 True。
+    return (
+        torch.linalg.vector_norm(
+            relative_position[:, :2],
+            dim=-1,
+        )
+        > max_distance
+    )
+
+# ET
+class NoHeightProgress(ManagerTermBase):
+    """首次成功之前，骨盆高度长期无新进展则终止。"""
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        for name, default in (("min_progress", 0.02), ("grace_time", 8.0), ("patience", 4.0)):
+            value = float(cfg.params.get(name, default))
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} 必须为正的有限数")
+        self._best_height = torch.full((env.num_envs,), -torch.inf, device=env.device)
+        self._last_improvement = torch.zeros(env.num_envs, device=env.device)
+
+    def reset(self, env_ids=None):
+        ids = slice(None) if env_ids is None else env_ids
+        self._best_height[ids] = -torch.inf
+        self._last_improvement[ids] = 0.0
+
+    def __call__(self, env, min_progress=0.02, grace_time=8.0, patience=4.0):
+        height = env.scene["robot"].data.root_pos_w.torch[:, 2] - env.scene.env_origins[:, 2]
+        elapsed = env.episode_length_buf * env.step_dt
+        improved = height >= self._best_height + min_progress
+        self._best_height[improved] = height[improved]
+        self._last_improvement[improved] = elapsed[improved]
+        return (
+            ~env._getup_progress_snapshot["succeeded"]
+            & (elapsed >= grace_time)
+            & (elapsed - self._last_improvement >= patience)
+        )
