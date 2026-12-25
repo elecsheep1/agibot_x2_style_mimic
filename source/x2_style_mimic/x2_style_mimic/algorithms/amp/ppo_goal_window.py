@@ -485,6 +485,9 @@ class GoalAMPWindowPPO(SmoothPPO):
         }
         if self.multi_head:
             self.tensorboard_metrics["locomotion_fraction"] = self.tensorboard_metrics.pop("standing_fraction")
+        sampler = getattr(self._getup_env, "_recovery_sampler", None)
+        if sampler is not None:
+            self.tensorboard_metrics.update(sampler.advance())
         self.style_weight_curriculum.advance()
         self._clear_metrics()
         return result
@@ -502,6 +505,9 @@ class GoalAMPWindowPPO(SmoothPPO):
         saved["goal_amp_v1"]["observation_normalization_version"] = "physical_only_goal_raw_v1"
         saved["goal_amp_v1"]["weight_curriculum"] = self.style_weight_curriculum.state_dict()
         saved['assist_curriculum']=self._getup_env._getup_assist.state_dict()
+        sampler = getattr(self._getup_env, "_recovery_sampler", None)
+        if sampler is not None:
+            saved["recovery_sampling"] = sampler.state_dict()
         push_course = getattr(self._getup_env, '_push_curriculum', None)
         if push_course is not None:
             saved["push_curriculum"] = push_course.state_dict()
@@ -539,6 +545,9 @@ class GoalAMPWindowPPO(SmoothPPO):
             if "walk_rsi" not in loaded_dict:
                 raise ValueError("Missing Walk RSI curriculum; start a new run")
             course.load_state_dict(loaded_dict["walk_rsi"])
+        sampler = getattr(self._getup_env, "_recovery_sampler", None)
+        if restore and sampler is not None and "recovery_sampling" in loaded_dict:
+            sampler.load_state_dict(loaded_dict["recovery_sampling"])
         iteration=super().load(loaded_dict,load_cfg,strict)
         self.discriminator.load_state_dict(state['discriminator'],strict=True)
         if restore:

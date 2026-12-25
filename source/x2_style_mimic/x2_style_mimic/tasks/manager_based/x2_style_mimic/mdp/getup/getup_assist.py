@@ -94,9 +94,9 @@ class GetUpAssist:
         self.threshold = float(                 # 读取课程成功率阈值，范围 (0, 1]，若最近若干回合的成功率超过该阈值则降低辅助力。
             env.cfg.assist_curriculum_threshold
         )
-        self.final_threshold = float(                 # 读取课程最终成功率阈值，范围 (0, 1]，若最近若干回合的成功率超过该阈值则降低辅助力。
-            env.cfg.assist_curriculum_final_threshold
-        )
+        # 旧任务保留 v2 的末态判定。V140 用 v3 的独立起身窗口。
+        self.curriculum_hold = getattr(env.cfg, "assist_curriculum_hold_time", None)
+        self.final_threshold = getattr(env.cfg, "assist_curriculum_final_threshold", None)
         # 未配置单条下限的旧任务保留逐条达标规则。
         self.motion_floor = getattr(env.cfg, "assist_curriculum_motion_floor", None)
         if self.motion_floor is not None and not 0.0 <= self.motion_floor <= 1.0:
@@ -105,7 +105,7 @@ class GetUpAssist:
             env.cfg.terminations.progress.params["hold_time"]
         )
 
-        if not 0.0 < self.final_threshold <= 1.0:
+        if self.curriculum_hold is None and not 0.0 < self.final_threshold <= 1.0:
             raise ValueError("课程末态稳定阈值必须在 (0, 1]")
         if not 0.0 < self.required_hold < float("inf"):
             raise ValueError("连续稳定时间必须为有限正数")
@@ -121,6 +121,16 @@ class GetUpAssist:
             .flatten()
             .tolist()
         )
+        if self.curriculum_hold is not None:
+            self.min_motion = env.cfg.assist_curriculum_min_motion_episodes
+            self.min_total = env.cfg.assist_curriculum_min_total_episodes
+            if not 0 < self.curriculum_hold <= self.required_hold or self.motion_floor is None:
+                raise ValueError("独立课程需要有效的保持时间与单动作下限")
+            if not 1 <= self.min_motion <= self.window_size:
+                raise ValueError("单动作最小样本数超过窗口容量或小于 1")
+            if not 1 <= self.min_total <= len(self.active_motion_ids) * self.window_size:
+                raise ValueError("总样本门槛超出有效动作窗口容量")
+
         self.results = {                                    # 为每条动作创建结果队列
             motion_id: deque(maxlen=self.window_size)
             for motion_id in self.active_motion_ids
@@ -276,11 +286,12 @@ class GetUpAssist:
         # 取出有效 episode 对应的动作编号
         selected_motion_ids = motion_ids[eligible].tolist()
         # 取出这些 episode 是否在无辅助期间成功保持稳定。
-        selected_successes = (
-            self.post_assist_succeeded[ids][eligible]
-            .tolist()
-        )
-        # 取出这些 episode 在最终阶段是否成功保持稳定。
+        if self.curriculum_hold is None:
+            selected_successes = self.post_assist_succeeded[ids][eligible].tolist()
+        else:
+            # 复用已有连续稳定时间。正式成功标记与末态日志保持原口径。
+            hold = self.max_post_assist_hold[ids][eligible]
+            selected_successes = (hold + 1e-6 >= self.curriculum_hold).tolist()
         selected_final_successes = (
             final_hold[eligible] + 1e-6 >= self.required_hold
         ).tolist()
@@ -310,8 +321,33 @@ class GetUpAssist:
             flush=True,
         )
 
+    def curriculum_metrics(self):
+        """窗口尚未收满时，成功率只汇总已有样本的动作，晋级仍要求全部覆盖。"""
+        counts = [len(rows) for rows in self.results.values()]
+        rates = [
+            sum(row[0] for row in rows) / len(rows)
+            for rows in self.results.values() if rows
+        ]
+        metrics = {
+            "min_motion_count": min(counts, default=0),
+            "total_eligible_count": sum(counts),
+        }
+        if rates:
+            metrics["curriculum_success_rate"] = sum(rates) / len(rates)
+            metrics["min_motion_success_rate"] = min(rates)
+        return metrics
+
     def _ready_to_advance(self):
-        """等长窗口汇总后每条参考贡献相同，不受出生采样权重影响。"""
+        """各参考等权，避免高频出生动作主导晋级。"""
+        if self.curriculum_hold is not None:
+            stats = self.curriculum_metrics()
+            return (
+                stats["min_motion_count"] >= self.min_motion
+                and stats["total_eligible_count"] >= self.min_total
+                and stats["min_motion_success_rate"] >= self.motion_floor
+                and stats["curriculum_success_rate"] + 1e-12 >= self.threshold
+            )
+
         if not self.results or any(len(v) != self.window_size for v in self.results.values()):
             return False
         total_success = total_final = 0
@@ -343,12 +379,19 @@ class GetUpAssist:
         }
         if self.motion_floor is not None:
             settings["equal_mean_motion_floor"] = self.motion_floor
+        if self.curriculum_hold is not None:
+            settings.pop("final_threshold")
+            settings.update(
+                curriculum_hold=self.curriculum_hold,
+                min_motion=self.min_motion,
+                min_total=self.min_total,
+            )
         return settings
 
     def state_dict(self):
         """只保存课程进度，不保存物理状态或当前回合历史。"""
         return {
-            "version": 2,
+            "version": 3 if self.curriculum_hold is not None else 2,
             "settings": self._curriculum_settings(),
             "stage": self.stage,
             "results": {
@@ -358,12 +401,12 @@ class GetUpAssist:
         }
 
     def load_state_dict(self, state):
-        if state.get("version") != 2:
+        if state.get("version") != (3 if self.curriculum_hold is not None else 2):
             raise ValueError("辅助力课程存档版本不匹配")
 
         expected = self._curriculum_settings()
         # 旧版 v2 保存了同样的逐回合原始统计，仅缺少新判定规则。
-        if "equal_mean_motion_floor" not in state["settings"]:
+        if self.curriculum_hold is None and "equal_mean_motion_floor" not in state["settings"]:
             expected.pop("equal_mean_motion_floor", None)
         if state["settings"] != expected:
             raise ValueError("辅助力课程配置与存档不一致")

@@ -154,13 +154,15 @@ class MotionDataset:
         end_phase=0.0,                      # 结束相位
         initial_frame_probability=0.5,      # 出生时使用动作第0帧的概率
         transition_frame_ranges=None,       # 每条动作的转换帧区间 [(lo, hi), ...]，None 时使用 start/end_phase
+        motion_ids=None,                    # 训练出生课程可指定动作，不更改数据集权重
     ):
         """先选动作，再选择首帧或该动作的转换帧。"""
         if not (0.0 <= start_phase <= end_phase <= 1.0):
             raise ValueError("必须满足 0 <= start_phase <= end_phase <= 1")
 
         # 根据动作权重，给每个环境选择一条动作。
-        motion_ids = self._sample_motion_ids(num_envs)
+        if motion_ids is None:
+            motion_ids = self._sample_motion_ids(num_envs)
         # 取得每个环境所选动作的最后一帧编号。
         last = self.lengths[motion_ids] - 1
 

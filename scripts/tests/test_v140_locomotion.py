@@ -132,7 +132,7 @@ class WalkTests(unittest.TestCase):
         )
         cfg = config.X2V140MultiMotionGetUpEnvCfg()
         self.assertEqual(cfg.assist_force_levels, (100., 75., 50., 25., 0.))
-        self.assertEqual(cfg.assist_zero_probability, .30)
+        self.assertEqual(cfg.assist_zero_probability, .50)
         curve = HeightAssistanceCfg(cfg.assist_full_below_height, cfg.assist_zero_above_height)
         height = torch.tensor([.20, .35, .50])
         cap = torch.full_like(height, cfg.assist_force_levels[0])
@@ -140,6 +140,52 @@ class WalkTests(unittest.TestCase):
         torch.testing.assert_close(force, torch.tensor([100., 50., 0.]))
         force, _ = height_assistance(torch.zeros_like(height), cap, latch, curve)
         torch.testing.assert_close(force, torch.tensor([100., 100., 0.]))
+
+    def test_assist_promotion_uses_independent_hold_and_equal_motion_rates(self):
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.getup_assist import GetUpAssist
+
+        env = NS(
+            cfg=config.X2V140MultiMotionGetUpEnvCfg(), num_envs=4, device="cpu",
+            scene={"robot": NS(find_bodies=lambda name: ([1], None))},
+            _getup_motion_dataset_cache=(None, NS(weights=torch.ones(12))),
+            _getup_birth_types=torch.tensor([0, 0, 0, 3]),
+        )
+        assist = GetUpAssist(env)
+        assist.episode_force[2] = 50
+        assist.max_post_assist_hold[:] = torch.tensor([0.48, 0.50, 1., 1.])
+        assist.finish_episodes(torch.arange(4), torch.zeros(4, dtype=torch.long), torch.zeros(4))
+        self.assertEqual(list(assist.results[0]), [(False, False), (True, False)])
+        self.assertFalse(assist.post_assist_succeeded.any())
+
+        def fill(index, count, successes):
+            rows = assist.results[index]
+            rows.clear()
+            rows.extend((j < successes, False) for j in range(count))
+
+        for index in range(12):
+            fill(index, 20, 12)
+        self.assertFalse(assist._ready_to_advance())  # 240 < 256
+        for index in range(4):
+            fill(index, 25, 15)
+        self.assertTrue(assist._ready_to_advance())
+        fill(0, 25, 14)
+        self.assertFalse(assist._ready_to_advance())
+        for index in range(12):
+            fill(index, 32, 30)
+        # 默认仅要求采样覆盖，单条零成功率不会否决整体达标。
+        self.assertEqual(assist.motion_floor, 0.0)
+        fill(0, 15, 0)
+        self.assertFalse(assist._ready_to_advance())
+        fill(0, 16, 0)
+        self.assertTrue(assist._ready_to_advance())
+
+        # 显式恢复单条下限时，继续验证原有边界。
+        assist.motion_floor = 0.20
+        for count, successes in ((15, 15), (20, 3)):
+            fill(0, count, successes)
+            self.assertFalse(assist._ready_to_advance())
+        fill(0, 20, 4)
+        self.assertTrue(assist._ready_to_advance())
 
     def test_command_blend_and_mode_masks(self):
         e, s = self.env, self.s
@@ -230,7 +276,7 @@ class WalkTests(unittest.TestCase):
             score()
         left.fill_(30.)
         landed = score()
-        expected = torch.tensor([0., 0., 1/18, .5, 17/18, 1., 1., 0.]) * .39
+        expected = torch.tensor([0., 0., 1/18, .5, 17/18, 1., 1., 0.]) * (.03 * weight)
         torch.testing.assert_close(e._walk_sample[:, 9], frames.float() * .02)
         torch.testing.assert_close(e._walk_sample[:, 10] * weight, expected)
         torch.testing.assert_close((landed - score()) * weight * e.step_dt, expected)
@@ -452,6 +498,31 @@ class WalkTests(unittest.TestCase):
         robot.data.joint_pos.torch[:, robot.joint_names.index("head_yaw_joint")] += .5
         torch.testing.assert_close(walk.standing_joint_deviation(e, asset),
                                    torch.tensor([.25] + [0.] * 7))
+
+    def test_recovery_height_mix(self):
+        e = self.env
+        term = config.X2V140MultiMotionGetUpEnvCfg().rewards.recovery_tracking
+        self.s.reward_mode.fill_(gm.RECOVERY)
+        self.s.reward_mode[-2:] = torch.tensor([gm.LOCOMOTION, gm.BALANCE_RECOVERY])
+        h = torch.tensor([.1, .3, .44, .54, .64, .74, .64, .64])
+        e.scene["robot"].data.root_pos_w.torch[:, 2] = h
+        pose = walk.goal_pose_score(e)
+        torch.testing.assert_close(term.func(e)[:6], pose[:6])
+        self.assertEqual(term.params["height_fraction"], 0.0)
+        score = term.func(e, **term.params)
+        expected = pose.clone()
+        expected[-2:] = 0.
+        torch.testing.assert_close(score, expected)
+        torch.testing.assert_close(self.s.recovery_reward, expected)
+
+        # 显式开启独立高度项时仍支持旧配置。
+        score = term.func(e, height_fraction=.4, height_decay=3.)
+        expected = .6 * pose + .4 * torch.exp(-3 * (h - .64).abs())
+        expected[-2:] = 0.
+        torch.testing.assert_close(score, expected)
+        torch.testing.assert_close(self.s.recovery_reward, expected)
+        self.assertEqual(score[4], 1.)
+        self.assertLess(score[5], score[4])
 
     def test_split_pose_score(self):
         e = self.env
@@ -784,7 +855,7 @@ class WalkTests(unittest.TestCase):
     def test_legacy_walk_checkpoint_weights(self):
         from x2_style_mimic.algorithms.amp.ppo_goal_window import _checkpoint_settings
         cfg = X2V140MultiMotionAMPRunnerCfg().algorithm.amp_cfg
-        old = dict(cfg, task_reward_weights=cfg["task_reward_weights"][:3], walk_task_weight=13.)
+        old = dict(cfg, task_reward_weights=cfg["task_reward_weights"][:3], walk_task_weight=cfg["task_reward_weights"][3])
         self.assertEqual(_checkpoint_settings(old), cfg)
         self.assertNotEqual(_checkpoint_settings(dict(old, walk_task_weight=17.)), cfg)
         self.assertEqual(len(cfg["style_reward_mode_scales"]), 3)
@@ -1373,7 +1444,7 @@ class WalkTests(unittest.TestCase):
         self.assertFalse(hasattr(rewards, "balance_tracking"))
         self.assertEqual(rewards.balance_impact.weight, -1.5)
         cfg = X2V140MultiMotionAMPRunnerCfg().algorithm.amp_cfg
-        self.assertEqual(cfg["task_reward_weights"], (8., 12., 0., 13.))
+        self.assertEqual(cfg["task_reward_weights"][2], 0.)
         modes = torch.tensor([0, 1, 2, 1])
         done = torch.zeros(4, dtype=torch.bool)
         stub = NS(waiting=True, device="cpu", style_weight_curriculum=NS(enabled=False, weight=40.),

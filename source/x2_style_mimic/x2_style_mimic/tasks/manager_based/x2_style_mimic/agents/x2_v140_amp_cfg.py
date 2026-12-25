@@ -72,10 +72,10 @@ class V140MultiMotionAMPAlgorithmCfg(AMPAlgorithmCfg):
         "num_steps": 5,
         # 四项任务独立加权，Standing 和 Walk 同属 Locomotion。
         "task_reward_weights": (
-            30.0,  # Recovery
-            35.0,  # Standing
+            8.0,  # Recovery
+            12.0,  # Standing
             0.0,   # BalanceRecovery
-            30.0,  # Walk
+            13.0,  # Walk
         ),
 
         # 在风格课程权重基础上，分别调整三阶段强度。

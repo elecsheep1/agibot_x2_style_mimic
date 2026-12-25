@@ -9,6 +9,7 @@ from isaaclab.managers import ManagerTermBase, SceneEntityCfg
 
 from ..motion_dataset import MotionDataset
 from .getup_births import (
+    GETUP_BIRTH_NAMES,
     PUSH_RSI,
     ROLL_FAILURE_RSI,
     REAL_RSI,
@@ -184,6 +185,12 @@ def reset_from_motion_dataset(
     # 每个环境只抽一次出生类型。各状态库只在自己选中的行内采样具体姿态。
     from .specialist import sample_births
     birth_types = sample_births(env, env_ids, probabilities)
+    cfg = getattr(env.cfg, "hard_sampling_cfg", None)
+    initialize = (cfg and cfg["enabled"] and env.cfg.assist_curriculum_enabled
+                  and not hasattr(env, "_recovery_sampler")
+                  and any(probabilities[i] for i in GETUP_BIRTH_NAMES if i < len(probabilities)))
+    sampler = getattr(env, "_recovery_sampler", None)
+    selected = sampler.sample_motions(birth_types) if sampler is not None and sampler.active else None
 
     # 先为所有环境采样参考动作的首帧状态，作为默认初始状态。
     state = dataset.sample_reset_states(
@@ -191,6 +198,7 @@ def reset_from_motion_dataset(
         start_phase=0.0,
         end_phase=0.0,
         transition_frame_ranges=None,
+        motion_ids=selected,
     )
 
     # 找出采用 RSI 初始化的环境。RSI 环境不使用统一的首帧状态，而是从
@@ -206,6 +214,7 @@ def reset_from_motion_dataset(
             end_phase=end_phase,
             initial_frame_probability=0.0,
             transition_frame_ranges=transition_frame_ranges,
+            motion_ids=selected[rsi] if selected is not None else None,
         )
 
         # state 的每个字段都形如 [len(env_ids), ...]。
@@ -243,7 +252,7 @@ def reset_from_motion_dataset(
         root_velocity[initial_mask] = 0.0
         joint_vel[initial_mask] = 0.0
 
-    if bool(perturbed.any()):
+    if (initialize and probabilities[1]) or bool(perturbed.any()):
         # 加载、抽样并替换已验证的扰动状态。
         bank_key = (
             str(Path(perturb_state_bank).resolve()),
@@ -284,6 +293,13 @@ def reset_from_motion_dataset(
             frame_ids[static_bank] = -1
             # 保存状态库行号
             bank_row_ids[static_bank] = sampled["bank_row"]
+
+    if initialize:
+        from .hard_sampling import RecoverySampler
+        sampler = RecoverySampler(cfg, probabilities, dataset, bank if probabilities[1] else None)
+        env._recovery_sampler = sampler
+    if sampler is not None:
+        sampler.count_births(birth_types)
 
     recovery = birth_types == 4
     if bool(recovery.any()):
@@ -576,6 +592,10 @@ def goal_pose_score(env, *, pose_cfg=None):
     from .goal_mode import read_goal_geometry
     h, ru, tu = read_goal_geometry(env)
     cfg = env.cfg.goal_tracking_cfg if pose_cfg is None else pose_cfg
+    return _pose_score(h, ru, tu, cfg)
+
+
+def _pose_score(h, ru, tu, cfg):
     # Bidirectional height error, yaw-free tilt. Long-tail is deliberate and must be audited.
     e = ((h - cfg['target_root_height']) / cfg['height_sigma']).square()
     er = (ru.clamp(-1, 1).acos() / cfg['root_tilt_sigma']).square()
@@ -583,10 +603,19 @@ def goal_pose_score(env, *, pose_cfg=None):
     return 1. / (1. + .50 * e + .25 * er + .25 * et)
 
 
-def goal_recovery_tracking_reward(env):
-    from .goal_mode import goal_state, RECOVERY
+def goal_recovery_tracking_reward(env, height_fraction=0.0, height_decay=3.0):
+    """仅在起身阶段混合姿态和独立高度评分，默认保持原评分。"""
+    from .goal_mode import goal_state, read_goal_geometry, RECOVERY
     s = goal_state(env)
-    value = goal_pose_score(env) * (s.reward_mode == RECOVERY)
+    cfg = env.cfg.goal_tracking_cfg
+    h, ru, tu = read_goal_geometry(env)
+    quality = _pose_score(h, ru, tu, cfg)
+    if height_fraction:
+        # 撑地前倾时，骨盆接近目标高度仍可独立得分。
+        height_error = (h - cfg["target_root_height"]).abs()
+        height_score = torch.exp(-height_decay * height_error)
+        quality = (1.0 - height_fraction) * quality + height_fraction * height_score
+    value = quality * (s.reward_mode == RECOVERY)
     s.recovery_reward.copy_(value)
     return value
 

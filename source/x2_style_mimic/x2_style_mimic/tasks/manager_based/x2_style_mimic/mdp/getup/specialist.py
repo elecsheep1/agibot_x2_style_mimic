@@ -48,15 +48,17 @@ class SpecialistSlots:
             self.limit[self.branch == STANDING_RSI] = math.ceil(cfg["standing_s"] / dt)
         self.remaining = self.limit.clone()
 
-    def draw(self, ids):
+    def draw(self, ids, weights=None):
         self.remaining[ids] = self.limit[ids]
         if self.only_specialists:
             return self.branch[ids]
-        ordinary = torch.multinomial(self.weights, len(ids), replacement=True)
+        ordinary = torch.multinomial(self.weights if weights is None else weights, len(ids), replacement=True)
         return torch.where(self.active[ids], self.branch[ids], ordinary)
 
 
 def sample_births(env, ids, probabilities):
+    sampler = getattr(env, "_recovery_sampler", None)
+    weights = sampler.weights if sampler is not None and sampler.active else None
     if getattr(env.cfg, "specialist_cfg", None) and (
         probabilities[WALK_RSI] or probabilities[PUSH_RSI]
         or (len(probabilities) > STANDING_RSI and probabilities[STANDING_RSI])
@@ -64,7 +66,9 @@ def sample_births(env, ids, probabilities):
         if not hasattr(env, "_specialists"):
             with torch.inference_mode(False):
                 env._specialists = SpecialistSlots(env, probabilities)
-        return env._specialists.draw(ids)
+        return env._specialists.draw(ids, weights)
+    if weights is not None:
+        return torch.multinomial(weights, len(ids), replacement=True)
     weights = torch.as_tensor(probabilities, dtype=torch.float64, device=env.device)
     return torch.multinomial(weights, len(ids), replacement=True)
 

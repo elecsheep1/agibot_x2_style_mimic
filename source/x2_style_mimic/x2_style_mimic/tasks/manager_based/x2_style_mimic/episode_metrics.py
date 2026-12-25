@@ -75,12 +75,22 @@ def _log_getup(env, log, episode_stats):
     assist = env._getup_assist
     log["Assist/stage"] = float(assist.stage)
     log["Assist/force_cap_n"] = float(assist.levels[assist.stage])
+    if getattr(assist, "curriculum_hold", None) is not None and assist.curriculum_enabled:
+        for name, value in assist.curriculum_metrics().items():
+            log[f"Assist/{name}"] = float(value)
     if "post_assist_succeeded" in episode_stats:
         post_success = episode_stats["post_assist_succeeded"]
         log["Assist/post_withdraw_success_rate"] = post_success.float().mean().item()
         zero = episode_stats["assist_episode_force_n"] == 0
         if bool(zero.any()):
             log["Assist/zero_force_success_rate"] = post_success[zero].float().mean().item()
+
+        if getattr(assist, "curriculum_hold", None) is not None:
+            # 与原有零辅助成功率相同，使用正式 3 秒判据。
+            for birth, label in ((REAL_RSI, "real_rsi"), (3, "fall")):
+                selected = post_success[zero & (episode_stats["birth_types"] == birth)]
+                if selected.numel():
+                    log[f"Assist/{label}_zero_force_success"] = selected.float()
 
     succeeded = episode_stats["succeeded"]
     # 只对完整参考首帧统计。使用重置前的出生库 ID，避免中段 RSI 或再次摔倒改变分组。

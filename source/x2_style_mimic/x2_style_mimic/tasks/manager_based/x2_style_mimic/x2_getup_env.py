@@ -345,6 +345,10 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
             )
 
         if episode_stats is not None:
+            sampler = getattr(self, "_recovery_sampler", None)
+            if sampler is not None:
+                sampler.record(episode_stats["birth_types"], episode_stats["motion_ids"],
+                               episode_stats["succeeded"], self._getup_assist.episode_force[env_ids])
             self._getup_assist.finish_episodes(
                 env_ids,
                 episode_stats["motion_ids"],

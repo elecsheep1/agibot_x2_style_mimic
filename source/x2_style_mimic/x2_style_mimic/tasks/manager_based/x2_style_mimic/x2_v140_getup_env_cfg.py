@@ -423,7 +423,8 @@ class GetUpEventsCfg:
 class GetUpRewardsCfg:
     recovery_tracking = RewTerm(
         func=getup_mdp.goal_recovery_tracking_reward,
-        weight=1.0
+        weight=1.0,
+        params={"height_fraction": 0.0, "height_decay": 3.0},
     )
 
     # Balance 只使用 AMP、冲击惩罚和全局正则化，不计算直立姿态任务分。
@@ -655,18 +656,20 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     events: GetUpEventsCfg = GetUpEventsCfg()
     actions: GetUpActionsCfg = GetUpActionsCfg()
 
-    # 从零训练使用高度衰减辅助课程，保留 30% 零辅助回合。
+    # 从零训练使用高度衰减辅助课程，保留 50% 零辅助回合。
     assist_force_levels: tuple = (100.0, 75.0, 50.0, 25.0, 0.0)
     assist_initial_stage: int = 0
-    assist_zero_probability: float = 0.30
+    assist_zero_probability: float = 0.50
     assist_full_below_height: float = 0.20
     assist_zero_above_height: float = 0.50
     assist_curriculum_enabled: bool = True
-    assist_curriculum_window: int = 64
-    # 各动作等权平均，另为每条动作保留最低起身成功率。
-    assist_curriculum_threshold: float = 0.80
-    assist_curriculum_final_threshold: float = 0.70
-    assist_curriculum_motion_floor: float = 0.40
+    # 课程只考核无辅助首帧起身。正式成功仍由 progress 独立判定。
+    assist_curriculum_hold_time: float = 0.50
+    assist_curriculum_window: int = 32
+    assist_curriculum_min_motion_episodes: int = 16
+    assist_curriculum_min_total_episodes: int = 256
+    assist_curriculum_threshold: float = 0.60
+    assist_curriculum_motion_floor: float = 0.00
 
     push_curriculum_cfg: dict = {
         "enabled": True,
@@ -714,6 +717,23 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
 
     # AMP 只使用每帧 175 维刚体特征。
     amp_joint_version: str | None = None
+
+    # 只调整普通起身重置概率。倍率相对于原始出生类型 × 动作的联合概率。
+    hard_sampling_cfg: dict = {
+        "enabled": True,
+        "activation_success_rate": 0.20,
+        "window_size": 256,
+        "min_episodes": 64,
+        "zero_force_only": True,
+        "birth_mix_ratio": 0.50,
+        "motion_mix_ratio": 0.50,
+        "difficulty_power": 1.0,
+        "epsilon": 0.05,
+        "min_weight_ratio": 0.5,
+        "max_weight_ratio": 2.0,
+        "update_interval": 100,  # PPO iterations
+        "ema_alpha": 0.20,
+    }
 
     # 专项是否启用由出生配额决定，普通起身仍沿用 24 秒。
     specialist_cfg: dict = {

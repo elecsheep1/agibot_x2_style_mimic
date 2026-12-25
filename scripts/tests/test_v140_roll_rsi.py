@@ -146,7 +146,7 @@ class RollFailureTests(unittest.TestCase):
         self.assertAlmostEqual(sum(supine.values()) / sum(r["weight"] for r in recovery), .30)
         self.assertFalse(any("roll_failure" in r["file"] for r in entries))
         originals = json.loads(config.MOTION_MANIFEST.read_text())["motions"]
-        self.assertEqual([r["weight"] for r in originals], [1.] * 10 + [.35] * 4)
+        self.assertEqual([r["weight"] for r in originals], [1., 0., 1., 1., 1., 0.] + [1.] * 4 + [.35] * 4)
         self.assertEqual(sum("139_17" in r["file"] for r in originals), 2)
         self.assertCountEqual([e["file"] for e in originals[10:]],
                               [f for f in supine if "fallAndGetUp" in f])
@@ -157,7 +157,7 @@ class RollFailureTests(unittest.TestCase):
             with np.load(config.MOTION_MANIFEST.parent / entry["file"]) as clip:
                 self.assertEqual(interval, (0, len(clip["time_s"]) - 1))
         self.assertAlmostEqual(sum(e["weight"] for e in originals if "supine_roll" in e["file"])
-                               / sum(e["weight"] for e in originals), 3.4 / 11.4)
+                               / sum(e["weight"] for e in originals), 3.4 / 9.4)
 
 
 

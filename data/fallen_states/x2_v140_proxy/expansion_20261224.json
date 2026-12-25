@@ -1,0 +1,48 @@
+{
+  "train.npz": {
+    "before": 128,
+    "total": 320,
+    "added": 192,
+    "sha256": "886d83fc8c9fc39a9d6918ff1b93cc8861b48cbe8c320ffb29af026393633c07",
+    "max_joint_excess_rad": 0.002781093120574951,
+    "new_max_joint_excess_rad": 0.00030732154846191406
+  },
+  "bank.npz": {
+    "before": 613,
+    "total": 1493,
+    "added": 880,
+    "sha256": "6bee10108df119e42565153ce0369654678b5b16787f477ef96cc2b83cfbda30",
+    "max_joint_excess_rad": 0.002150237560272217,
+    "new_max_joint_excess_rad": 0.0002606213092803955,
+    "coverage": {
+      "0/0": 730,
+      "0/1": 214,
+      "1/0": 436,
+      "1/1": 113
+    }
+  },
+  "roll_failure.npz": {
+    "before": 195,
+    "total": 927,
+    "added": 732,
+    "sha256": "cca3a4869875c17aba64eb1035f0911927aeee0b871332f42548b5b1f0e0b0f3",
+    "max_joint_excess_rad": 7.891654968261719e-05,
+    "new_max_joint_excess_rad": 6.178021430969238e-05,
+    "sides": [
+      335,
+      592
+    ]
+  },
+  "real_rsi.npz": {
+    "before": 392,
+    "total": 2221,
+    "added": 1829,
+    "sha256": "d6f93d168c44b131d46025920d82032133c633a10b9335f91e5423793b438eb1",
+    "max_joint_excess_rad": 4.0531158447265625e-06,
+    "new_max_joint_excess_rad": 4.0531158447265625e-06,
+    "train": 2123,
+    "holdout": 98,
+    "sessions": 13,
+    "train_sessions": 11
+  }
+}
