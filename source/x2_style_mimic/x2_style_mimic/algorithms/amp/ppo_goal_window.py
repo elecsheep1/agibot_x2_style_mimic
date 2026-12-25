@@ -5,8 +5,7 @@ import torch
 from rsl_rl.algorithms import PPO
 from .smooth_ppo import SmoothPPO
 from .conditional_discrimination import GoalAMPDiscriminator
-from .style_rewards import style_reward_from_score
-from .weight_curriculum import AMPWeightCurriculum
+from .style_rewards import fixed_style_settings, style_reward_from_score
 from .reference_pool import PhaseReference
 from .history import AMPHistory
 from ...tasks.manager_based.x2_style_mimic.mdp.amp.amp_process import align_joint_velocity
@@ -17,7 +16,7 @@ def _checkpoint_settings(settings):
     if "walk_task_weight" in settings and len(settings["task_reward_weights"]) == 3:
         settings = settings.copy()
         settings["task_reward_weights"] = (*settings["task_reward_weights"], settings.pop("walk_task_weight"))
-    return settings
+    return fixed_style_settings(settings)
 
 
 def amp_route(modes, commands, stand_threshold):
@@ -133,12 +132,8 @@ class GoalAMPWindowPPO(SmoothPPO):
         if kwargs.get('multi_gpu_cfg') is not None:raise ValueError('Single GPU only')
         super().__init__(*args,**kwargs)
         if self.rnd is not None:raise ValueError('RND not supported by this reward mixer')
-        self.amp_cfg=deepcopy(amp_cfg)
+        self.amp_cfg = fixed_style_settings(deepcopy(amp_cfg))
         c=self.amp_cfg
-        self.style_weight_curriculum = AMPWeightCurriculum(
-            self.amp_cfg["weight_curriculum"],
-            fixed_weight=self.amp_cfg["style_reward_weight"],
-        )
         self.split_locomotion = bool(c.get("amp_pool_file"))
         # V140 的四项任务共用三态观测。风格系数仍按物理状态索引。
         self.num_modes = 3 if self.split_locomotion else len(c["task_reward_weights"])
@@ -233,9 +228,6 @@ class GoalAMPWindowPPO(SmoothPPO):
         done = dones.to(self.device).bool()
         if not torch.equal(done, extras["amp_terminal_mask"].to(self.device).bool()):
             raise RuntimeError("Terminal capture mismatch")
-        if self.style_weight_curriculum.enabled:
-            self._observe_style_curriculum(done, extras["getup_progress"])
-
         following_mode = extras["goal_next_mode"].to(self.device).long()
         raw, online_scores, valid = self._score_windows(obs, extras, done, following_mode)
         action_mode = self.action_mode.to(rewards.device)
@@ -255,19 +247,6 @@ class GoalAMPWindowPPO(SmoothPPO):
         )
         super().process_env_step(obs, mixed, dones, extras)
         self.waiting = False
-
-    def _observe_style_curriculum(self, done, progress):
-        """动态风格课程启用时才收集无辅助回合。"""
-        birth_types = progress["birth_types"].to(self.device).long()
-        zero_assist = progress["zero_assist_episode"].to(self.device).bool()
-        eligible = done & zero_assist & (birth_types != 2) & (birth_types < 5)
-        if bool(eligible.any()):
-            success = progress["succeeded"].to(self.device).bool()
-            stable = progress["stable_at_end"].to(self.device).bool()
-            self.style_weight_curriculum.observe(
-                success[eligible].detach().cpu().tolist(),
-                stable[eligible].detach().cpu().tolist(),
-            )
 
     def _score_windows(self, obs, extras, done, following_mode):
         """只对同一判别头内连续有效的窗口打分、入池。"""
@@ -314,7 +293,7 @@ class GoalAMPWindowPPO(SmoothPPO):
         else:
             task_part = task_weights * task
         style_part = (
-            float(self.style_weight_curriculum.weight)
+            float(self.amp_cfg["style_reward_weight"])
             * style_scales * raw.to(rewards.device) * float(c["step_dt"])
         )
         return task_part, style_part, regularization
@@ -471,13 +450,7 @@ class GoalAMPWindowPPO(SmoothPPO):
                             result[f"{prefix}/air_time_s"] = seconds / landings
                     result.update({name: value/count for name, value in zip(fields, values, strict=True)})
         result['amp/discriminator_updates']=completed
-        result["amp/style_weight"] = float(self.style_weight_curriculum.weight)
-        if self.style_weight_curriculum.enabled:
-            success_rate, stable_rate = self.style_weight_curriculum.rates()
-            result["amp/curriculum_success_rate"] = success_rate
-            result["amp/curriculum_stable_at_end_rate"] = stable_rate
-            result["amp/curriculum_episode_count"] = float(len(self.style_weight_curriculum.records))
-        # Rollout rewards/logs above use the old weight; apply any change next rollout.
+        result["amp/style_weight"] = float(self.amp_cfg["style_reward_weight"])
         self.tensorboard_metrics = {
             k: self.metrics[k] / max(self.metric_count, 1)
             for k in ("recovery_fraction", "standing_fraction", "balance_recovery_fraction", "walk_fraction", "switch_fraction_per_step")
@@ -488,7 +461,6 @@ class GoalAMPWindowPPO(SmoothPPO):
         sampler = getattr(self._getup_env, "_recovery_sampler", None)
         if sampler is not None:
             self.tensorboard_metrics.update(sampler.advance())
-        self.style_weight_curriculum.advance()
         self._clear_metrics()
         return result
 
@@ -503,7 +475,6 @@ class GoalAMPWindowPPO(SmoothPPO):
         saved["goal_amp_v1"]["specialist_cfg"] = deepcopy(getattr(self._getup_env.cfg, "specialist_cfg", None))
         saved["goal_amp_v1"]["reward_fusion_version"] = "independent_weights_v1"
         saved["goal_amp_v1"]["observation_normalization_version"] = "physical_only_goal_raw_v1"
-        saved["goal_amp_v1"]["weight_curriculum"] = self.style_weight_curriculum.state_dict()
         saved['assist_curriculum']=self._getup_env._getup_assist.state_dict()
         sampler = getattr(self._getup_env, "_recovery_sampler", None)
         if sampler is not None:
@@ -528,9 +499,6 @@ class GoalAMPWindowPPO(SmoothPPO):
             or state['tracking_settings']!=self._getup_env.cfg.goal_tracking_cfg):raise ValueError('Goal AMP settings/reference mismatch')
         if state.get("reward_fusion_version") != "independent_weights_v1":
             raise ValueError("Checkpoint reward fusion predates independent task/style weights")
-        curriculum_state = state.get("weight_curriculum")
-        if self.style_weight_curriculum.enabled and curriculum_state is None:
-            raise ValueError("Checkpoint is missing the style-weight curriculum")
         restore=load_cfg is None or load_cfg.get('optimizer',False)
         if restore and state.get('specialist_cfg') != getattr(self._getup_env.cfg, 'specialist_cfg', None):
             raise ValueError('Specialist training horizons changed since checkpoint')
@@ -554,8 +522,6 @@ class GoalAMPWindowPPO(SmoothPPO):
             self.discriminator.optimizer.load_state_dict(state['optimizer'])
             self.learning_rate=float(self.optimizer.param_groups[0]['lr'])
         if controller.curriculum_enabled:controller.load_state_dict(loaded_dict['assist_curriculum'])
-        if self.style_weight_curriculum.enabled:
-            self.style_weight_curriculum.load_state_dict(curriculum_state)
         for buffer in self.buffers:buffer.clear()
         if self.history is not None:self.history.clear();self.mode_history.fill_(-1)
         if self.transitions is not None:

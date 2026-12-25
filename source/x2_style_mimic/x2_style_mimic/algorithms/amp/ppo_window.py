@@ -16,8 +16,7 @@ from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.motion_dataset import
 from ...tasks.manager_based.x2_style_mimic.mdp.amp.amp_process import (
     AMP_FEATURE_VERSION,
 )
-from .style_rewards import style_reward_from_score
-from .weight_curriculum import AMPWeightCurriculum
+from .style_rewards import fixed_style_settings, style_reward_from_score
 
 class AMPWindowPPO(PPO):
 
@@ -43,13 +42,7 @@ class AMPWindowPPO(PPO):
         if self.rnd is not None:
             raise ValueError("新版 AMP 暂不与 RND 同时启用")
 
-        self.amp_cfg = deepcopy(amp_cfg)
-
-        self.amp_cfg.setdefault("weight_curriculum", {"enabled": False})
-        self.amp_weight_curriculum = AMPWeightCurriculum(
-            self.amp_cfg["weight_curriculum"],
-            fixed_weight=self.amp_cfg["style_reward_weight"],
-        )
+        self.amp_cfg = fixed_style_settings(deepcopy(amp_cfg))
 
         self.amp_cfg.setdefault(        # style_reward_mapping 决定原始风格奖励的计算方式
             "style_reward_mapping",
@@ -163,33 +156,6 @@ class AMPWindowPPO(PPO):
         if not torch.equal(terminal_mask, done_mask):
             raise RuntimeError("AMP 终止掩码与 PPO dones 不一致")
 
-        if self.amp_weight_curriculum.enabled:
-            progress = extras["getup_progress"]
-
-            birth_types = progress["birth_types"].to(self.device)
-            zero_assist = progress["zero_assist_episode"].to(
-                device=self.device,
-                dtype=torch.bool,
-            )
-
-            # 只统计完整结束、整回合零辅助、非 RSI 的回合。
-            eligible = done_mask & zero_assist & (birth_types != 2)
-
-            if bool(eligible.any()):
-                succeeded = progress["succeeded"].to(
-                    device=self.device,
-                    dtype=torch.bool,
-                )
-                stable = progress["stable_at_end"].to(
-                    device=self.device,
-                    dtype=torch.bool,
-                )
-
-                self.amp_weight_curriculum.observe(
-                    succeeded[eligible].detach().cpu().tolist(),
-                    stable[eligible].detach().cpu().tolist(),
-                )
-
         windows, valid_mask = self.amp_history.advance(
             following, done_mask
         )       # 追加最新帧，返回窗口和有效掩码。
@@ -287,7 +253,7 @@ class AMPWindowPPO(PPO):
         self._amp_step_count += 1
 
         scale = (
-            self.amp_weight_curriculum.weight
+            self.amp_cfg["style_reward_weight"]
             * self.amp_cfg["step_dt"]
         )
         rewards.add_(scale * gated_style.to(rewards.device))
@@ -371,19 +337,13 @@ class AMPWindowPPO(PPO):
         metrics["amp/style_reward_raw"] = raw_style
         metrics["amp/style_reward_gated"] = gated_style
         # 当前 rollout 实际使用的权重。
-        used_weight = self.amp_weight_curriculum.weight
+        used_weight = self.amp_cfg["style_reward_weight"]
         metrics["amp/style_reward_scaled"] = (
             gated_style
             * used_weight
             * self.amp_cfg["step_dt"]
         )
         metrics["amp/style_weight"] = used_weight
-        success_rate, stable_rate = self.amp_weight_curriculum.rates()
-        metrics["amp/curriculum_success_rate"] = success_rate
-        metrics["amp/curriculum_stable_at_end_rate"] = stable_rate
-        metrics["amp/curriculum_episode_count"] = float(
-            len(self.amp_weight_curriculum.records)
-        )
         metrics["amp/reward_gate_mean"] = self._amp_reward_gate_sum / count
         metrics["amp/policy_window_ratio"] = self._amp_policy_window_sum / count
         # 在有效窗口中，有多少通过了采样门控。
@@ -456,14 +416,6 @@ class AMPWindowPPO(PPO):
         # 不清零 _amp_update_credit，保留不足一次更新的余额。
 
         # 不清空历史：同一回合允许跨 PPO 迭代继续积累。
-        # 当前 rollout 的奖励与日志已经计算完。
-        # 新权重从下一轮 rollout 开始使用。
-        self.amp_weight_curriculum.advance()
-
-        metrics["amp/style_weight_next"] = (
-            self.amp_weight_curriculum.weight
-        )
-
         return metrics
 
     def _reference_fingerprint(self):
@@ -486,10 +438,6 @@ class AMPWindowPPO(PPO):
 
     def save(self):
         checkpoint = super().save()
-
-        checkpoint["amp_weight_curriculum"] = (
-            self.amp_weight_curriculum.state_dict()
-        )
 
         checkpoint["amp_window"] = {
             "feature_version": AMP_FEATURE_VERSION + "_window_v1",
@@ -522,7 +470,7 @@ class AMPWindowPPO(PPO):
                 raise ValueError("该 checkpoint 没有新版五帧 AMP 状态")
 
             # 仅允许改变风格奖励权重，其余 AMP 设置仍严格检查。
-            saved_settings = deepcopy(amp["settings"])
+            saved_settings = fixed_style_settings(deepcopy(amp["settings"]))
             current_settings = deepcopy(self.amp_cfg)
             gate_defaults = {
                 "reward_gate_enabled": False,
@@ -568,16 +516,6 @@ class AMPWindowPPO(PPO):
         load_iteration = super().load(
             loaded_dict, load_cfg, strict
         )
-
-        if load_amp:
-            curriculum_state = loaded_dict.get("amp_weight_curriculum")
-
-            if curriculum_state is not None:
-                self.amp_weight_curriculum.load_state_dict(
-                    curriculum_state
-                )
-            elif self.amp_weight_curriculum.enabled:
-                raise ValueError("checkpoint 缺少 AMP 权重课程状态；请使用新训练，或显式设计旧 checkpoint 的迁移。")
 
         # 恢复优化器时，同步 PPO 自适应学习率状态。
         restore_optimizer = (

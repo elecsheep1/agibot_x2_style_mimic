@@ -51,8 +51,7 @@ def config():
     # Smaller storage/networks, same production feature extraction and objective code.
     c.update(buffer_capacity_per_mode=32, updates_per_iteration=4, batch_size=8,
              task_reward_weights=(3.,7.,7.), style_reward_mode_scales=(1.,.5,.5))
-    c['weight_curriculum'].update(enabled=True, min_weight=2., max_weight=4., increment=1., check_interval=1,
-                                 window_size=8, min_episodes=1)
+    c['style_reward_weight'] = 2.
     return c
 
 class Assist:
@@ -100,7 +99,7 @@ class GoalAMPTests(unittest.TestCase):
                     entry['mode'] = mode
                 manifest.write_text(json.dumps({'motions': [entry]}))
                 cfg = config(); cfg['manifest_file'] = str(manifest)
-                with self.assertRaisesRegex(ValueError, 'explicit mode'):
+                with self.assertRaisesRegex(ValueError, 'invalid or disabled reference mode'):
                     pool_module.PhaseReference(cfg, 'cpu')
 
     def make_algorithm(self, mapping_name='softplus'):
@@ -122,23 +121,7 @@ class GoalAMPTests(unittest.TestCase):
             alg.discriminator.network[-1].bias.fill_(2.)
         return alg, obs, modes
 
-    def test_standing_birth_does_not_raise_style_curriculum(self):
-        alg, obs, modes = self.make_algorithm()
-        for birth, expected in ((5, 0), (0, 1)):
-            with torch.inference_mode():
-                alg.act(obs)
-                done = torch.tensor([True, False, False, False])
-                alg.process_env_step(obs, torch.zeros(4), done, {
-                    'amp_next_state': torch.zeros(4, 175), 'amp_terminal_mask': done,
-                    'goal_next_mode': modes, 'goal_task_reward': torch.zeros(4),
-                    'getup_progress': dict(birth_types=torch.tensor([birth, 1, 2, 3]),
-                        zero_assist_episode=torch.ones(4, dtype=torch.bool),
-                        succeeded=torch.ones(4, dtype=torch.bool),
-                        stable_at_end=torch.ones(4, dtype=torch.bool)),
-                })
-            self.assertEqual(len(alg.style_weight_curriculum.records), expected)
-
-    def test_rollout_mix_modes_curriculum_update_and_resume(self):
+    def test_rollout_mix_modes_fixed_weight_and_resume(self):
         alg, obs, modes = self.make_algorithm()
         saw_unbounded = False
         for step in range(8):
@@ -150,10 +133,7 @@ class GoalAMPTests(unittest.TestCase):
                 done = torch.zeros(4,dtype=torch.bool)
                 if step == 5:done[1]=True
                 extras = {'amp_next_state':torch.zeros(4,175),'amp_terminal_mask':done,
-                          'goal_next_mode':following,'goal_task_reward':torch.full((4,),.01),
-                          'getup_progress':dict(birth_types=torch.tensor([0,1,2,3]),
-                            zero_assist_episode=torch.ones(4,dtype=torch.bool),
-                            succeeded=torch.ones(4,dtype=torch.bool),stable_at_end=torch.ones(4,dtype=torch.bool))}
+                          'goal_next_mode':following,'goal_task_reward':torch.full((4,),.01)}
                 modes = following.clone()
                 modes[done]=0  # next observation is reset; transition goal remains terminal.
                 obs = obs.clone();obs['goal'][:,:3]=torch.nn.functional.one_hot(modes,3).float()
@@ -169,13 +149,11 @@ class GoalAMPTests(unittest.TestCase):
                 saw_unbounded |= bool((style>1).any())
             if step == 1:self.assertEqual(int(alg.buffers[0].size),0)  # no full/cross-mode windows
         self.assertTrue(saw_unbounded)
-        self.assertEqual(len(alg.style_weight_curriculum.records),1)
         actor_before = [p.detach().clone() for p in alg.actor.parameters()]
         disc_before = [p.detach().clone() for p in alg.discriminator.parameters()]
         with torch.inference_mode():alg.compute_returns(obs)
         logs = alg.update()
         self.assertEqual(logs['amp/style_weight'],2.)
-        self.assertEqual(alg.style_weight_curriculum.weight,3.)
         self.assertNotIn('amp/style_weight_next', logs)
         self.assertAlmostEqual(alg.tensorboard_metrics['recovery_fraction'] + alg.tensorboard_metrics['standing_fraction'] + alg.tensorboard_metrics['balance_recovery_fraction'], 1.)
         self.assertGreater(alg.tensorboard_metrics['switch_fraction_per_step'], 0.)
@@ -183,12 +161,17 @@ class GoalAMPTests(unittest.TestCase):
         self.assertTrue(any(not torch.equal(a,b) for a,b in zip(actor_before,alg.actor.parameters())))
         self.assertTrue(any(not torch.equal(a,b) for a,b in zip(disc_before,alg.discriminator.parameters())))
         saved = deepcopy(alg.save())
-        alg.style_weight_curriculum.weight=2.
         alg.load(saved)
-        self.assertEqual(alg.style_weight_curriculum.weight,3.)
         self.assertTrue(all(b.size==0 for b in alg.buffers))
-        missing=deepcopy(saved);del missing['goal_amp_v1']['weight_curriculum']
-        with self.assertRaisesRegex(ValueError,'curriculum'):alg.load(missing)
+        state = saved["goal_amp_v1"]
+        self.assertNotIn("weight_curriculum", state)
+        self.assertNotIn("weight_curriculum", state["settings"])
+        state["settings"]["weight_curriculum"] = {"enabled": False}
+        state["weight_curriculum"] = {"weight": 2.}
+        alg.load(saved)
+        state["settings"]["weight_curriculum"]["enabled"] = True
+        with self.assertRaisesRegex(ValueError, "动态 AMP"):
+            alg.load(saved)
 
     def test_goal_passthrough_physical_normalization_and_export(self):
         import io
@@ -235,9 +218,7 @@ class GoalAMPTests(unittest.TestCase):
                 alg.act(obs)
                 alg.process_env_step(obs,torch.full((4,),.007),torch.zeros(4,dtype=torch.bool),{
                     'amp_next_state':torch.zeros(4,175),'amp_terminal_mask':torch.zeros(4,dtype=torch.bool),
-                    'goal_next_mode':modes,'goal_task_reward':torch.full((4,),.01),
-                    'getup_progress':dict(birth_types=torch.full((4,),2),zero_assist_episode=torch.ones(4,dtype=torch.bool))})
-        self.assertEqual(len(alg.style_weight_curriculum.records),0)
+                    'goal_next_mode':modes,'goal_task_reward':torch.full((4,),.01)})
         expected=torch.tensor([3.,7.,7.,7.])*.01 + 2.*torch.tensor([1.,.5,.5,.5])*.75*.02-.003
         torch.testing.assert_close(alg.storage.rewards[3,:,0],expected)
 
@@ -255,7 +236,7 @@ class GoalAMPTests(unittest.TestCase):
             root_ang_vel_w=w(torch.zeros(1,3)),joint_pos=w(torch.tensor([[2.,2.]]))))
         scene={'robot':robot}
         class Scene(dict):env_origins=torch.zeros(1,3)
-        env=types.SimpleNamespace(num_envs=1,device='cpu',step_dt=.02,scene=Scene(scene),
+        env=types.SimpleNamespace(cfg=types.SimpleNamespace(),num_envs=1,device='cpu',step_dt=.02,scene=Scene(scene),
                                   episode_length_buf=torch.tensor([1]),foot_force=torch.tensor([20.]))
         params=dict(minimum_height=.5,maximum_tilt=.35,maximum_linear_speed=.2,maximum_angular_speed=.5,
                     maximum_knee_angle=None,hold_time=.04,force_threshold=5.,

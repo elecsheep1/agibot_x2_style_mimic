@@ -1447,7 +1447,7 @@ class WalkTests(unittest.TestCase):
         self.assertEqual(cfg["task_reward_weights"][2], 0.)
         modes = torch.tensor([0, 1, 2, 1])
         done = torch.zeros(4, dtype=torch.bool)
-        stub = NS(waiting=True, device="cpu", style_weight_curriculum=NS(enabled=False, weight=40.),
+        stub = NS(waiting=True, device="cpu",
                   history=NS(advance=lambda *args: (torch.zeros(4,5,175), ~done)),
                   mode_history=torch.arange(4)[:,None].repeat(1,5), action_mode=modes, num_modes=3,
                   num_heads=4, action_route=torch.arange(4), split_locomotion=True, stand_threshold=.1,

@@ -121,7 +121,6 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         )
         birth_types = self._getup_birth_types.clone()
         # 必须在 step 前保存，自动重置后这些值属于下一回合。
-        episode_force_cap = self._getup_assist.episode_force.clone()
         bank_row_ids = self._getup_bank_row_ids.clone()
         recovery_row_ids = self._getup_recovery_row_ids.clone()
         roll_rows = getattr(self, "_getup_roll_row_ids", None)
@@ -218,7 +217,6 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
 
         progress_cfg = self.termination_manager.get_term_cfg("progress")
         required_hold = float(progress_cfg.params["hold_time"])
-        extras["getup_progress"]["zero_assist_episode"] = (episode_force_cap == 0.0)
         extras["getup_progress"]["stable_at_end"] = (
             snapshot["hold_seconds"] + 1e-6 >= required_hold
         )

@@ -30,25 +30,10 @@ class MultiMotionAMPAlgorithmCfg(AMPAlgorithmCfg):
         # 顺序：Recovery、Standing。
         "task_reward_weights": (5.0, 15.0, 10.0),
 
-        # 在风格课程权重基础上，分别调整两阶段强度。
+        # 固定风格权重按状态缩放。
         "style_reward_mode_scales": (1.0, 0.8, 0.8),
         "style_reward_mapping": "softplus",
-        # 动态课程关闭时使用；启用后实际权重由课程维护。
         "style_reward_weight": 40.0,
-
-        "weight_curriculum": {
-            "enabled": False,
-            "min_weight": 5.0,
-            "max_weight": 30.0,
-            "increment": 0.5,
-            "check_interval": 100,
-            "window_size": 2000,
-            "min_episodes": 500,
-            "raise_success_rate": 0.80,
-            "raise_stable_rate": 0.75,
-            "lower_success_rate": 0.60,
-            "lower_stable_rate": 0.55,
-        },
 
         "learning_rate": 5e-5,
         "gradient_penalty": 10.0,
