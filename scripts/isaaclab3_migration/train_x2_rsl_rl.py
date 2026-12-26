@@ -10,7 +10,6 @@ import sys
 import time
 import traceback
 from datetime import datetime
-from functools import wraps
 
 from isaaclab.app import AppLauncher
 
@@ -33,25 +32,6 @@ def _parse_args() -> tuple[argparse.Namespace, list[str]]:
     parser.add_argument("--video_interval", type=int, default=2000)
     AppLauncher.add_app_launcher_args(parser)
     return parser.parse_known_args()
-
-
-def _patch_multimotion_reset() -> None:
-    """Convert the Isaac Lab 3 initial ``slice(None)`` reset IDs to a tensor."""
-    import torch
-    from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env import X2MultiMotionGetUpEnv
-
-    original = X2MultiMotionGetUpEnv._reset_idx
-    if getattr(original, "_isaaclab3_slice_compatible", False):
-        return
-
-    @wraps(original)
-    def reset_idx_compat(self, env_ids):
-        if isinstance(env_ids, slice):
-            env_ids = torch.arange(self.num_envs, device=self.device, dtype=torch.long)[env_ids]
-        return original(self, env_ids)
-
-    reset_idx_compat._isaaclab3_slice_compatible = True
-    X2MultiMotionGetUpEnv._reset_idx = reset_idx_compat
 
 
 def _runner_config_compat(agent_cfg):
@@ -126,11 +106,6 @@ def main() -> None:
         if args_cli.device is not None:
             env_cfg.sim.device = args_cli.device
         env_cfg.seed = agent_cfg.seed
-
-        if args_cli.task == "X2-Prone-MultiMotion-v0":
-            _patch_multimotion_reset()
-            # The old sensor only recognizes env_0, not Isaac Lab 3's regex spelling.
-            env_cfg.scene.self_contact.prim_path = "/World/envs/env_0/Robot"
 
         log_root = os.path.abspath(os.path.join("logs", "rsl_rl", agent_cfg.experiment_name))
         log_dir = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")

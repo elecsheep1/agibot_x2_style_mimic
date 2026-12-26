@@ -12,18 +12,6 @@ from . import agents
 ##
 
 gym.register(
-    id="X2-Prone-MultiMotion-v0",
-    entry_point=f"{__name__}.x2_getup_env:X2MultiMotionGetUpEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{__name__}.x2_getup_env_cfg:X2MultiMotionGetUpEnvCfg",
-        "rsl_rl_cfg_entry_point": f"{agents.__name__}.x2_amp_cfg:X2MultiMotionAMPRunnerCfg",
-        "amp_cfg_entry_point": f"{agents.__name__}.x2_amp_cfg:X2MultiMotionAMPRunnerCfg",
-    },
-)
-
-# Separate asset and data version; this does not change X2-Prone-MultiMotion-v0.
-gym.register(
     id="X2-V140-Prone-MultiMotion-v0",
     entry_point=f"{__name__}.x2_v140_getup_env:X2V140MultiMotionGetUpEnv",
     disable_env_checker=True,

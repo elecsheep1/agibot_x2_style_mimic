@@ -22,13 +22,13 @@ def main():
  if args.output.exists() or report_path.exists():p.error('Output/report exists')
  original=load_bank(args.bank)
  import x2_style_mimic.tasks
- from x2_style_mimic.assets.x2_ultra_cfg import X2_ULTRA_USD
+ from x2_style_mimic.assets.x2_ultra_v140_cfg import X2_ULTRA_V140_USD as X2_ULTRA_USD
  current_hashes=asset_hashes(X2_ULTRA_USD.parent);old_hashes=original['metadata']['asset_hashes']
  changes=[k for k in set(current_hashes)|set(old_hashes) if current_hashes.get(k)!=old_hashes.get(k)]
  if changes!=['x2_ultra.usda']:raise ValueError(f'Unexpected asset differences: {changes}')
  backup=Path('docs/self_contact_gpu_20261105/implementation/x2_ultra.before_hip_roll_filter.usda')
  if sha256(backup)!=old_hashes['x2_ultra.usda']:raise ValueError('Original asset provenance mismatch')
- cfg,_=resolve_task_config('X2-Prone-MultiMotion-v0','');cfg.scene.num_envs=args.num_envs;cfg.seed=args.seed
+ cfg,_=resolve_task_config('X2-V140-Prone-MultiMotion-v0','');cfg.scene.num_envs=args.num_envs;cfg.seed=args.seed
  if args.device:cfg.sim.device=args.device
  # Standalone scene: omit sensors that are unrelated to validation.
  from isaaclab.sensors import SensorBaseCfg

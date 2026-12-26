@@ -32,6 +32,8 @@ def literal(node):
 
 
 def audit():
+    if not (TASK / "x2_getup_env_cfg.py").is_file():
+        raise RuntimeError("此对照工具需要同时包含旧起身配置和 SuperMimic world model 的历史版本。")
     ppo = assignments(class_node(TASK / "x2_getup_env_cfg.py", "GetUpRewardsCfg"))
     imagined = assignments(class_node(PACKAGE / "algorithms/supermimic/heads.py", "GetupTaskCfg"))
     mapping = {

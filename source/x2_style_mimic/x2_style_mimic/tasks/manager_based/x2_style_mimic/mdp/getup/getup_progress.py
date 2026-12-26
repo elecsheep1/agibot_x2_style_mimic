@@ -83,6 +83,10 @@ class GetUpProgress(GetUpSuccess):
         state.ever_succeeded.logical_or_(reached)
 
         current_hold = self._hold_steps * env.step_dt
+        # 参考真实终止帧，在 RewardManager 和自动重置之前结算专项推扰。
+        standing_push = getattr(env, "_standing_push", None)
+        if standing_push is not None:
+            standing_push.observe(env, state, current_hold)
         self.max_hold_seconds.copy_(
             torch.maximum(
                 self.max_hold_seconds,

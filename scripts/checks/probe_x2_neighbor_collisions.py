@@ -7,7 +7,7 @@ def main():
  from isaaclab_tasks.utils import add_launcher_args,launch_simulation,resolve_task_config,setup_preset_cli
  p=argparse.ArgumentParser();p.add_argument("--report",type=Path,default=Path("logs/reference_physics/x2_neighbor_collision_audit/physx_probe.json"));add_launcher_args(p);args,rest=setup_preset_cli(p);sys.argv=[sys.argv[0]]+rest
  import x2_style_mimic.tasks
- cfg,_=resolve_task_config('X2-Prone-MultiMotion-v0','');cfg.scene.num_envs=64;cfg.scene.env_spacing=3.
+ cfg,_=resolve_task_config('X2-V140-Prone-MultiMotion-v0','');cfg.scene.num_envs=64;cfg.scene.env_spacing=3.
  if args.device:cfg.sim.device=args.device
  out=args.report;out.parent.mkdir(parents=True,exist_ok=True)
  if out.exists():raise FileExistsError(out)

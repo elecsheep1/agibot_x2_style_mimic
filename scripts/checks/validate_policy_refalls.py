@@ -30,9 +30,9 @@ def main():
     if sha256(parent_path)!=meta['parent_sha256']:raise ValueError('Parent changed')
     if not np.array_equal(data['split'],parent['split'][data['parent_row']]) or not np.array_equal(data['family_id'],parent['family_id'][data['parent_row']]):raise ValueError('Lineage mismatch')
     import x2_style_mimic.tasks
-    from x2_style_mimic.assets.x2_ultra_cfg import X2_ULTRA_USD
+    from x2_style_mimic.assets.x2_ultra_v140_cfg import X2_ULTRA_V140_USD as X2_ULTRA_USD
     if asset_hashes(X2_ULTRA_USD.parent)!=meta['asset_hashes']:raise ValueError('Asset changed')
-    cfg,_=resolve_task_config('X2-Prone-MultiMotion-v0','');cfg.scene.num_envs=a.num_envs;cfg.seed=20261203
+    cfg,_=resolve_task_config('X2-V140-Prone-MultiMotion-v0','');cfg.scene.num_envs=a.num_envs;cfg.seed=20261203
     if a.device:cfg.sim.device=a.device
     cfg.assist_curriculum_enabled=False;cfg.assist_initial_stage=4;cfg.assist_zero_probability=1.
     cfg.events.standing_perturbation=None
@@ -40,10 +40,10 @@ def main():
     report=dict(complete=False,candidates=str(a.candidates.resolve()),source_sha256=sha256(a.candidates),existing=str(a.existing.resolve()),existing_sha256=sha256(a.existing),audit=[],criteria=dict(initial_penetration=.005,replay_penetration=.015,linear_speed=3.,angular_speed=12.,ground_force=6000.,self_force=3000.,joint_tolerance=.003),validation='production reset clears observation/action history; nominal joint position hold for 1s; every 2ms physics step; randomized startup material/mass/gains retained; no assist; not a policy-success test')
     a.output_dir.mkdir(parents=True)
     with launch_simulation(cfg,a):
-        from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env import X2MultiMotionGetUpEnv
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_v140_getup_env import X2V140MultiMotionGetUpEnv
         from checks.revalidate_contact_proxy_banks import ActiveGeometry
         from checks.build_fallen_state_bank import Contacts
-        env=X2MultiMotionGetUpEnv(cfg=cfg);env.reset();robot=env.scene['robot'];device=env.device
+        env=X2V140MultiMotionGetUpEnv(cfg=cfg);env.reset();robot=env.scene['robot'];device=env.device
         try:
             order=[data['joint_names'].tolist().index(n) for n in robot.joint_names]
             geo=ActiveGeometry(env.sim.stage,list(robot.body_names),device);contacts=Contacts(geo,a.num_envs,cfg.sim.dt,device,1048576)

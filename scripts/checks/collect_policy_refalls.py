@@ -32,8 +32,8 @@ def main():
     if a.output_dir.exists(): p.error('Output directory exists')
     a.output_dir.mkdir(parents=True)
     import x2_style_mimic.tasks
-    from x2_style_mimic.assets.x2_ultra_cfg import X2_ULTRA_USD
-    cfg, agent = resolve_task_config('X2-Prone-MultiMotion-v0', 'rsl_rl_cfg_entry_point')
+    from x2_style_mimic.assets.x2_ultra_v140_cfg import X2_ULTRA_V140_USD as X2_ULTRA_USD
+    cfg, agent = resolve_task_config('X2-V140-Prone-MultiMotion-v0', 'rsl_rl_cfg_entry_point')
     from isaaclab_rl.rsl_rl import handle_deprecated_rsl_rl_cfg
     from importlib.metadata import version
     agent = handle_deprecated_rsl_rl_cfg(agent, version('rsl-rl-lib'))
@@ -66,13 +66,13 @@ def main():
                   transitions=[], episodes=[], trace=[], candidates=[])
     captured = []
     with launch_simulation(cfg, a):
-        from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env import X2MultiMotionGetUpEnv
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_v140_getup_env import X2V140MultiMotionGetUpEnv
         from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.goal_mode import goal_state, no_height_progress_in_recovery
         from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
         from rsl_rl.runners import OnPolicyRunner
         from checks.revalidate_contact_proxy_banks import ActiveGeometry
         from checks.build_fallen_state_bank import Contacts
-        env = X2MultiMotionGetUpEnv(cfg=cfg); wrapped = RslRlVecEnvWrapper(env, clip_actions=agent.clip_actions)
+        env = X2V140MultiMotionGetUpEnv(cfg=cfg); wrapped = RslRlVecEnvWrapper(env, clip_actions=agent.clip_actions)
         try:
             robot = env.scene['robot']; device = env.device
             geo = ActiveGeometry(env.sim.stage, list(robot.body_names), device)

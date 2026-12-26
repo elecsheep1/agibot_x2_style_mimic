@@ -96,6 +96,12 @@ class GetUpAssist:
         )
         # 旧任务保留 v2 的末态判定。V140 用 v3 的独立起身窗口。
         self.curriculum_hold = getattr(env.cfg, "assist_curriculum_hold_time", None)
+        self.curriculum_angular_limit = getattr(env.cfg, "assist_curriculum_max_angular_speed", None)
+        if self.curriculum_angular_limit is not None:
+            if self.curriculum_hold is None or not 0 < self.curriculum_angular_limit < float("inf"):
+                raise ValueError("辅助课程需要有效的保持时间和正的有限角速度阈值")
+            self.curriculum_steps = torch.zeros(env.num_envs, device=env.device, dtype=torch.long)
+            self.curriculum_passed = torch.zeros_like(self.curriculum_steps, dtype=torch.bool)
         self.final_threshold = getattr(env.cfg, "assist_curriculum_final_threshold", None)
         # 未配置单条下限的旧任务保留逐条达标规则。
         self.motion_floor = getattr(env.cfg, "assist_curriculum_motion_floor", None)
@@ -191,6 +197,17 @@ class GetUpAssist:
 
         self.post_assist_succeeded[ids] = False
         self.max_post_assist_hold[ids] = 0.0
+        if self.curriculum_angular_limit is not None:
+            self.curriculum_steps[ids] = 0
+            self.curriculum_passed[ids] = False
+
+    @torch.no_grad()
+    def observe_curriculum(self, common_valid, angular_speed, new_step):
+        """只累计整回合零辅助的连续有效步数，首帧和阶段资格在结算时筛选。"""
+        valid = common_valid & (angular_speed < self.curriculum_angular_limit) & (self.episode_force == 0)
+        updated = torch.where(valid, self.curriculum_steps + 1, 0)
+        self.curriculum_steps.copy_(torch.where(new_step, updated, self.curriculum_steps))
+        self.curriculum_passed |= self.curriculum_steps * self.env.step_dt + 1e-6 >= self.curriculum_hold
 
     @torch.no_grad()
     def apply(self):
@@ -288,8 +305,10 @@ class GetUpAssist:
         # 取出这些 episode 是否在无辅助期间成功保持稳定。
         if self.curriculum_hold is None:
             selected_successes = self.post_assist_succeeded[ids][eligible].tolist()
+        elif self.curriculum_angular_limit is not None:
+            selected_successes = self.curriculum_passed[ids][eligible].tolist()
         else:
-            # 复用已有连续稳定时间。正式成功标记与末态日志保持原口径。
+            # 旧配置继续复用正式站稳时间。
             hold = self.max_post_assist_hold[ids][eligible]
             selected_successes = (hold + 1e-6 >= self.curriculum_hold).tolist()
         selected_final_successes = (
@@ -386,6 +405,8 @@ class GetUpAssist:
                 min_motion=self.min_motion,
                 min_total=self.min_total,
             )
+        if self.curriculum_angular_limit is not None:
+            settings["curriculum_angular_limit"] = self.curriculum_angular_limit
         return settings
 
     def state_dict(self):

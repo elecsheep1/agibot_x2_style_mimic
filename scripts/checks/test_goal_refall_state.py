@@ -14,8 +14,16 @@ exec(compile(ast.Module(body=[n for n in tree.body if (isinstance(n, ast.ClassDe
 
 class RefallStateTests(unittest.TestCase):
     def setUp(self):
-        t = ast.parse((TASK/getattr(self,'config_file','x2_getup_env_cfg.py')).read_text())
-        self.cfg = next(ast.literal_eval(n.value) for n in ast.walk(t) if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.target.id=='goal_mode_cfg')
+        # Boundary inputs for the legacy three-mode branch only.
+        self.cfg = dict(
+            enter_height=.58, exit_height=.45, severe_exit_height=.50, severe_exit_tilt_deg=42.,
+            enter_tilt_deg=25., exit_tilt_deg=55., enter_duration_s=.20, exit_duration_s=.30,
+            enter_speed=.50, enter_spin=.80, min_progress=.02, grace_time=8., patience=6.,
+            balance_enter_height=.56, balance_enter_tilt_deg=28., balance_enter_speed=.55,
+            balance_enter_spin=.90, balance_enter_duration_s=.06, balance_return_height=.60,
+            balance_return_tilt_deg=15., balance_return_speed=.20, balance_return_spin=.40,
+            balance_return_duration_s=.50,
+        )
         self.s = ns['GoalModeState'](3, 'cpu')
     def step(self, height=.64, tilt=0., speed=0., n=1):
         for _ in range(n):
@@ -97,7 +105,5 @@ class RefallStateTests(unittest.TestCase):
         self.assertEqual(tuple(obs.shape),(3,6))
         self.assertEqual(obs[:,-1].tolist(),[1.,0.,1.])
 
-class V140RefallStateTests(RefallStateTests):
-    config_file='x2_v140_getup_env_cfg.py'
-
+# V140 locomotion and fall handling are covered in scripts/tests/test_v140_locomotion.py.
 if __name__=='__main__': unittest.main(verbosity=2)

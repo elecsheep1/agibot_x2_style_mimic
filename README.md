@@ -33,7 +33,7 @@
 
 - `standing_joint_deviation` 权重为 0，动态风格权重课程关闭，AMP 额外关节特征关闭。镜像损失启用，数据增强关闭。
 - [普通起身出生清单](data/motions/x2_v140_proxy/motions_birth.json) 保留旧版 139_17 与镜像的零权重索引。新版 CMU139_17 在 [AMP 动作清单](data/motions/x2_v140_proxy/motions_locomotion.json) 中，分池见 [amp_pools.json](data/motions/x2_v140_proxy/amp_pools.json)。调整模仿比例和调整起身初态要分别检查这两份清单。
-- `X2-Prone-MultiMotion-v0` 使用 [旧环境配置](source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/x2_getup_env_cfg.py) 与 [旧算法配置](source/x2_style_mimic/x2_style_mimic/tasks/manager_based/x2_style_mimic/agents/x2_amp_cfg.py)。`ppo.py` 和 `ppo_window.py` 保留历史模型导入路径。`scripts/isaaclab3_migration/`、`scripts/patches/`、SuperMimic 不参与上述 V140 训练入口。
+- 旧版起身环境与训练配置可从提交 `667cb97` 查阅。当前保留旧版 AMP 算法和历史模型导入路径。
 - [早期速度 PPO 实验记录](docs/velocity_baseline_202610.md) 保留当时的环境、命令和观测说明。
 
 ## 从头训练与检查

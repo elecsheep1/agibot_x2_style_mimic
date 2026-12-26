@@ -21,7 +21,7 @@ def main():
     args,rest=setup_preset_cli(p);sys.argv=[sys.argv[0]]+rest
     if args.report.exists():p.error('Report already exists')
     import x2_style_mimic.tasks
-    cfg,_=resolve_task_config('X2-Prone-MultiMotion-v0','')
+    cfg,_=resolve_task_config('X2-V140-Prone-MultiMotion-v0','')
     cfg.scene.num_envs=4;cfg.scene.env_spacing=3.
     if args.device is not None:cfg.sim.device=args.device
     result=dict(complete=False,scenarios=[])

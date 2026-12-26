@@ -209,7 +209,7 @@ class MultiMotionDiagnostics:
     def update(self, dones, extras):
         progress = extras.get('getup_progress')
         if progress is None:
-            raise RuntimeError('Missing extras[getup_progress]; use X2-Prone-MultiMotion-v0')
+            raise RuntimeError('Missing extras[getup_progress]; use X2-V140-Prone-MultiMotion-v0')
         for key in ("assist_episode_force_n", "assist_applied_force_n"):
             if key not in progress:
                 raise RuntimeError("Missing assist force snapshot; cannot certify zero-assist evaluation")

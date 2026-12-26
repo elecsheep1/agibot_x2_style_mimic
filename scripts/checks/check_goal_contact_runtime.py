@@ -5,7 +5,7 @@ import torch
 
 def main():
  from isaaclab_tasks.utils import add_launcher_args,launch_simulation,resolve_task_config,setup_preset_cli
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--report',type=Path,required=True);p.add_argument('--task',default='X2-Prone-MultiMotion-v0')
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--report',type=Path,required=True);p.add_argument('--task',default='X2-V140-Prone-MultiMotion-v0')
  required=[x for x in p._actions if x.required]
  for x in required:x.required=False
  try:add_launcher_args(p)

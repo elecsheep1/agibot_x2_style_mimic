@@ -134,7 +134,7 @@ def main():
     from isaaclab_tasks.utils import add_launcher_args, launch_simulation, resolve_task_config, setup_preset_cli
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--task', default='X2-Prone-MultiMotion-v0')
+    parser.add_argument('--task', default='X2-V140-Prone-MultiMotion-v0')
     parser.add_argument('--num-envs', type=int, default=16)
     parser.add_argument('--near-count', type=int, default=1024)
     parser.add_argument('--fall-count', type=int, default=1024)

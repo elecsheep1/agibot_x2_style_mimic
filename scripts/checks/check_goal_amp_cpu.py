@@ -37,17 +37,19 @@ from common.x2_motion_utils import policy_joint_names
 
 
 def config():
-    tree = ast.parse((TASK/'agents/x2_amp_cfg.py').read_text())
-    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'MultiMotionAMPAlgorithmCfg')
+    tree = ast.parse((TASK/'agents/x2_v140_amp_cfg.py').read_text())
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'V140MultiMotionAMPAlgorithmCfg')
     node = next(n for n in cls.body if isinstance(n, ast.AnnAssign) and n.target.id == 'amp_cfg')
-    env_tree = ast.parse((TASK/'x2_getup_env_cfg.py').read_text())
-    manifest_node = next(n.value for n in env_tree.body if isinstance(n, ast.Assign)
-                         and any(isinstance(t, ast.Name) and t.id == 'AMP_MOTION_MANIFEST' for t in n.targets))
-    manifest_path = eval(compile(ast.Expression(manifest_node), '<manifest>', 'eval'), {'PROJECT_DIR': ROOT})
+    # Exercise the legacy three-pool algorithm with a small test fixture.
+    manifest_path = ROOT / "data/motions/lafan_standingandrecovery/amp_pools_v1/motions_three_modes.json"
     c = eval(compile(ast.Expression(node.value), '<amp_cfg>', 'eval'), {
         'AMP_MOTION_MANIFEST': manifest_path,
         'POLICY_JOINT_NAMES': policy_joint_names(),
     })
+    for key in ("amp_pool_file", "mode_sampling", "multi_head", "route_advantage_min_samples",
+                "gate_loss_coef", "gate_aux_detach_encoder", "actor_smooth_coef",
+                "actor_smooth_envs", "actor_smooth_kind", "actor_smooth_radius"):
+        c.pop(key)
     # Smaller storage/networks, same production feature extraction and objective code.
     c.update(buffer_capacity_per_mode=32, updates_per_iteration=4, batch_size=8,
              task_reward_weights=(3.,7.,7.), style_reward_mode_scales=(1.,.5,.5))

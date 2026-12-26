@@ -33,7 +33,7 @@ def main():
         for name,seconds in times.items():
             motion=load_motion(args.repair_dir/variant/name)
             for second in seconds:cases.append((variant,name,second,motion,int(round(second/.02))))
-    cfg,_=resolve_task_config('X2-Prone-MultiMotion-v0','');cfg.scene.num_envs=len(cases)
+    cfg,_=resolve_task_config('X2-V140-Prone-MultiMotion-v0','');cfg.scene.num_envs=len(cases)
     if args.device is not None:cfg.sim.device=args.device
     with launch_simulation(cfg,args):
         import isaaclab.sim as sim_utils

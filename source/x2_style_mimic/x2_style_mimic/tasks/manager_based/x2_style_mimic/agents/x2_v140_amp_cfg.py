@@ -73,13 +73,18 @@ class V140MultiMotionAMPAlgorithmCfg(AMPAlgorithmCfg):
         # 四项任务独立加权，Standing 和 Walk 同属 Locomotion。
         "task_reward_weights": (
             8.0,  # Recovery
-            12.0,  # Standing
+            15.0,  # Standing
             0.0,   # BalanceRecovery
-            13.0,  # Walk
+            16.0,  # Walk
         ),
 
-        # 固定风格权重按状态缩放。
-        "style_reward_mode_scales": (1.2, 1.25, 1.2),
+        # 按 AMP 路由缩放，顺序与上面的任务权重一致。
+        "style_reward_mode_scales": (
+            1.2,    # Recovery：倒地起身
+            1.625,  # Standing：静止站立
+            1.2,    # BalanceRecovery：失稳与摔倒保护
+            1.25,   # Walk：行走
+        ),
         "style_reward_mapping": "lsgan",
         "style_reward_weight": 40.0,
 

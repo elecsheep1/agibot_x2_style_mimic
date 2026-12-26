@@ -8,7 +8,7 @@ _sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
 import argparse
 import sys
 
-TASK = "X2-Prone-MultiMotion-v0"
+TASK = "X2-V140-Prone-MultiMotion-v0"
 
 
 def main():

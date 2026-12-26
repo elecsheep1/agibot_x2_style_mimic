@@ -108,6 +108,9 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         push_course = get_push_curriculum(self)
         if push_course is not None:
             push_course.before_step()
+        standing_push = getattr(self, "_standing_push", None)
+        if standing_push is not None:
+            standing_push.before_step(self, goal_state(self))
 
         # 终止环境会在父类 step 中清空推扰状态。提前保存正在评估的强扰动。
         protection = getattr(self, "_protection_monitor", None)
@@ -240,6 +243,8 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         if push_course is not None:
             push_course.after_step(terminated | truncated, snapshot, state.next_mode)
             log.update(push_course.metrics())
+        if standing_push is not None:
+            log.update(standing_push.metrics())
 
         return (
             observations,
@@ -343,6 +348,8 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
             )
 
         if episode_stats is not None:
+            if hasattr(self, "_standing_push"):
+                self._standing_push.finish_episodes(env_ids, episode_stats)
             sampler = getattr(self, "_recovery_sampler", None)
             if sampler is not None:
                 sampler.record(episode_stats["birth_types"], episode_stats["motion_ids"],
@@ -376,6 +383,12 @@ class X2MultiMotionGetUpEnv(X2AMPGetUpEnv):
         self._getup_assist.reset(env_ids)
         if hasattr(self, "_standing_rsi"):
             self._standing_rsi.start(self, env_ids, goal_state(self))
+            if getattr(self.cfg, "standing_push_cfg", {}).get("enabled", False):
+                if not hasattr(self, "_standing_push"):
+                    from .mdp.locomotion.standing_push import StandingPush
+                    with torch.inference_mode(False):
+                        self._standing_push = StandingPush(self)
+                self._standing_push.reset(env_ids)
 
         if push_course is not None:
             push_course.reset(env_ids)

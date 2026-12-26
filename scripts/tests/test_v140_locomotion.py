@@ -152,7 +152,25 @@ class WalkTests(unittest.TestCase):
         )
         assist = GetUpAssist(env)
         assist.episode_force[2] = 50
-        assist.max_post_assist_hold[:] = torch.tensor([0.48, 0.50, 1., 1.])
+        env.step_dt = .02
+        self.assertEqual(assist.curriculum_angular_limit, .8)
+        self.assertEqual(env.cfg.terminations.progress.params["maximum_angular_speed"], .5)
+        self.assertEqual(env.cfg.terminations.progress.params["hold_time"], 3.)
+        self.assertEqual(assist._curriculum_settings()["curriculum_angular_limit"], .8)
+        valid = torch.ones(4, dtype=torch.bool)
+        speed = torch.full((4,), .7)
+        assist.observe_curriculum(valid, torch.tensor([.8, .7, .7, .7]), valid)
+        for _ in range(23):
+            assist.observe_curriculum(valid, speed, valid)
+        assist.observe_curriculum(valid, speed, ~valid)
+        self.assertFalse(assist.curriculum_passed.any())
+        assist.observe_curriculum(valid, speed, valid)
+        self.assertEqual(assist.curriculum_steps.tolist(), [24, 25, 0, 25])
+        assist.observe_curriculum(~valid, speed, valid)
+        self.assertFalse(assist.curriculum_steps.any())
+        self.assertEqual(assist.curriculum_passed.tolist(), [False, True, False, True])
+        assist.reset(torch.tensor([3]))
+        self.assertEqual(assist.curriculum_passed.tolist(), [False, True, False, False])
         assist.finish_episodes(torch.arange(4), torch.zeros(4, dtype=torch.long), torch.zeros(4))
         self.assertEqual(list(assist.results[0]), [(False, False), (True, False)])
         self.assertFalse(assist.post_assist_succeeded.any())
@@ -845,12 +863,9 @@ class WalkTests(unittest.TestCase):
             self.step(height=height, torso_up=-.78)
         self.assertTrue(gm.no_height_progress_in_recovery(self.env).all())
 
-    def test_legacy(self):
-        from x2_style_mimic.tasks.manager_based.x2_style_mimic.agents.x2_amp_cfg import X2MultiMotionAMPRunnerCfg
+    def test_legacy_goal_observation(self):
         self.cfg.pop("walk_probability")
         self.assertEqual(gm.goal_observation(self.env).shape, (8, 6))
-        cfg = X2MultiMotionAMPRunnerCfg().algorithm.amp_cfg
-        self.assertEqual(len(PhaseReference(cfg, 'cpu').pools), 3)
 
     def test_legacy_walk_checkpoint_weights(self):
         from x2_style_mimic.algorithms.amp.ppo_goal_window import _checkpoint_settings
@@ -858,12 +873,19 @@ class WalkTests(unittest.TestCase):
         old = dict(cfg, task_reward_weights=cfg["task_reward_weights"][:3], walk_task_weight=cfg["task_reward_weights"][3])
         self.assertEqual(_checkpoint_settings(old), cfg)
         self.assertNotEqual(_checkpoint_settings(dict(old, walk_task_weight=17.)), cfg)
-        self.assertEqual(len(cfg["style_reward_mode_scales"]), 3)
+        self.assertEqual(cfg["style_reward_mode_scales"], (1.2, 1.625, 1.2, 1.25))
+        legacy = _checkpoint_settings(dict(cfg, style_reward_mode_scales=(1.2, 1.25, 1.2)))
+        self.assertEqual(legacy["style_reward_mode_scales"], (1.2, 1.25, 1.2, 1.25))
 
     def test_pools(self):
         cfg = X2V140MultiMotionAMPRunnerCfg().algorithm.amp_cfg
         pool = PhaseReference(cfg, 'cpu')
         self.assertEqual(len(pool.pools), 4)
+        self.assertEqual(len(pool.pools[1]), 8)
+        for (index, _), weight in zip(pool.pools[1], pool.weights[1], strict=True):
+            name = pool.dataset.paths[index].name
+            expected_weight = .4 / 7 if "pushAndStumble" in name else .6
+            self.assertAlmostEqual(weight.item(), expected_weight, places=6)
         # 部署版的两对动作只进 Recovery，保留新版 139_17 的全部窗口。
         expected = {
             "90ea21b53b_x2_getup_139_16_umr_v1_50hz.npz": (347, .06),
@@ -884,8 +906,6 @@ class WalkTests(unittest.TestCase):
                 self.assertAlmostEqual(float(weight), prob, places=6)
                 actual[name] = i
         self.assertEqual(set(actual), set(expected))
-        expected_loco = torch.tensor([.8] + [.20 / 7] * 7)
-        torch.testing.assert_close(pool.weights[1], expected_loco)
         self.assertEqual(pool.sample(1, 4).shape, (4, 5, 175))
         self.assertEqual(list(map(len, pool.pools)), [20, 8, 11, 3])
         added = {i for i, path in enumerate(pool.dataset.paths) if "wide_support" in str(path)}
@@ -1175,12 +1195,25 @@ class WalkTests(unittest.TestCase):
         assist.max_post_assist_hold = torch.zeros(8)
         assist.applied_force = torch.zeros(8)
 
+        # 同一次 progress 调用中，0.7 rad/s 只能推进辅助课程。
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.getup_assist import GetUpAssist
+        assist.env = e
+        assist.curriculum_angular_limit = .8
+        assist.curriculum_hold = .5
+        assist.curriculum_steps = torch.zeros(8, dtype=torch.long)
+        assist.curriculum_passed = torch.zeros(8, dtype=torch.bool)
+        assist.observe_curriculum = GetUpAssist.observe_curriculum.__get__(assist)
+        d.root_ang_vel_w.torch[3, 2] = .7
+
         for step in range(1, 212):
             e.episode_length_buf.add_(1)
             # 进入 Locomotion 后，第 60 步打断后两个环境的严格判定。
             d.root_lin_vel_w.torch[1:3, 0] = torch.tensor([.3, .6]) if step == 60 else 0.
             gm.update_goal_mode(e)
             progress(e, **p.params)
+            self.assertEqual(assist.curriculum_passed[3].item(), step >= 25)
+            self.assertEqual(progress._hold_steps[3].item(), 0)
+            self.assertFalse(s.succeeded[3])
             self.assertEqual(s.mode[:3].tolist(), [int(step >= 10)] * 3)
             self.assertEqual(s.succeeded[:3].tolist(), [step >= 150, step >= 210, step >= 210])
             self.assertEqual(s.walk_decided[0].item(), step >= 151)
@@ -1468,7 +1501,7 @@ class WalkTests(unittest.TestCase):
             # LSGAN(0) = 0.75。环境输入 -.98 包含 .02 任务奖励和 -1 正则项。
             self.assertEqual(cfg["style_reward_mapping"], "lsgan")
             expected = .02 * (torch.tensor([10., 14., 0., 17.])
-                              + 40 * torch.tensor(cfg["style_reward_mode_scales"])[modes] * .75) - 1.
+                              + torch.tensor([48., 65., 48., 50.]) * .75) - 1.
             torch.testing.assert_close(mixed, expected)
 
             # 第二步 Standing 窗口无效，不能计入零奖励分子或有效窗口分母。

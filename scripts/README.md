@@ -65,15 +65,7 @@ V140 使用 [项目首页的训练命令和代码导航](../README.md)。回放�
 python scripts/rsl_rl/multimotion/play.py --task X2-V140-Prone-MultiMotion-v0 --checkpoint /absolute/path/model.pt --num_envs 16 --viz kit
 ```
 
-旧版 `X2-Prone-MultiMotion-v0` 及其专项工具使用下面的入口。
-
-```bash
-python scripts/rsl_rl/train.py --task X2-Prone-MultiMotion-v0 --num_envs 1024 --viz none
-python scripts/rsl_rl/multimotion/play.py --task X2-Prone-MultiMotion-v0 --checkpoint /absolute/path/model.pt --num_envs 16 --viz kit
-python scripts/rsl_rl/multimotion/play_transition.py --checkpoint /absolute/path/model.pt --num_envs 16 --birth-frames 215 340 450 270 --viz kit
-```
-
-`rsl_rl/multimotion/train_transition.py` 用于相同观测与 AMP 结构的续训，要求 `--resume`。`train_discriminator_reset.py` 用于判别器重置实验。
+历史 transition 脚本需要显式指定兼容的 `--task`。旧版起身任务请使用提交 `667cb97`。
 
 `rsl_rl/multimotion/` 中的 `diagnostics.py`、`transition_diagnostics.py`、`amp_window_audit.py`、`discriminator_reset.py` 和 `hold_targets.py` 是策略入口内部依赖，保留在策略目录。
 

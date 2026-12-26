@@ -59,7 +59,7 @@ class Panel:
             c.create_text(x, y, anchor='w', text=msg, fill=color, font=('DejaVu Sans Mono', size))
 
         label(12, 15, title, BLUE, 11)
-        label(12, 36, 'N/P motion   R reset   Space pause   S slow   A auto   Click row for chart', '#95aabc')
+        label(12, 36, getattr(self, 'help_text', 'N/P motion   R reset   Space pause   S slow   A auto   Click row for chart'), '#95aabc')
         label(12, 54, 'Joint                 Req    Out    Max     Now   Peak    Sat ms      q    Ref     dq', GOLD)
         if not self.history:
             return

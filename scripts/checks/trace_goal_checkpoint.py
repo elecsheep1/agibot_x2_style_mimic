@@ -13,7 +13,7 @@ def main():
   for x in req:x.required=True
  a,rest=setup_preset_cli(p);sys.argv=[sys.argv[0]]+rest
  import x2_style_mimic.tasks
- cfg,agent=resolve_task_config('X2-Prone-MultiMotion-v0','rsl_rl_cfg_entry_point')
+ cfg,agent=resolve_task_config('X2-V140-Prone-MultiMotion-v0','rsl_rl_cfg_entry_point')
  from isaaclab_rl.rsl_rl import handle_deprecated_rsl_rl_cfg
  from importlib.metadata import version
  agent=handle_deprecated_rsl_rl_cfg(agent,version('rsl-rl-lib'));cfg.scene.num_envs=a.num_envs;cfg.seed=42
@@ -23,18 +23,18 @@ def main():
  cfg.events.reset_from_reference.params.update(birth_probabilities=(1.,0.,0.,0.,0.),transition_frame_ranges=None,start_phase=0.,end_phase=0.)
  report={'complete':False,'checkpoint':str(a.checkpoint),'assist':a.assist}
  with launch_simulation(cfg,a):
-  from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env import X2MultiMotionGetUpEnv
+  from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_v140_getup_env import X2V140MultiMotionGetUpEnv
   from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup.goal_mode import goal_state
   from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
   from rsl_rl.runners import OnPolicyRunner
-  env=X2MultiMotionGetUpEnv(cfg=cfg);wrapped=RslRlVecEnvWrapper(env,clip_actions=agent.clip_actions)
+  env=X2V140MultiMotionGetUpEnv(cfg=cfg);wrapped=RslRlVecEnvWrapper(env,clip_actions=agent.clip_actions)
   try:
    runner=OnPolicyRunner(wrapped,agent.to_dict(),log_dir=None,device=agent.device)
    runner.load(str(a.checkpoint.resolve()),load_cfg={'actor':True,'critic':True,'optimizer':False,'iteration':False,'rnd':False,'amp':False,'assist_curriculum':False})
    policy=runner.get_inference_policy(device=env.device);obs=wrapped.get_observations();s=goal_state(env);update=s.update
    active=torch.ones(env.num_envs,dtype=torch.bool,device=env.device);motions=env._getup_reference_motion_ids.clone();records=[];counts=torch.zeros((env.num_envs,10),device=env.device);maximum=torch.zeros((env.num_envs,4),device=env.device);transitions=torch.zeros(env.num_envs,device=env.device);latest={}
-   def observed(height,ru,tu,supported,speed,spin,dt,c):
-    old=s.mode.clone();update(height,ru,tu,supported,speed,spin,dt,c)
+   def observed(height,ru,tu,supported,speed,spin,dt,c,**kwargs):
+    old=s.mode.clone();update(height,ru,tu,supported,speed,spin,dt,c,**kwargs)
     predicates=torch.stack((height>=c['enter_height'],ru>=math.cos(math.radians(c['enter_tilt_deg'])),tu>=math.cos(math.radians(c['enter_tilt_deg'])),supported,speed<=c['enter_speed'],spin<=c['enter_spin']),-1)
     counts[:,0]+=active;counts[:,1:7]+=predicates*active[:,None];counts[:,7]+=predicates.all(-1)*active;counts[:,8]+=(height>=.4)*active;counts[:,9]+=(s.next_mode==1)*active
     transitions.add_((s.mode!=old)*active)

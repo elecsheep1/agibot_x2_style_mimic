@@ -27,10 +27,10 @@ def main():
  if min(a.target,a.num_envs,a.max_batches)<1:p.error('Counts must be positive')
  parent=load_bank(a.parent);prior=load(a.existing,a.parent);fingerprints=(sha256(a.parent),sha256(a.existing))
  import x2_style_mimic.tasks
- from x2_style_mimic.assets.x2_ultra_cfg import X2_ULTRA_USD
+ from x2_style_mimic.assets.x2_ultra_v140_cfg import X2_ULTRA_V140_USD as X2_ULTRA_USD
  actual=asset_hashes(X2_ULTRA_USD.parent)
  if actual!=parent['metadata']['asset_hashes']:raise ValueError('Asset mismatch')
- cfg,_=resolve_task_config('X2-Prone-MultiMotion-v0','');cfg.scene.num_envs=a.num_envs
+ cfg,_=resolve_task_config('X2-V140-Prone-MultiMotion-v0','');cfg.scene.num_envs=a.num_envs
  if a.device:cfg.sim.device=a.device
  from isaaclab.sensors import SensorBaseCfg
  for key,value in list(vars(cfg.scene).items()):

@@ -752,24 +752,29 @@ class GetUpSuccess(ManagerTermBase):
         # 7. 所有配置的足部接触传感器都检测到足够大的接触力。
         #
         # 只有 valid 连续保持 hold_time 秒，最终才会判定为起身成功。
-        valid = (
+        common_valid = (
             (height >= minimum_height)
             & upright
             & torso_upright
             & (linear_speed < maximum_linear_speed)
-            & (angular_speed < maximum_angular_speed)
             & knees_straight
             & feet_contact
         )
 
         if "walk_probability" in getattr(env.cfg, "goal_mode_cfg", {}):
             from .goal_mode import standing_hold_mask
-            valid &= standing_hold_mask(env)
+            common_valid &= standing_hold_mask(env)
+        valid = common_valid & (angular_speed < maximum_angular_speed)
 
         # 同一环境步被重复查询时，不重复累计。
         new_step = (
             env.episode_length_buf != self._last_step
         )
+
+        # 只有辅助课程放宽角速度。正式计时、状态机和末态统计仍使用 valid。
+        assist = getattr(env, "_getup_assist", None)
+        if getattr(assist, "curriculum_angular_limit", None) is not None:
+            assist.observe_curriculum(common_valid, angular_speed, new_step)
 
         # 有效时计数加一，无效时清零，从而要求站立状态必须连续保持。
         updated = torch.where(

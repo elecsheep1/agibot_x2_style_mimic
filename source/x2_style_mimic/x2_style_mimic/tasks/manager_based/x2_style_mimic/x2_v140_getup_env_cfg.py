@@ -9,6 +9,7 @@ from x2_style_mimic.assets.x2_ultra_v140_cfg import X2_ULTRA_V140_CFG as X2_ULTR
 from x2_style_mimic.utils.command_gate import COMMAND_GATE_START, COMMAND_GATE_END
 from .mdp.joint_dynamics import randomize_joint_dynamics
 from .mdp.locomotion import locomotion as loco_mdp
+from .mdp.locomotion.standing_push import standing_push_failure
 from .mdp.getup import goal_mode as goal_mdp, specialist
 from .mdp.getup.getup_progress import GetUpProgress
 
@@ -473,6 +474,12 @@ class GetUpRewardsCfg:
         weight=-1.2,
     )
 
+    # 仅 Standing RSI 实际受推后、恢复窗口内跌倒，按次结算。
+    standing_push_failure = RewTerm(
+        func=standing_push_failure,
+        weight=-5.0,
+    )
+
     # 只对执行 Balance 动作的控制步计费，不进入 task 权重。
     balance_impact = RewTerm(
         func=getup_mdp.balance_impact_penalty,
@@ -665,6 +672,7 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
     assist_curriculum_enabled: bool = True
     # 课程只考核无辅助首帧起身。正式成功仍由 progress 独立判定。
     assist_curriculum_hold_time: float = 0.50
+    assist_curriculum_max_angular_speed: float = 0.80  # rad/s，仅用于辅助力晋级
     assist_curriculum_window: int = 32
     assist_curriculum_min_motion_episodes: int = 16
     assist_curriculum_min_total_episodes: int = 256
@@ -742,6 +750,31 @@ class X2V140MultiMotionGetUpEnvCfg(ManagerBasedRLEnvCfg):
         # 专项内按静站、普通起身交接快照、轻度前后失衡分配。
         "standing_mix": (0.30, 0.50, 0.20),
         "standing_speed_range": (0.05, 0.15),
+    }
+
+    # 只从 Standing RSI 回合中抽签，与自然起身推扰、独立 Push RSI 分开晋级。
+    standing_push_cfg: dict = {
+        "enabled": True,
+        "enable_success_rate": 0.80,
+        "gate_window": 500,
+        "gate_interval": 100,
+        "gate_checks": 3,
+        "push_probability": 0.50,
+        "delay_max_s": 1.50,        # 首次严格站稳后随机等待 0～1.5 秒
+        "min_remaining_s": 4.0,
+        "velocity_levels": (       # 按机器人朝向轮换前、左、后、右，单位 m/s
+            (0.10, 0.20), (0.20, 0.30), (0.30, 0.40),
+            (0.40, 0.55), (0.55, 0.70), (0.70, 0.85),
+        ),
+        "recovery_timeout": 3.0,
+        "recovery_hold": 1.0,
+        "push_window": 400,
+        "min_direction_samples": 50,
+        "raise_recovery_rate": 0.85,
+        "raise_direction_floor": 0.70,
+        "lower_recovery_rate": 0.60,
+        "step_min_air_s": 0.06,    # 只用于统计迈步，不参与奖励或晋级
+        "step_min_distance": 0.05,
     }
 
     walk_rsi_cfg: dict = {

@@ -41,13 +41,13 @@
     {
       "file": "clips/c39fc34a94_x2_bml_standing_1_flat_50hz.npz",
       "mode": "locomotion",
-      "weight": 0.4,
+      "weight": 0.3,
       "reference_group": "original"
     },
     {
       "file": "clips/d9f8e73681_x2_clip01_pushAndStumble1_subject2_standing_01_umr_50hz.npz",
       "mode": "locomotion",
-      "weight": 0.014285714285714287,
+      "weight": 0.028571428571428574,
       "review_id": 1,
       "reference_group": "standing_reaction",
       "exclude_frames_inclusive": [
@@ -60,7 +60,7 @@
     {
       "file": "clips/91f06ecfba_x2_clip02_pushAndStumble1_subject2_standing_02_umr_50hz.npz",
       "mode": "locomotion",
-      "weight": 0.014285714285714287,
+      "weight": 0.028571428571428574,
       "review_id": 2,
       "reference_group": "standing_reaction",
       "exclude_frames_inclusive": [
@@ -73,21 +73,21 @@
     {
       "file": "clips/f0b7ce840e_x2_clip27_pushAndStumble1_subject3_standing_backward_27_umr_50hz.npz",
       "mode": "locomotion",
-      "weight": 0.014285714285714287,
+      "weight": 0.028571428571428574,
       "review_id": 27,
       "reference_group": "standing_reaction"
     },
     {
       "file": "clips/7e63f00a5a_x2_clip33_pushAndStumble1_subject2_standing_user_33_umr_50hz.npz",
       "mode": "locomotion",
-      "weight": 0.014285714285714287,
+      "weight": 0.028571428571428574,
       "review_id": 33,
       "reference_group": "standing_reaction"
     },
     {
       "file": "clips/f71bb8d67c_x2_clip34_pushAndStumble1_subject2_standing_user_34_umr_50hz.npz",
       "mode": "locomotion",
-      "weight": 0.014285714285714287,
+      "weight": 0.028571428571428574,
       "review_id": 34,
       "reference_group": "standing_reaction",
       "exclude_frames_inclusive": [
@@ -100,14 +100,14 @@
     {
       "file": "clips/3f04cfc465_x2_clip35_pushAndStumble1_subject2_standing_user_35_umr_50hz.npz",
       "mode": "locomotion",
-      "weight": 0.014285714285714287,
+      "weight": 0.028571428571428574,
       "review_id": 35,
       "reference_group": "standing_reaction"
     },
     {
       "file": "clips/76909167a1_x2_clip36_pushAndStumble1_subject2_standing_user_36_umr_50hz.npz",
       "mode": "locomotion",
-      "weight": 0.014285714285714287,
+      "weight": 0.028571428571428574,
       "review_id": 36,
       "reference_group": "standing_reaction"
     },

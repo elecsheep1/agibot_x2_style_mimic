@@ -16,7 +16,12 @@ def _checkpoint_settings(settings):
     if "walk_task_weight" in settings and len(settings["task_reward_weights"]) == 3:
         settings = settings.copy()
         settings["task_reward_weights"] = (*settings["task_reward_weights"], settings.pop("walk_task_weight"))
-    return fixed_style_settings(settings)
+    settings = fixed_style_settings(settings)
+    # 旧版 V140 的 Standing 和 Walk 共用 Locomotion 系数。
+    scales = settings["style_reward_mode_scales"]
+    if settings.get("amp_pool_file") and len(scales) == 3:
+        settings["style_reward_mode_scales"] = (*scales, scales[1])
+    return settings
 
 
 def amp_route(modes, commands, stand_threshold):
@@ -132,17 +137,17 @@ class GoalAMPWindowPPO(SmoothPPO):
         if kwargs.get('multi_gpu_cfg') is not None:raise ValueError('Single GPU only')
         super().__init__(*args,**kwargs)
         if self.rnd is not None:raise ValueError('RND not supported by this reward mixer')
-        self.amp_cfg = fixed_style_settings(deepcopy(amp_cfg))
+        self.amp_cfg = _checkpoint_settings(deepcopy(amp_cfg))
         c=self.amp_cfg
         self.split_locomotion = bool(c.get("amp_pool_file"))
-        # V140 的四项任务共用三态观测。风格系数仍按物理状态索引。
+        # V140 的四项任务共用三态观测。风格系数按动作对应的 AMP 路由索引。
         self.num_modes = 3 if self.split_locomotion else len(c["task_reward_weights"])
         if self.num_modes not in (3, 4):
             raise ValueError("Expected three or four goal modes")
         self.multi_head = c.get("multi_head", False)
         for name, expected in (
             ("task_reward_weights", 4 if self.split_locomotion else self.num_modes),
-            ("style_reward_mode_scales", self.num_modes),
+            ("style_reward_mode_scales", 4 if self.split_locomotion else self.num_modes),
         ):
             values = c[name]
             if len(values) != expected:
@@ -285,7 +290,8 @@ class GoalAMPWindowPPO(SmoothPPO):
         regularization = rewards - task
         c = self.amp_cfg
         task_weights = rewards.new_tensor(c["task_reward_weights"])[action_mode]
-        style_scales = rewards.new_tensor(c["style_reward_mode_scales"])[action_mode]
+        style_route = self.action_route if self.split_locomotion else action_mode
+        style_scales = rewards.new_tensor(c["style_reward_mode_scales"])[style_route]
         if self.split_locomotion:
             # 启停时两项可以同时非零。先拆分再加权，避免重复计入或误乘正则项。
             walk_task = extras["walk_task_reward"].to(rewards.device)
@@ -482,6 +488,9 @@ class GoalAMPWindowPPO(SmoothPPO):
         push_course = getattr(self._getup_env, '_push_curriculum', None)
         if push_course is not None:
             saved["push_curriculum"] = push_course.state_dict()
+        standing_push = getattr(self._getup_env, "_standing_push", None)
+        if standing_push is not None:
+            saved["standing_push_curriculum"] = standing_push.state_dict()
         course = getattr(self._getup_env, "_walk_rsi", None)
         if course is not None:
             saved["walk_rsi"] = course.state_dict()
@@ -506,6 +515,10 @@ class GoalAMPWindowPPO(SmoothPPO):
         push_state = loaded_dict.get('push_curriculum')
         if restore and push_course is not None and push_state is not None:
             push_course.validate_state_dict(push_state)
+        # 旧存档没有 Standing RSI 专项推扰数据，保留独立的未开启初始状态。
+        standing_push = getattr(self._getup_env, "_standing_push", None)
+        if restore and standing_push is not None and "standing_push_curriculum" in loaded_dict:
+            standing_push.load_state_dict(loaded_dict["standing_push_curriculum"])
         controller=self._getup_env._getup_assist
         if controller.curriculum_enabled and 'assist_curriculum' not in loaded_dict:raise ValueError('Missing assist curriculum')
         course = getattr(self._getup_env, "_walk_rsi", None)

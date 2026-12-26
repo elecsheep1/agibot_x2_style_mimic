@@ -24,7 +24,7 @@ def main():
     import x2_style_mimic.tasks
     from isaaclab_rl.rsl_rl import handle_deprecated_rsl_rl_cfg
     from importlib.metadata import version
-    cfg, agent = resolve_task_config('X2-Prone-MultiMotion-v0', 'rsl_rl_cfg_entry_point')
+    cfg, agent = resolve_task_config('X2-V140-Prone-MultiMotion-v0', 'rsl_rl_cfg_entry_point')
     agent = handle_deprecated_rsl_rl_cfg(agent, version('rsl-rl-lib'))
     cfg.seed = 42;cfg.scene.num_envs = args.envs_per_group * 4
     if args.device:cfg.sim.device=args.device;agent.device=args.device
@@ -52,10 +52,10 @@ def main():
     with launch_simulation(cfg,args):
         from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
         from rsl_rl.runners import OnPolicyRunner
-        from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env import X2MultiMotionGetUpEnv
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_v140_getup_env import X2V140MultiMotionGetUpEnv
         sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'rsl_rl/multimotion'))
         from diagnostics import standing_conditions
-        env=X2MultiMotionGetUpEnv(cfg=cfg);wrapped=RslRlVecEnvWrapper(env,clip_actions=agent.clip_actions)
+        env=X2V140MultiMotionGetUpEnv(cfg=cfg);wrapped=RslRlVecEnvWrapper(env,clip_actions=agent.clip_actions)
         try:
             runner=OnPolicyRunner(wrapped,agent.to_dict(),log_dir=None,device=agent.device)
             runner.load(str(args.checkpoint.resolve()),load_cfg=dict(actor=True,critic=True,optimizer=False,iteration=False,rnd=False,amp=False,assist_curriculum=False))

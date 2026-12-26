@@ -42,7 +42,10 @@ def policy_action(policy, observations, num_envs, num_actions, noise_std):
 
 def make_collection_config(args):
     """Shared zero-assistance simulator configuration for collection and loop checks."""
-    from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env_cfg import X2MultiMotionGetUpEnvCfg
+    try:
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env_cfg import X2MultiMotionGetUpEnvCfg
+    except ModuleNotFoundError as exc:
+        raise RuntimeError("此采集工具需要包含旧起身配置的历史版本。") from exc
 
     cfg = X2MultiMotionGetUpEnvCfg()
     cfg.scene.num_envs = args.num_envs

@@ -69,17 +69,17 @@ X2_ULTRA_V140_CFG = ArticulationCfg(
             effort_limit_sim=120.0,
             velocity_limit_sim=11.93808,
             stiffness={
-                ".*_hip_pitch_joint": 120.0,
+                ".*_hip_pitch_joint": 100.0,
                 ".*_hip_roll_joint": 100.0,
                 ".*_hip_yaw_joint": 100.0,
-                ".*_knee_joint": 150.0,
+                ".*_knee_joint": 120.0,
                 "waist_yaw_joint": 80.0,
             },
             damping={
-                ".*_hip_pitch_joint": 5.0,
+                ".*_hip_pitch_joint": 4.5,
                 ".*_hip_roll_joint": 4.0,
                 ".*_hip_yaw_joint": 4.0,
-                ".*_knee_joint": 5.0,
+                ".*_knee_joint": 4.5,
                 "waist_yaw_joint": 4.5,
             },
         ),
@@ -110,7 +110,7 @@ X2_ULTRA_V140_CFG = ArticulationCfg(
             damping=3.0,
         ),
 
-        # 腰 pitch 和 roll 分别设置刚度。
+        # 腰 pitch 和 roll 分别设置刚度和阻尼。
         "waist_pitch_roll": ImplicitActuatorCfg(
             armature=0.03,
             friction=0.3,
@@ -122,8 +122,8 @@ X2_ULTRA_V140_CFG = ArticulationCfg(
             ],
             effort_limit_sim=36.0,
             velocity_limit_sim={'waist_pitch_joint': 14.6608, 'waist_roll_joint': 14.661},
-            stiffness={"waist_pitch_joint": 120.0, "waist_roll_joint": 100.0},
-            damping=5.0,
+            stiffness={"waist_pitch_joint": 80.0, "waist_roll_joint": 100.0},
+            damping={"waist_pitch_joint": 3.5, "waist_roll_joint": 4.5},
         ),
 
         # 双侧肩 pitch 和 roll。
@@ -138,8 +138,8 @@ X2_ULTRA_V140_CFG = ArticulationCfg(
             ],
             effort_limit_sim=60.0,
             velocity_limit_sim=13.6136,
-            stiffness=50.0,
-            damping=3.0,
+            stiffness=40.0,
+            damping=2.5,
         ),
 
         # 双侧肩 yaw、肘、腕 yaw。
@@ -157,12 +157,12 @@ X2_ULTRA_V140_CFG = ArticulationCfg(
             velocity_limit_sim=14.6608,
             stiffness={
                 ".*_shoulder_yaw_joint": 30.0,
-                ".*_elbow_joint": 50.0,
+                ".*_elbow_joint": 35.0,
                 ".*_wrist_yaw_joint": 20.0,
             },
             damping={
                 ".*_shoulder_yaw_joint": 2.0,
-                ".*_elbow_joint": 3.0,
+                ".*_elbow_joint": 2.0,
                 ".*_wrist_yaw_joint": 2.0,
             },
         ),

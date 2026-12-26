@@ -39,7 +39,7 @@ def main():
     if args.report.exists():parser.error('Report exists; choose a new path')
     if args.num_envs<1 or args.steps<1 or args.reset_repeats<1 or not 0<=args.warmup_steps<args.steps:parser.error('Invalid steps, warmup, resets or env count')
     import x2_style_mimic.tasks
-    cfg,agent=resolve_task_config('X2-Prone-MultiMotion-v0','rsl_rl_cfg_entry_point')
+    cfg,agent=resolve_task_config('X2-V140-Prone-MultiMotion-v0','rsl_rl_cfg_entry_point')
     from isaaclab_rl.rsl_rl import handle_deprecated_rsl_rl_cfg
     from importlib.metadata import version
     agent=handle_deprecated_rsl_rl_cfg(agent,version('rsl-rl-lib'))
@@ -56,13 +56,13 @@ def main():
     assist_peak_force_n=0.
     records=[];complete=False;verified_steps=0;contact_aggregate={};contact_samples=0;contact_audit=None
     with launch_simulation(cfg,args):
-        from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env import X2MultiMotionGetUpEnv
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_v140_getup_env import X2V140MultiMotionGetUpEnv
         from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
         from rsl_rl.runners import OnPolicyRunner
         torch.manual_seed(args.seed)
         setup_started=time.perf_counter()
         if torch.cuda.is_available():torch.cuda.reset_peak_memory_stats()
-        env=X2MultiMotionGetUpEnv(cfg=cfg)
+        env=X2V140MultiMotionGetUpEnv(cfg=cfg)
         try:
             wrapped=RslRlVecEnvWrapper(env,clip_actions=agent.clip_actions)
         except Exception:

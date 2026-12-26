@@ -140,8 +140,8 @@ def reset_from_bank_for_eval(
     reset_from_motion_dataset(env, ids, **reference_params)
     if not hasattr(env, '_fallen_eval_bank'):
         data = load_bank(bank_path, joint_names=env.scene['robot'].joint_names)
-        from x2_style_mimic.assets.x2_ultra_cfg import X2_ULTRA_USD
-        if data['metadata']['asset_hashes'] != asset_hashes(X2_ULTRA_USD.parent):
+        asset_root = Path(env.cfg.scene.robot.spawn.usd_path).parent
+        if data['metadata']['asset_hashes'] != asset_hashes(asset_root):
             raise ValueError('Bank asset fingerprint differs from current robot')
         selected = data['split'] == (HOLDOUT if bank_split == 'holdout' else TRAIN)
         if bank_source != 'all':

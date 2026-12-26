@@ -56,13 +56,15 @@ def main():
  with np.load(a.recovery,allow_pickle=False) as z:recovery={k:z[k].copy() for k in z.files if k!='metadata_json'};rmeta=json.loads(z['metadata_json'].item())
  if rmeta['parent_sha256']!=sha256(a.parent):raise ValueError('Recovery source-parent mismatch')
  import x2_style_mimic.tasks
- from x2_style_mimic.assets.x2_ultra_cfg import X2_ULTRA_USD
+ from x2_style_mimic.assets.x2_ultra_cfg import X2_ULTRA_CFG, X2_ULTRA_USD
  root=X2_ULTRA_USD.parent;actual=asset_hashes(root);old=parent['metadata']['asset_hashes']
  provenance=json.loads(Path('scripts/supermimic_local/assets/installed_contact_proxy.json').read_text())
  if provenance['before_sha256']!=old['x2_ultra.usda'] or provenance['after_sha256']!=sha256(X2_ULTRA_USD):raise ValueError('Contact proxy installation provenance mismatch')
  if sha256(root/'x2_ultra_before_contact_proxy.usda')!=old['x2_ultra.usda']:raise ValueError('Original root backup mismatch')
  if any(actual.get(k)!=v for k,v in old.items() if k!='x2_ultra.usda'):raise ValueError('Unexpected changed asset payload')
- cfg,_=resolve_task_config('X2-Prone-MultiMotion-v0','');cfg.scene.num_envs=a.num_envs
+ cfg,_=resolve_task_config('X2-V140-Prone-MultiMotion-v0','');cfg.scene.num_envs=a.num_envs
+ # This bank belongs to the original contact proxy asset.
+ cfg.scene.robot=X2_ULTRA_CFG.replace(prim_path=cfg.scene.robot.prim_path)
  if a.device:cfg.sim.device=a.device
  from isaaclab.sensors import SensorBaseCfg
  for key,value in list(vars(cfg.scene).items()):

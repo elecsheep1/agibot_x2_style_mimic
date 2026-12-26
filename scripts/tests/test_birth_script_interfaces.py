@@ -22,13 +22,12 @@ class BirthInterfaceTests(unittest.TestCase):
     def test_config_matches_both_production_and_fixed_bank_callbacks(self):
         tree = ast.parse((MDP / 'mdp/getup/getup.py').read_text())
         reset = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'reset_from_motion_dataset')
-        for filename in ('x2_getup_env_cfg.py', 'x2_v140_getup_env_cfg.py'):
-            with self.subTest(filename=filename):
-                keys = self.reset_param_keys(filename)
-                self.assertLessEqual(keys, {arg.arg for arg in reset.args.args})
-                self.assertLessEqual(keys, set(inspect.signature(reset_from_bank_for_eval).parameters))
-                self.assertNotIn('recovery_probability', keys)
-                self.assertNotIn('perturb_initial_probability', keys)
+        keys = self.reset_param_keys('x2_v140_getup_env_cfg.py')
+        self.assertLessEqual(keys, {arg.arg for arg in reset.args.args})
+        self.assertLessEqual(keys, set(inspect.signature(reset_from_bank_for_eval).parameters))
+        self.assertNotIn('recovery_probability', keys)
+        self.assertNotIn('perturb_initial_probability', keys)
+
 
     def test_play_entries_explicitly_select_reference_initial(self):
         for name in ('play.py', 'play_transition.py'):

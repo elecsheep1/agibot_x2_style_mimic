@@ -47,7 +47,7 @@ def main():
         p.error('--frame requires hold mode and a valid frame index')
     if not np.isfinite(a.spawn_lift) or a.spawn_lift < 0:
         p.error('--spawn-lift must be finite and nonnegative')
-    cfg,_ = resolve_task_config('X2-Prone-MultiMotion-v0','')
+    cfg,_ = resolve_task_config('X2-V140-Prone-MultiMotion-v0','')
     cfg.scene.num_envs = 1
     if a.device is not None:
         cfg.sim.device = a.device

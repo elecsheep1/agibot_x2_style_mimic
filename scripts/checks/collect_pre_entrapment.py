@@ -56,7 +56,7 @@ def main():
     rows = rows[:args.max_parents]
     if not len(rows): parser.error('No train rows')
     import x2_style_mimic.tasks
-    cfg, agent = resolve_task_config('X2-Prone-MultiMotion-v0', 'rsl_rl_cfg_entry_point')
+    cfg, agent = resolve_task_config('X2-V140-Prone-MultiMotion-v0', 'rsl_rl_cfg_entry_point')
     from isaaclab_rl.rsl_rl import handle_deprecated_rsl_rl_cfg
     from importlib.metadata import version
     agent = handle_deprecated_rsl_rl_cfg(agent, version('rsl-rl-lib'))
@@ -71,7 +71,7 @@ def main():
     cfg.events.reset_from_reference.params = params
     candidates = []; accepted = []; replay_audit = []; reasons = Counter(); families = set(); seen = set()
     with launch_simulation(cfg, args):
-        from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_getup_env import X2MultiMotionGetUpEnv
+        from x2_style_mimic.tasks.manager_based.x2_style_mimic.x2_v140_getup_env import X2V140MultiMotionGetUpEnv
         from x2_style_mimic.tasks.manager_based.x2_style_mimic.mdp.getup import _write_reference_state
         from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
         from rsl_rl.runners import OnPolicyRunner
@@ -79,7 +79,7 @@ def main():
         from pxr import Usd, UsdPhysics
         from isaaclab_physx.physics import PhysxManager
         torch.manual_seed(args.seed)
-        env = X2MultiMotionGetUpEnv(cfg=cfg)
+        env = X2V140MultiMotionGetUpEnv(cfg=cfg)
         wrapped = RslRlVecEnvWrapper(env, clip_actions=agent.clip_actions)
         try:
             runner = OnPolicyRunner(wrapped, agent.to_dict(), log_dir=None, device=agent.device)
